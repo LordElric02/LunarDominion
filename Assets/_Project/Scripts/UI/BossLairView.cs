@@ -1999,7 +1999,7 @@ namespace LunarDominion.UI
                 if (!_combatants[i].IsAlive) fallen.Add(_realtimeSquad[i].SquadIndex);
             }
             var result = _controller.Expeditions.CompleteHeroesRealtime(
-                _realtimeEncounter, _realtimeSquad, fallen, victory, fightSeconds);
+                _realtimeEncounter, _realtimeSquad, fallen, victory, fightSeconds, bossLevel: _selectedBossLevel);
 
             _realtimeActive = false;
             if (_hudRoutine != null) { StopCoroutine(_hudRoutine); _hudRoutine = null; }
@@ -2039,6 +2039,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             }
             else
             {
@@ -3333,7 +3335,7 @@ namespace LunarDominion.UI
             if (victory) PlayMechBossDeath();
             int rounds = _turnFight != null ? _turnFight.Round : 0;
             var result = _controller.Expeditions.CompleteHeroesTurnBased(
-                _turnEncounter, _turnSquad, fallen, victory, rounds, timeout);
+                _turnEncounter, _turnSquad, fallen, victory, rounds, timeout, bossLevel: _selectedBossLevel);
             // Leaderboards (2026-11-24): bank this fight's Robot
             // Lair Damage before the save below, and carry the
             // numbers on the result for the panel + Inbox lines.
@@ -3389,6 +3391,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
             }
+            if (result.GearDrop != null)
+                body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             body.AppendLine($"XP pool: {result.XpPool}");
             if (result.LeaderboardPoints > 0)
                 body.AppendLine($"Leaderboard: +{result.LeaderboardPoints} pts — Robot Lair Damage");
@@ -3840,6 +3844,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             }
             else
             {
