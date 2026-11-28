@@ -314,17 +314,17 @@ namespace LunarDominion.UI
         // multipliers are NOT shown here — a pre-existing gap:
         // the lair applies them on top.)
         private void DisplayStats(UnitDefinition def, int level, bool owned,
-            out int hp, out int atk, out int def, out int spd, out GearBonuses bonuses)
+            out int hp, out int atk, out int dfn, out int spd, out GearBonuses bonuses)
         {
             hp = Mathf.RoundToInt(UnitStats.ScaledHealth(def, level));
             atk = Mathf.RoundToInt(UnitStats.ScaledAttack(def, level));
-            def = Mathf.RoundToInt(UnitStats.ScaledDefense(def, level));
+            dfn = Mathf.RoundToInt(UnitStats.ScaledDefense(def, level));
             spd = UnitStats.ScaledSpeed(def, level);
             bonuses = GearBonuses.None;
             if (owned && _controller.Gear != null)
             {
                 bonuses = _controller.Gear.TotalBonuses((int)def.Id);
-                GearService.ApplyBonuses(bonuses, ref hp, ref atk, ref def);
+                GearService.ApplyBonuses(bonuses, ref hp, ref atk, ref dfn);
                 spd += bonuses.Speed;
             }
         }
