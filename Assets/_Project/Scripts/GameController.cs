@@ -6,6 +6,7 @@ using LunarDominion.Economy;
 using LunarDominion.Progression;
 using LunarDominion.Research;
 using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using LunarDominion.Save;
 using LunarDominion.Units;
 using UnityEngine;
@@ -35,6 +36,7 @@ namespace LunarDominion
         public ExpeditionService Expeditions { get; private set; }
         public HospitalService Hospital { get; private set; }
         public ResearchService Research { get; private set; }
+        public GearService Gear { get; private set; }
         public SaveService Save { get; private set; }
 
         public event Action OnStateChanged;
@@ -74,7 +76,8 @@ namespace LunarDominion
             Power = new PowerService(State, UnitDefinitions);
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
-            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research);
+            Gear = new GearService(State);
+            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
 
             // A research timer may have finished while the game was closed.
@@ -185,7 +188,8 @@ namespace LunarDominion
             Power = new PowerService(State, UnitDefinitions);
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
-            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research);
+            Gear = new GearService(State);
+            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
             NotifyChanged();
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LunarDominion.Core;
 using LunarDominion.Economy;
+using LunarDominion.Gear;
 using LunarDominion.Research;
 using LunarDominion.Units;
 
@@ -41,6 +42,10 @@ namespace LunarDominion.Expeditions
         public int DroneDamageDealt;
         public int BossLevelFought;
         public int LeaderboardPoints;
+        // Hero gear (2026-11-28): the piece this fight dropped,
+        // if any — already in the inventory when the result is
+        // built; the report builders add its line.
+        public GearPiece GearDrop;
         public List<string> CasualtyNames = new List<string>();
         // Fallen heroes are listed separately (2026-11-10): heroes
         // recover instantly after the fight and are never injured, so
@@ -71,9 +76,11 @@ namespace LunarDominion.Expeditions
         private readonly BalanceData _balance;
         private readonly List<UnitDefinition> _units;
         private readonly ResearchService _research;
+        private readonly GearService _gear;
 
         public ExpeditionService(GameState state, EconomyService economy, EnergyService energy,
-            BalanceData balance, List<UnitDefinition> units, ResearchService research = null)
+            BalanceData balance, List<UnitDefinition> units, ResearchService research = null,
+            GearService gear = null)
         {
             _state = state;
             _economy = economy;
@@ -81,6 +88,7 @@ namespace LunarDominion.Expeditions
             _balance = balance;
             _units = units;
             _research = research;
+            _gear = gear;
         }
 
         /// <summary>allowLockedTier (2026-11-09): map excursions let the
@@ -332,7 +340,7 @@ namespace LunarDominion.Expeditions
                 }
             }
             if (squad.Count == 0) return false;
-            var outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research);
+            var outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research, _gear);
             return outcome != null && outcome.Victory;
         }
 
@@ -351,7 +359,7 @@ namespace LunarDominion.Expeditions
             // Phase 6: pass the player's Nexus level so enemies scale
             // above their gate (1.0 at the gate itself).
             // Research: pass research so class bonuses apply to players.
-            outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research);
+            outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research, _gear);
 
             result = new BattleResult
             {
@@ -456,6 +464,16 @@ namespace LunarDominion.Expeditions
                     _state.Biomass - beforeB, _state.Alloy - beforeA, _state.Helium3 - beforeH);
             }
 
+            // Gear trickle (2026-11-28): a camp victory can
+            // drop a low-star piece (design doc §5 — the lair
+            // stays the real source). Boss fights drop through
+            // CompleteHeroesRealtime instead.
+            if (outcome.Victory && !encounter.IsBoss && _gear != null && _gear.RollCampDrop())
+            {
+                result.GearDrop = _gear.AddToInventory(
+                    _gear.Generate(GearService.CampDropStar(encounter.Tier)));
+            }
+
             return true;
         }
 
@@ -515,7 +533,7 @@ namespace LunarDominion.Expeditions
         /// fightSeconds is carried in the result's Rounds field
         /// (the lair view formats it as the fight time).</summary>
         public BattleResult CompleteHeroesRealtime(EncounterDefinition encounter, List<SquadCombatant> squad,
-            List<int> fallenSquadIndices, bool victory, int fightSeconds, bool timeout = false)
+            List<int> fallenSquadIndices, bool victory, int fightSeconds, bool timeout = false, int bossLevel = 0)
         {
             var result = new BattleResult
             {
@@ -596,6 +614,15 @@ namespace LunarDominion.Expeditions
                 _economy.Earn(scaledReward);
                 result.RewardEarned = new ResourceCost(
                     _state.Biomass - beforeB, _state.Alloy - beforeA, _state.Helium3 - beforeH);
+
+                // Gear drop (2026-11-28): one piece per lair
+                // victory, star band by the ladder level fought
+                // (design doc §5). Defeats drop nothing.
+                if (encounter.IsBoss && _gear != null && bossLevel > 0)
+                {
+                    result.GearDrop = _gear.AddToInventory(
+                        _gear.Generate(_gear.RollLairDropStar(bossLevel)));
+                }
             }
             return result;
         }
@@ -619,9 +646,9 @@ namespace LunarDominion.Expeditions
         /// fought, and a 20-round timeout reports as a timeout
         /// defeat.</summary>
         public BattleResult CompleteHeroesTurnBased(EncounterDefinition encounter, List<SquadCombatant> squad,
-            List<int> fallenSquadIndices, bool victory, int rounds, bool timeout)
+            List<int> fallenSquadIndices, bool victory, int rounds, bool timeout, int bossLevel = 0)
         {
-            return CompleteHeroesRealtime(encounter, squad, fallenSquadIndices, victory, rounds, timeout);
+            return CompleteHeroesRealtime(encounter, squad, fallenSquadIndices, victory, rounds, timeout, bossLevel);
         }
     }
 }

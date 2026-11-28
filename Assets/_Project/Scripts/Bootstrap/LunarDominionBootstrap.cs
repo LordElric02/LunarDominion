@@ -3,6 +3,7 @@ using LunarDominion.Accounts;
 using LunarDominion.Audio;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using LunarDominion.Inbox;
 using LunarDominion.Save;
 using LunarDominion.UI;
@@ -260,6 +261,8 @@ namespace LunarDominion.Bootstrap
                     var r = result.RewardEarned;
                     body.AppendLine($"Reward: {r.Biomass} Biomass, {r.Alloy} Alloy, {r.Helium3} Helium-3");
                     if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                    if (result.GearDrop != null)
+                        body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
                 }
                 else
                 {

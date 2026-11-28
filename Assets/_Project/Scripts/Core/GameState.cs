@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LunarDominion.Gear;
 
 namespace LunarDominion.Core
 {
@@ -209,6 +210,16 @@ namespace LunarDominion.Core
         public const int MaxInboxMessages = 60;
         public List<InboxMessage> Inbox = new List<InboxMessage>();
         public bool InboxSeeded;
+
+        // Hero gear (2026-11-28, Patrick): the gear inventory
+        // (GearPiece list — equipment is a field on the piece,
+        // not per-hero lists), the Salvage balance (the gear
+        // currency, earned only by scrapping pieces and spent
+        // only on gear levels), and the next piece id to mint.
+        // Old saves load with an empty inventory and 0 Salvage.
+        public List<GearPiece> GearInventory = new List<GearPiece>();
+        public int Salvage;
+        public int NextGearId = 1;
 
         /// <summary>The roster list for an army (created on first
         /// use). Null for an out-of-range army index.</summary>

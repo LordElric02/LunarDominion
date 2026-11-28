@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using LunarDominion.Boss;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using LunarDominion.Progression;
 using LunarDominion.Units;
 using UnityEngine;
@@ -412,6 +413,32 @@ namespace LunarDominion.UI
         private static float BossScale(int nexusLevel, int requiredNexusLevel)
         {
             return Mathf.Min(CombatService.EnemyScale(nexusLevel, requiredNexusLevel), BossScaleCap);
+        }
+
+        /// <summary>Ladder escalation stat multiplier by stage
+        /// (2026-11-28, calibration pass 1 — escalation design
+        /// §6). Hand-tuned per stage rather than a compounding
+        /// curve: a compounding rate strong enough to wall an
+        /// ungeared maxed team at stage 6 made stage 15
+        /// unbeatable even fully geared. Stages 1-4: 1.0 (the
+        /// original fight, untouched).</summary>
+        private static float EscalationMultiplier(int level)
+        {
+            switch (level)
+            {
+                case 5: return 1.60f;
+                case 6: return 2.30f;
+                case 7: return 2.24f;
+                case 8: return 2.18f;
+                case 9: return 2.11f;
+                case 10: return 2.05f;
+                case 11: return 1.98f;
+                case 12: return 1.91f;
+                case 13: return 1.84f;
+                case 14: return 1.77f;
+                case 15: return 1.70f;
+                default: return 1f;
+            }
         }
 
         private bool UseRealtime()
@@ -1998,7 +2025,7 @@ namespace LunarDominion.UI
                 if (!_combatants[i].IsAlive) fallen.Add(_realtimeSquad[i].SquadIndex);
             }
             var result = _controller.Expeditions.CompleteHeroesRealtime(
-                _realtimeEncounter, _realtimeSquad, fallen, victory, fightSeconds);
+                _realtimeEncounter, _realtimeSquad, fallen, victory, fightSeconds, bossLevel: _selectedBossLevel);
 
             _realtimeActive = false;
             if (_hudRoutine != null) { StopCoroutine(_hudRoutine); _hudRoutine = null; }
@@ -2038,6 +2065,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             }
             else
             {
@@ -2552,6 +2581,21 @@ namespace LunarDominion.UI
             int bossHp = Mathf.RoundToInt(spawn.Health * scale);
             int bossAtk = Mathf.RoundToInt(spawn.Attack * scale);
             int bossDef = Mathf.RoundToInt(spawn.Defense * scale);
+            // Ladder escalation (2026-11-28): from stage 5 the
+            // calibrated per-stage stat multiplier applies on
+            // top of the Nexus scale (escalation design §6 —
+            // hand-tuned per stage: the ungeared wall lands at
+            // stage 6, and a fully geared team still faces a
+            // real stage 15; absolute stats rise every stage
+            // because the base growth outruns the table's
+            // gentle decline).
+            float escMult = EscalationMultiplier(_selectedBossLevel);
+            if (escMult != 1f)
+            {
+                bossHp = Mathf.RoundToInt(bossHp * escMult);
+                bossAtk = Mathf.RoundToInt(bossAtk * escMult);
+                bossDef = Mathf.RoundToInt(bossDef * escMult);
+            }
 
             var fightGo = new GameObject("TurnBasedBossFight");
             fightGo.transform.SetParent(_sceneRoot.transform, false);
@@ -2634,14 +2678,29 @@ namespace LunarDominion.UI
                 if (_controller.Research != null)
                     _controller.Research.ClassMultipliers(member.Definition.Class, out hpMult, out atkMult, out defMult);
                 int level = member.Unit.Level;
+                int maxHp = Mathf.RoundToInt(UnitStats.ScaledHealth(member.Definition, level) * hpMult);
+                int atk = Mathf.RoundToInt(UnitStats.ScaledAttack(member.Definition, level) * atkMult);
+                int def = Mathf.RoundToInt(UnitStats.ScaledDefense(member.Definition, level) * defMult);
+                // Gear (2026-11-28): equipped pieces apply
+                // after research — percentage first, then flat
+                // (GearService.ApplyBonuses, the same formula
+                // camps and the Heroes menu use) — and Speed /
+                // ACC / RES ride along for the turn order and
+                // the escalation's debuff math.
+                var gearBonuses = _controller.Gear != null
+                    ? _controller.Gear.TotalBonuses((int)member.Definition.Id)
+                    : GearBonuses.None;
+                GearService.ApplyBonuses(gearBonuses, ref maxHp, ref atk, ref def);
                 heroes.Add(new TurnHeroState
                 {
                     Member = member,
                     Figure = fig,
-                    MaxHp = Mathf.RoundToInt(UnitStats.ScaledHealth(member.Definition, level) * hpMult),
-                    Atk = Mathf.RoundToInt(UnitStats.ScaledAttack(member.Definition, level) * atkMult),
-                    Def = Mathf.RoundToInt(UnitStats.ScaledDefense(member.Definition, level) * defMult),
-                    Speed = UnitStats.ScaledSpeed(member.Definition, level),
+                    MaxHp = maxHp,
+                    Atk = atk,
+                    Def = def,
+                    Speed = UnitStats.ScaledSpeed(member.Definition, level) + gearBonuses.Speed,
+                    Accuracy = gearBonuses.Accuracy,
+                    Resistance = gearBonuses.Resistance,
                 });
             }
             return heroes;
@@ -3087,7 +3146,7 @@ namespace LunarDominion.UI
                     ? (float)_turnFight.BossHp / _turnFight.BossMaxHp : 0f);
             if (_bossHpText != null)
                 _bossHpText.text = $"{EncounterCatalog.BossName}  {_turnFight.BossHp} / {_turnFight.BossMaxHp}";
-            if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText();
+            if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText() + _turnFight.BossStatusSuffix();
             if (_turnOrderText != null)
             {
                 var order = _turnFight.GetTurnOrder();
@@ -3317,7 +3376,7 @@ namespace LunarDominion.UI
             if (victory) PlayMechBossDeath();
             int rounds = _turnFight != null ? _turnFight.Round : 0;
             var result = _controller.Expeditions.CompleteHeroesTurnBased(
-                _turnEncounter, _turnSquad, fallen, victory, rounds, timeout);
+                _turnEncounter, _turnSquad, fallen, victory, rounds, timeout, bossLevel: _selectedBossLevel);
             // Leaderboards (2026-11-24): bank this fight's Robot
             // Lair Damage before the save below, and carry the
             // numbers on the result for the panel + Inbox lines.
@@ -3373,6 +3432,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
             }
+            if (result.GearDrop != null)
+                body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             body.AppendLine($"XP pool: {result.XpPool}");
             if (result.LeaderboardPoints > 0)
                 body.AppendLine($"Leaderboard: +{result.LeaderboardPoints} pts — Robot Lair Damage");
@@ -3824,6 +3885,8 @@ namespace LunarDominion.UI
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             }
             else
             {

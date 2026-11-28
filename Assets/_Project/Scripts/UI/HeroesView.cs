@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LunarDominion.Boss;
 using LunarDominion.Core;
+using LunarDominion.Gear;
 using LunarDominion.Units;
 using UnityEngine;
 using UnityEngine.UI;
@@ -41,6 +42,8 @@ namespace LunarDominion.UI
         private Text _detailTitle;
         private Text _detailStats;
         private Text _detailSkills;
+        private Button _gearButton;
+        private GearPanelView _gearPanel;
         private List<Row> _rows = new List<Row>();
         private GameController _controller;
 
@@ -71,14 +74,41 @@ namespace LunarDominion.UI
             var detail = UIHelpers.Panel(_root, "HeroDetail", UIHelpers.Hex("#101826"),
                 new Vector2(0.04f, 0.075f), new Vector2(0.96f, 0.295f), Vector2.zero, Vector2.zero);
             _detailTitle = UIHelpers.LabelInRect(detail, "DetailName", "Tap a hero to see their details", 26, Color.white,
-                new Rect(0.03f, 0.64f, 0.97f, 0.97f));
+                new Rect(0.03f, 0.64f, 0.70f, 0.97f));
             _detailStats = UIHelpers.LabelInRect(detail, "DetailStats", "", 24, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.03f, 0.34f, 0.97f, 0.64f));
+            // The stats line can carry a second "Gear:" line
+            // (2026-11-28) — opt out of Legacy Text culling so
+            // a two-line value can never vanish whole (the
+            // 2026-11-12 row lesson).
+            _detailStats.verticalOverflow = VerticalWrapMode.Overflow;
             _detailSkills = UIHelpers.LabelInRect(detail, "DetailSkills", "", 22, UIHelpers.Hex("#90CAF9"),
                 new Rect(0.03f, 0.04f, 0.97f, 0.34f));
 
+            // Gear (2026-11-28): opens the gear overlay for the
+            // selected hero. Shown only for recruited heroes
+            // (Refresh drives it); the label carries the
+            // equipped count.
+            _gearButton = UIHelpers.Button(detail, "GearButton", "GEAR", 22,
+                UIHelpers.Hex("#1D3A5F"), UIHelpers.Hex("#BFE0FF"));
+            var gearRt = _gearButton.GetComponent<RectTransform>();
+            gearRt.anchorMin = new Vector2(0.72f, 0.68f);
+            gearRt.anchorMax = new Vector2(0.97f, 0.93f);
+            gearRt.offsetMin = Vector2.zero;
+            gearRt.offsetMax = Vector2.zero;
+            _gearButton.onClick.AddListener(() =>
+            {
+                if (_selectedDef != null && _gearPanel != null) _gearPanel.Open(_selectedDef);
+            });
+            _gearButton.gameObject.SetActive(false);
+
             BuildRowsScroll();
             BuildRows();
+
+            // The gear overlay parents to the canvas (above
+            // this panel) and is closed by Hide().
+            _gearPanel = new GearPanelView();
+            _gearPanel.Build(canvas.gameObject, _controller, Refresh);
             _root.SetActive(false);
         }
 
@@ -141,7 +171,11 @@ namespace LunarDominion.UI
             Refresh();
         }
 
-        public void Hide() { _root.SetActive(false); }
+        public void Hide()
+        {
+            if (_gearPanel != null && _gearPanel.IsOpen) _gearPanel.Close();
+            _root.SetActive(false);
+        }
 
         public void SetVisible(bool visible)
         {
@@ -177,7 +211,8 @@ namespace LunarDominion.UI
                 // (Patrick 2026-11-11: the chips were removed
                 // from the fight and this info lives here now).
                 // Unrecruited heroes preview at level 1.
-                row.StatsText.text = $"HP {Mathf.RoundToInt(UnitStats.ScaledHealth(row.Def, heroLevel))}  ATK {Mathf.RoundToInt(UnitStats.ScaledAttack(row.Def, heroLevel))}  DEF {Mathf.RoundToInt(UnitStats.ScaledDefense(row.Def, heroLevel))}  SPD {UnitStats.ScaledSpeed(row.Def, heroLevel)}{levelText}";
+                DisplayStats(row.Def, heroLevel, owned > 0, out int rowHp, out int rowAtk, out int rowDef, out int rowSpd, out _);
+                row.StatsText.text = $"HP {rowHp}  ATK {rowAtk}  DEF {rowDef}  SPD {rowSpd}{levelText}";
                 var status = _controller.Recruitment.CheckRecruit(row.Def, out var cost, out var reason);
                 string costText = CostText(cost);
                 row.CostText.text = status == RecruitStatus.CanRecruit
@@ -231,12 +266,27 @@ namespace LunarDominion.UI
                     _detailTitle.text = ownedUnit != null
                         ? $"{def.DisplayName} — {def.Class} ★ HERO  •  Lv {lvl}"
                         : $"{def.DisplayName} — {def.Class} ★ HERO  •  Not recruited";
-                    string statsLine = $"HP {Mathf.RoundToInt(UnitStats.ScaledHealth(def, lvl))}  ATK {Mathf.RoundToInt(UnitStats.ScaledAttack(def, lvl))}  DEF {Mathf.RoundToInt(UnitStats.ScaledDefense(def, lvl))}  SPD {UnitStats.ScaledSpeed(def, lvl)}";
+                    DisplayStats(def, lvl, ownedUnit != null, out int dHp, out int dAtk, out int dDef, out int dSpd, out var dBonuses);
+                    string statsLine = $"HP {dHp}  ATK {dAtk}  DEF {dDef}  SPD {dSpd}";
                     if (ownedUnit != null)
                         statsLine += lvl >= 20 ? "  •  MAX LEVEL" : $"  •  XP {ownedUnit.XP} / {UnitStats.XpToNextLevel(lvl)}";
                     else
                         statsLine += "  •  Lv 1 stats";
+                    if (ownedUnit != null && !dBonuses.IsEmpty)
+                        statsLine += $"\nGear: {GearSummary(dBonuses)}";
                     if (_detailStats != null) _detailStats.text = statsLine;
+                    if (_gearButton != null)
+                    {
+                        _gearButton.gameObject.SetActive(ownedUnit != null);
+                        if (ownedUnit != null && _controller.Gear != null)
+                        {
+                            int equipped = 0;
+                            foreach (var p in _controller.State.GearInventory)
+                                if (p != null && p.EquippedHero == (int)def.Id) equipped++;
+                            var gearLabel = _gearButton.GetComponentInChildren<Text>();
+                            if (gearLabel != null) gearLabel.text = $"GEAR ({equipped}/6)";
+                        }
+                    }
                     if (_detailSkills != null)
                     {
                         var names = new List<string>();
@@ -255,6 +305,43 @@ namespace LunarDominion.UI
         {
             _selectedDef = def;
             Refresh();
+        }
+
+        // The stats the menus show (2026-11-28): level-scaled,
+        // plus the hero's gear when recruited — the same
+        // ApplyBonuses formula the fights use, so what the
+        // player reads here is what fights with. (Research
+        // multipliers are NOT shown here — a pre-existing gap:
+        // the lair applies them on top.)
+        private void DisplayStats(UnitDefinition def, int level, bool owned,
+            out int hp, out int atk, out int dfn, out int spd, out GearBonuses bonuses)
+        {
+            hp = Mathf.RoundToInt(UnitStats.ScaledHealth(def, level));
+            atk = Mathf.RoundToInt(UnitStats.ScaledAttack(def, level));
+            dfn = Mathf.RoundToInt(UnitStats.ScaledDefense(def, level));
+            spd = UnitStats.ScaledSpeed(def, level);
+            bonuses = GearBonuses.None;
+            if (owned && _controller.Gear != null)
+            {
+                bonuses = _controller.Gear.TotalBonuses((int)def.Id);
+                GearService.ApplyBonuses(bonuses, ref hp, ref atk, ref dfn);
+                spd += bonuses.Speed;
+            }
+        }
+
+        private static string GearSummary(GearBonuses b)
+        {
+            var parts = new List<string>();
+            if (b.HpFlat != 0f) parts.Add($"HP +{Mathf.RoundToInt(b.HpFlat)}");
+            if (b.HpPct != 0f) parts.Add($"HP +{Mathf.RoundToInt(b.HpPct * 100f)}%");
+            if (b.AtkFlat != 0f) parts.Add($"ATK +{Mathf.RoundToInt(b.AtkFlat)}");
+            if (b.AtkPct != 0f) parts.Add($"ATK +{Mathf.RoundToInt(b.AtkPct * 100f)}%");
+            if (b.DefFlat != 0f) parts.Add($"DEF +{Mathf.RoundToInt(b.DefFlat)}");
+            if (b.DefPct != 0f) parts.Add($"DEF +{Mathf.RoundToInt(b.DefPct * 100f)}%");
+            if (b.Speed != 0) parts.Add($"SPD +{b.Speed}");
+            if (b.Accuracy != 0) parts.Add($"ACC +{b.Accuracy}");
+            if (b.Resistance != 0) parts.Add($"RES +{b.Resistance}");
+            return string.Join("  ·  ", parts);
         }
 
         private static string CostText(ResourceCost cost)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LunarDominion.Core;
+using LunarDominion.Gear;
 using LunarDominion.Research;
 using LunarDominion.Units;
 
@@ -108,20 +109,41 @@ namespace LunarDominion.Expeditions
         public static CombatOutcome Resolve(List<SquadCombatant> squad, EncounterDefinition encounter, int nexusLevel,
             ResearchService research)
         {
+            return Resolve(squad, encounter, nexusLevel, research, null);
+        }
+
+        /// <summary>Gear-aware entry point (2026-11-28): a hero
+        /// combatant's stats additionally carry their equipped
+        /// gear (Patrick: gear is effective everywhere a hero
+        /// fights — camps included). Gear applies after the
+        /// research multipliers, percentage first then flat
+        /// (GearService.ApplyBonuses). Troops never wear gear.
+        /// Null gear means no bonuses.</summary>
+        public static CombatOutcome Resolve(List<SquadCombatant> squad, EncounterDefinition encounter, int nexusLevel,
+            ResearchService research, GearService gear)
+        {
             var players = new List<Fighter>();
             foreach (var member in squad)
             {
                 int level = Math.Max(1, member.Unit.Level);
                 float hpMult = 1f, atkMult = 1f, defMult = 1f;
                 if (research != null) research.ClassMultipliers(member.Definition.Class, out hpMult, out atkMult, out defMult);
+                int attack = (int)Math.Round(UnitStats.ScaledAttack(member.Definition, level) * atkMult);
+                int defense = (int)Math.Round(UnitStats.ScaledDefense(member.Definition, level) * defMult);
+                int health = (int)Math.Round(UnitStats.ScaledHealth(member.Definition, level) * hpMult);
+                if (gear != null && member.Definition.IsHero)
+                {
+                    var bonuses = gear.TotalBonuses((int)member.Definition.Id);
+                    GearService.ApplyBonuses(bonuses, ref health, ref attack, ref defense);
+                }
                 players.Add(new Fighter
                 {
                     Name = member.Definition.DisplayName,
                     Class = member.Definition.Class,
                     Level = level,
-                    Attack = (int)Math.Round(UnitStats.ScaledAttack(member.Definition, level) * atkMult),
-                    Defense = (int)Math.Round(UnitStats.ScaledDefense(member.Definition, level) * defMult),
-                    Health = (int)Math.Round(UnitStats.ScaledHealth(member.Definition, level) * hpMult),
+                    Attack = attack,
+                    Defense = defense,
+                    Health = health,
                     SquadIndex = member.SquadIndex,
                     IsPlayer = true
                 });

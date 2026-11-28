@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using LunarDominion.Core;
 using LunarDominion.Economy;
+using LunarDominion.Gear;
 using LunarDominion.UI;
 using LunarDominion.Units;
 using UnityEngine;
@@ -1653,6 +1654,8 @@ namespace LunarDominion.Expeditions
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             }
             else
             {
