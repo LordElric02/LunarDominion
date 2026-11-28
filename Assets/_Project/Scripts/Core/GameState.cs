@@ -14,6 +14,17 @@ namespace LunarDominion.Core
         public int Helium3;
         public int Energy;
 
+        // Energy reserve (energy economy, 2026-11-28): earned
+        // and bought energy sits ABOVE the daily bar cap here.
+        // It never expires, the midnight refill and the clamps
+        // never touch it, and it is spent only after the bar
+        // runs dry. Old saves load it at 0.
+        public int EnergyReserve;
+
+        /// <summary>Everything a fight can draw on: the daily
+        /// bar plus the reserve.</summary>
+        public int TotalEnergy => Energy + EnergyReserve;
+
         // The player's chosen name (2026-11-24, ahead of the
         // Firebase account work — this becomes the account
         // display name). Empty until the player sets one from

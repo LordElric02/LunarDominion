@@ -125,7 +125,9 @@ namespace LunarDominion.Economy
             _state.Biomass = Math.Max(0, Math.Min(_state.Biomass, cap));
             _state.Alloy = Math.Max(0, Math.Min(_state.Alloy, cap));
             _state.Helium3 = Math.Max(0, Math.Min(_state.Helium3, cap));
-            _state.Energy = Math.Max(0, Math.Min(_state.Energy, _balance.MaxEnergy));
+            // Bar only, to the scaled cap (energy economy,
+            // 2026-11-28); the reserve is never clamped.
+            _state.Energy = Math.Max(0, Math.Min(_state.Energy, _balance.MaxEnergyFor(_state.NexusLevel)));
         }
 
         /// <summary>Upgrade cost to reach targetLevel, from the GDD unified formula.</summary>

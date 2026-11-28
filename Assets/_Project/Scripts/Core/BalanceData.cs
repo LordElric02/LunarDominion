@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace LunarDominion.Core
@@ -22,7 +23,21 @@ namespace LunarDominion.Core
         [Header("Energy (GDD §6)")]
         // Proof-of-concept early-game abundance (2026-10-31, Patrick's call):
         // was 100, then 1500. Refill at local midnight now gives 5000.
+        // SUPERSEDED 2026-11-28 by the energy economy: the daily
+        // bar cap is MaxEnergyFor(Nexus) below. This field is kept
+        // only so the serialized asset keeps its shape; no code
+        // reads it any more.
         public int MaxEnergy = 5000;
+
+        /// <summary>Daily energy bar cap by Nexus level (energy
+        /// economy, adopted 2026-11-27, built 2026-11-28):
+        /// 500 + 50 per Nexus level — Nexus 1: 550, Nexus 10:
+        /// 1,000, Nexus 30: 2,000. Applies to the bar only; the
+        /// reserve (GameState.EnergyReserve) is never capped.</summary>
+        public int MaxEnergyFor(int nexusLevel)
+        {
+            return 500 + 50 * Math.Max(1, nexusLevel);
+        }
 
         [Header("Production (GDD §4)")]
         public float OfflineProductionCapHours = 8f;

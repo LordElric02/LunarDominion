@@ -251,7 +251,12 @@ namespace LunarDominion.UI
             _biomassText.text = $"BIO {s.Biomass}";
             _alloyText.text = $"ALLOY {s.Alloy}";
             _heliumText.text = $"He-3 {s.Helium3}";
-            _energyText.text = $"NRG {s.Energy}";
+            // Energy economy (2026-11-28): the bar number,
+            // with a +reserve suffix when the reserve holds
+            // anything — the reserve is spent after the bar.
+            _energyText.text = s.EnergyReserve > 0
+                ? $"NRG {s.Energy} +{s.EnergyReserve}"
+                : $"NRG {s.Energy}";
             // Refresh() already runs on every OnStateChanged (Bootstrap
             // RefreshAll, once a second plus every NotifyChanged), so
             // the level updates after upgrades and research

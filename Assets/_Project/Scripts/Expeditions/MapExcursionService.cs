@@ -296,9 +296,9 @@ namespace LunarDominion.Expeditions
                     reason = "No boss encounter.";
                     return false;
                 }
-                if (_state.Energy < boss.EnergyCost)
+                if (_state.TotalEnergy < boss.EnergyCost)
                 {
-                    reason = $"Not enough energy ({_state.Energy} / {boss.EnergyCost}).";
+                    reason = $"Not enough energy ({_state.TotalEnergy} / {boss.EnergyCost}).";
                     return false;
                 }
                 reason = "Ready to send.";
@@ -315,9 +315,9 @@ namespace LunarDominion.Expeditions
                 reason = "This camp was defeated — a new one will appear soon.";
                 return false;
             }
-            if (_state.Energy < encounter.EnergyCost)
+            if (_state.TotalEnergy < encounter.EnergyCost)
             {
-                reason = $"Not enough energy ({_state.Energy} / {encounter.EnergyCost}).";
+                reason = $"Not enough energy ({_state.TotalEnergy} / {encounter.EnergyCost}).";
                 return false;
             }
             reason = "Ready to send.";
@@ -1656,6 +1656,8 @@ namespace LunarDominion.Expeditions
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
                 if (result.GearDrop != null)
                     body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
+                if (result.EnergyRefund > 0)
+                    body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             }
             else
             {

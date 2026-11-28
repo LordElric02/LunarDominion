@@ -46,6 +46,10 @@ namespace LunarDominion.Expeditions
         // if any — already in the inventory when the result is
         // built; the report builders add its line.
         public GearPiece GearDrop;
+        // Energy economy (2026-11-28): the win refund credited
+        // to the reserve (camps 25% of cost, boss 30%); 0 on a
+        // loss. The report builders add its line.
+        public int EnergyRefund;
         public List<string> CasualtyNames = new List<string>();
         // Fallen heroes are listed separately (2026-11-10): heroes
         // recover instantly after the fight and are never injured, so
@@ -117,9 +121,9 @@ namespace LunarDominion.Expeditions
                 reason = $"Squad is capped at {_state.ArmySlotCap} units.";
                 return ExpeditionStatus.SquadTooLarge;
             }
-            if (_state.Energy < encounter.EnergyCost)
+            if (_state.TotalEnergy < encounter.EnergyCost)
             {
-                reason = $"Not enough energy ({_state.Energy} / {encounter.EnergyCost}).";
+                reason = $"Not enough energy ({_state.TotalEnergy} / {encounter.EnergyCost}).";
                 return ExpeditionStatus.InsufficientEnergy;
             }
             reason = "Ready to launch.";
@@ -352,7 +356,7 @@ namespace LunarDominion.Expeditions
             reason = "";
             if (!_energy.Spend(encounter.EnergyCost))
             {
-                reason = $"Not enough energy ({_state.Energy} / {encounter.EnergyCost}).";
+                reason = $"Not enough energy ({_state.TotalEnergy} / {encounter.EnergyCost}).";
                 return false;
             }
 
@@ -474,6 +478,17 @@ namespace LunarDominion.Expeditions
                     _gear.Generate(GearService.CampDropStar(encounter.Tier)));
             }
 
+            // Energy refund (2026-11-28): a win credits part of
+            // the fight's cost to the RESERVE — camps 25%, the
+            // instant boss path 30% (the arena paths credit in
+            // CompleteHeroesRealtime). Losses pay nothing.
+            if (outcome.Victory)
+            {
+                int pct = encounter.IsBoss ? 30 : 25;
+                result.EnergyRefund = (encounter.EnergyCost * pct + 50) / 100;
+                _energy.AddReserve(result.EnergyRefund);
+            }
+
             return true;
         }
 
@@ -512,7 +527,7 @@ namespace LunarDominion.Expeditions
             }
             if (!_energy.Spend(encounter.EnergyCost))
             {
-                reason = $"Not enough energy ({_state.Energy} / {encounter.EnergyCost}).";
+                reason = $"Not enough energy ({_state.TotalEnergy} / {encounter.EnergyCost}).";
                 squad = null;
                 return false;
             }
@@ -622,6 +637,16 @@ namespace LunarDominion.Expeditions
                 {
                     result.GearDrop = _gear.AddToInventory(
                         _gear.Generate(_gear.RollLairDropStar(bossLevel)));
+                }
+
+                // Energy refund (2026-11-28): a boss win
+                // credits 30% of the fight's cost to the
+                // RESERVE. Losses/timeouts/surrenders pay
+                // nothing (this block is victory-only).
+                if (encounter.IsBoss)
+                {
+                    result.EnergyRefund = (encounter.EnergyCost * 30 + 50) / 100;
+                    _energy.AddReserve(result.EnergyRefund);
                 }
             }
             return result;

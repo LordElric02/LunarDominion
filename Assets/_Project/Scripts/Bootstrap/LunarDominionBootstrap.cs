@@ -263,6 +263,8 @@ namespace LunarDominion.Bootstrap
                     if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
                     if (result.GearDrop != null)
                         body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
+                    if (result.EnergyRefund > 0)
+                        body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
                 }
                 else
                 {

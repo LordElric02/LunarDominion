@@ -1368,8 +1368,8 @@ namespace LunarDominion.UI
             {
                 _bossInfoText.text = $"HP {(boss.Spawns.Count > 0 ? boss.Spawns[0].Health : 0)}  ATK {(boss.Spawns.Count > 0 ? boss.Spawns[0].Attack : 0)}  DEF {(boss.Spawns.Count > 0 ? boss.Spawns[0].Defense : 0)}  •  Reward {boss.Reward.Biomass}B {boss.Reward.Alloy}A {boss.Reward.Helium3}H  •  {boss.XpPool} XP";
             }
-            bool energyShort = _controller.State.Energy < boss.EnergyCost;
-            _energyText.text = $"Energy: {_controller.State.Energy} / {boss.EnergyCost}  •  Unlocks at Nexus {boss.RequiredNexusLevel} (you are Nexus {_controller.State.NexusLevel})"
+            bool energyShort = _controller.State.TotalEnergy < boss.EnergyCost;
+            _energyText.text = $"Energy: {_controller.State.TotalEnergy} / {boss.EnergyCost}  •  Unlocks at Nexus {boss.RequiredNexusLevel} (you are Nexus {_controller.State.NexusLevel})"
                 + (energyShort ? "  •  NOT ENOUGH ENERGY" : "")
                 + $"  •  Team up to {TeamCap} heroes" + (TeamCap < 4 ? " (4 from level 10)" : "");
             _energyText.color = energyShort ? UIHelpers.Hex("#FF7043") : UIHelpers.Hex("#C0C8D0");
@@ -2067,6 +2067,8 @@ namespace LunarDominion.UI
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
                 if (result.GearDrop != null)
                     body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
+                if (result.EnergyRefund > 0)
+                    body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             }
             else
             {
@@ -3434,6 +3436,8 @@ namespace LunarDominion.UI
             }
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
+            if (result.EnergyRefund > 0)
+                body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             body.AppendLine($"XP pool: {result.XpPool}");
             if (result.LeaderboardPoints > 0)
                 body.AppendLine($"Leaderboard: +{result.LeaderboardPoints} pts — Robot Lair Damage");
@@ -3887,6 +3891,8 @@ namespace LunarDominion.UI
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
                 if (result.GearDrop != null)
                     body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
+                if (result.EnergyRefund > 0)
+                    body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             }
             else
             {

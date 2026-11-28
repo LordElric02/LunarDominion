@@ -19,6 +19,9 @@ namespace LunarDominion.Save
         public int Alloy;
         public int Helium3;
         public int Energy;
+        // Energy reserve (2026-11-28): sits above the daily
+        // bar cap, never expires. Old saves without it load 0.
+        public int EnergyReserve;
         // Player's chosen name (2026-11-24). Old saves without
         // it load empty and show the default.
         public string Username = "";
@@ -196,7 +199,9 @@ namespace LunarDominion.Save
                 Biomass = _balance.StartingBiomass,
                 Alloy = _balance.StartingAlloy,
                 Helium3 = _balance.StartingHelium3,
-                Energy = _balance.StartingEnergy,
+                // Energy economy (2026-11-28): a new game starts
+                // with a full Nexus-1 bar (550), reserve empty.
+                Energy = _balance.MaxEnergyFor(1),
                 LastEnergyDate = DateTime.Now.ToString("yyyy-MM-dd"),
                 LastSaveTimeUtc = DateTime.UtcNow.ToString("o"),
                 SaveId = Guid.NewGuid().ToString()
@@ -223,6 +228,7 @@ namespace LunarDominion.Save
                 Alloy = state.Alloy,
                 Helium3 = state.Helium3,
                 Energy = state.Energy,
+                EnergyReserve = state.EnergyReserve,
                 BuildingLevels = (int[])state.BuildingLevels.Clone(),
                 ResearchLevels = state.ResearchLevels != null ? (int[])state.ResearchLevels.Clone() : new int[10],
                 ActiveResearchId = state.ActiveResearchId,
@@ -295,7 +301,8 @@ namespace LunarDominion.Save
                     Biomass = Math.Max(0, data.Biomass),
                     Alloy = Math.Max(0, data.Alloy),
                     Helium3 = Math.Max(0, data.Helium3),
-                    Energy = Math.Max(0, Math.Min(data.Energy, _balance.MaxEnergy)),
+                    Energy = Math.Max(0, data.Energy),
+                    EnergyReserve = Math.Max(0, data.EnergyReserve),
                     BuildingLevels = ExpandBuildingLevels(data.BuildingLevels),
                     ResearchLevels = ValidateResearchLevels(data.ResearchLevels),
                     ActiveResearchId = ValidateActiveResearch(data),
@@ -330,6 +337,11 @@ namespace LunarDominion.Save
                 // it persists with the next Save().
                 if (string.IsNullOrEmpty(state.SaveId))
                     state.SaveId = Guid.NewGuid().ToString();
+                // Energy economy (2026-11-28): the bar clamps
+                // down to the scaled cap on load (a pre-change
+                // save at 5,000 lands on its Nexus cap); the
+                // reserve is never clamped.
+                state.Energy = Math.Min(state.Energy, _balance.MaxEnergyFor(state.NexusLevel));
                 ApplyOccupations(data, state);
                 ApplyMarches(data, state);
                 if (state.ActiveResearchId < 0)
