@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using UnityEngine;
 
 namespace LunarDominion.Save
@@ -125,6 +126,14 @@ namespace LunarDominion.Save
         // delivered on their next launch.
         public List<InboxMessage> Inbox;
         public bool InboxSeeded;
+        // Hero gear (2026-11-28): inventory, Salvage balance and
+        // the next piece id. GearPiece is a flat serializable
+        // class (parallel int/bool/float arrays), so the list
+        // serializes directly — no wrapper needed. Old saves
+        // without these fields load empty / 0 / 1.
+        public List<GearPiece> GearInventory;
+        public int Salvage;
+        public int GearNextId = 1;
     }
 
     public class SaveService
@@ -257,7 +266,10 @@ namespace LunarDominion.Save
                 ArmyRosters = SerializeRosters(state),
                 NextUnitSerial = Math.Max(1, state.NextUnitSerial),
                 Inbox = ValidateInbox(state.Inbox),
-                InboxSeeded = state.InboxSeeded
+                InboxSeeded = state.InboxSeeded,
+                GearInventory = ValidateGear(state.GearInventory),
+                Salvage = Math.Max(0, state.Salvage),
+                GearNextId = Math.Max(1, state.NextGearId)
             };
             string json = JsonUtility.ToJson(data, true);
             string temp = SavePath + ".tmp";
@@ -309,7 +321,10 @@ namespace LunarDominion.Save
                     CampSlotTier = ValidateCampSlotTiers(data.CampSlotTier),
                     CampSlotRespawnUtc = ValidateCampSlotRespawns(data.CampSlotRespawnUtc),
                     Inbox = ValidateInbox(data.Inbox),
-                    InboxSeeded = data.InboxSeeded
+                    InboxSeeded = data.InboxSeeded,
+                    GearInventory = ValidateGear(data.GearInventory),
+                    Salvage = Math.Max(0, data.Salvage),
+                    NextGearId = Math.Max(1, data.GearNextId)
                 };
                 // Pre-ID saves adopt a lineage ID on first load;
                 // it persists with the next Save().
@@ -354,6 +369,33 @@ namespace LunarDominion.Save
                         }
                         usedSerials.Add(unit.Serial);
                     }
+                }
+                // Hero gear (2026-11-28): piece ids must be
+                // unique — repair any missing or duplicated id
+                // from the next-id counter, then keep the
+                // counter ahead of every live id.
+                var usedGearIds = new System.Collections.Generic.HashSet<int>();
+                foreach (var piece in state.GearInventory)
+                {
+                    if (piece.Id <= 0 || usedGearIds.Contains(piece.Id))
+                    {
+                        while (usedGearIds.Contains(state.NextGearId)) state.NextGearId++;
+                        piece.Id = state.NextGearId++;
+                    }
+                    usedGearIds.Add(piece.Id);
+                }
+                foreach (var piece in state.GearInventory)
+                    if (piece.Id >= state.NextGearId) state.NextGearId = piece.Id + 1;
+                // A piece whose wearer is not in the Heroes
+                // list (hand-edited save) returns to the
+                // inventory rather than vanishing from the UI.
+                foreach (var piece in state.GearInventory)
+                {
+                    if (piece.EquippedHero == 0) continue;
+                    bool owned = false;
+                    foreach (var hero in state.Heroes)
+                        if ((int)hero.Id == piece.EquippedHero) { owned = true; break; }
+                    if (!owned) piece.EquippedHero = 0;
                 }
                 ResolveRosters(data, state);
                 // Clamp levels: 0-30, and no building above the Nexus.
@@ -450,6 +492,52 @@ namespace LunarDominion.Save
                 });
             }
             while (result.Count > GameState.MaxInboxMessages) result.RemoveAt(0);
+            return result;
+        }
+
+        // Hero gear (2026-11-28): copy each piece with its
+        // fields clamped to the design's ranges and its
+        // parallel substat arrays normalized to length 4, so a
+        // hand-edited or partial save can never produce a piece
+        // the gear UI or the bonus aggregation chokes on. (The
+        // wearer-exists check lives in TryLoad, which has the
+        // loaded Heroes list.)
+        private List<GearPiece> ValidateGear(List<GearPiece> saved)
+        {
+            var result = new List<GearPiece>();
+            if (saved == null) return result;
+            foreach (var p in saved)
+            {
+                if (p == null) continue;
+                var piece = new GearPiece
+                {
+                    Id = p.Id,
+                    Slot = Math.Max(0, Math.Min(5, p.Slot)),
+                    Star = Math.Max(1, Math.Min(4, p.Star)),
+                    Level = Math.Max(0, Math.Min(GearService.MaxGearLevel, p.Level)),
+                    SetId = Math.Max(0, p.SetId),
+                    Locked = p.Locked,
+                    EquippedHero = p.EquippedHero,
+                    PrimaryStat = Math.Max(0, Math.Min(5, p.PrimaryStat)),
+                    PrimaryPercent = p.PrimaryPercent,
+                    SubStats = new int[4],
+                    SubPercents = new bool[4],
+                    SubValues = new float[4],
+                    SubBoosts = new int[4]
+                };
+                for (int i = 0; i < 4; i++)
+                {
+                    if (p.SubStats != null && i < p.SubStats.Length)
+                        piece.SubStats[i] = Math.Max(0, Math.Min(5, p.SubStats[i]));
+                    if (p.SubPercents != null && i < p.SubPercents.Length)
+                        piece.SubPercents[i] = p.SubPercents[i];
+                    if (p.SubValues != null && i < p.SubValues.Length)
+                        piece.SubValues[i] = Math.Max(0f, p.SubValues[i]);
+                    if (p.SubBoosts != null && i < p.SubBoosts.Length)
+                        piece.SubBoosts[i] = Math.Max(0, Math.Min(3, p.SubBoosts[i]));
+                }
+                result.Add(piece);
+            }
             return result;
         }
 
