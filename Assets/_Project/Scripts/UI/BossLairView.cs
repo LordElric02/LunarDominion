@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using LunarDominion.Boss;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using LunarDominion.Progression;
 using LunarDominion.Units;
 using UnityEngine;
@@ -2634,14 +2635,29 @@ namespace LunarDominion.UI
                 if (_controller.Research != null)
                     _controller.Research.ClassMultipliers(member.Definition.Class, out hpMult, out atkMult, out defMult);
                 int level = member.Unit.Level;
+                int maxHp = Mathf.RoundToInt(UnitStats.ScaledHealth(member.Definition, level) * hpMult);
+                int atk = Mathf.RoundToInt(UnitStats.ScaledAttack(member.Definition, level) * atkMult);
+                int def = Mathf.RoundToInt(UnitStats.ScaledDefense(member.Definition, level) * defMult);
+                // Gear (2026-11-28): equipped pieces apply
+                // after research — percentage first, then flat
+                // (GearService.ApplyBonuses, the same formula
+                // camps and the Heroes menu use) — and Speed /
+                // ACC / RES ride along for the turn order and
+                // the escalation's debuff math.
+                var gearBonuses = _controller.Gear != null
+                    ? _controller.Gear.TotalBonuses((int)member.Definition.Id)
+                    : GearBonuses.None;
+                GearService.ApplyBonuses(gearBonuses, ref maxHp, ref atk, ref def);
                 heroes.Add(new TurnHeroState
                 {
                     Member = member,
                     Figure = fig,
-                    MaxHp = Mathf.RoundToInt(UnitStats.ScaledHealth(member.Definition, level) * hpMult),
-                    Atk = Mathf.RoundToInt(UnitStats.ScaledAttack(member.Definition, level) * atkMult),
-                    Def = Mathf.RoundToInt(UnitStats.ScaledDefense(member.Definition, level) * defMult),
-                    Speed = UnitStats.ScaledSpeed(member.Definition, level),
+                    MaxHp = maxHp,
+                    Atk = atk,
+                    Def = def,
+                    Speed = UnitStats.ScaledSpeed(member.Definition, level) + gearBonuses.Speed,
+                    Accuracy = gearBonuses.Accuracy,
+                    Resistance = gearBonuses.Resistance,
                 });
             }
             return heroes;

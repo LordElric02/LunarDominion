@@ -344,6 +344,18 @@ namespace LunarDominion.Gear
             return total;
         }
 
+        /// <summary>Apply aggregated bonuses to a hero's grown
+        /// stats: percentage first, then flat (the calibration
+        /// model's order). The single formula every stat
+        /// builder (lair, camps, menus) uses, so the numbers a
+        /// player sees are the numbers that fight.</summary>
+        public static void ApplyBonuses(GearBonuses bonuses, ref int hp, ref int atk, ref int def)
+        {
+            hp = (int)Math.Round(hp * (1f + bonuses.HpPct)) + (int)Math.Round(bonuses.HpFlat);
+            atk = (int)Math.Round(atk * (1f + bonuses.AtkPct)) + (int)Math.Round(bonuses.AtkFlat);
+            def = (int)Math.Round(def * (1f + bonuses.DefPct)) + (int)Math.Round(bonuses.DefFlat);
+        }
+
         private static void AddStat(ref GearBonuses total, GearStat stat, bool percent, float value)
         {
             switch (stat)

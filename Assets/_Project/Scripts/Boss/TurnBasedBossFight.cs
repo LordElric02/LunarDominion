@@ -25,6 +25,12 @@ namespace LunarDominion.Boss
         public int Atk;
         public int Def;
         public int Speed;
+        // Gear (2026-11-28): the hero's Accuracy / Resistance
+        // from equipped pieces, set by the view at build time.
+        // They scale debuff magnitudes deterministically (the
+        // escalation's ACC/RES rule); both are 0 ungeared.
+        public int Accuracy;
+        public int Resistance;
         public int Shield;
         public int ShieldRounds;
         public bool Alive = true;

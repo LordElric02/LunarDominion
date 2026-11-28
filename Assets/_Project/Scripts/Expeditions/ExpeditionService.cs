@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LunarDominion.Core;
 using LunarDominion.Economy;
+using LunarDominion.Gear;
 using LunarDominion.Research;
 using LunarDominion.Units;
 
@@ -71,9 +72,11 @@ namespace LunarDominion.Expeditions
         private readonly BalanceData _balance;
         private readonly List<UnitDefinition> _units;
         private readonly ResearchService _research;
+        private readonly GearService _gear;
 
         public ExpeditionService(GameState state, EconomyService economy, EnergyService energy,
-            BalanceData balance, List<UnitDefinition> units, ResearchService research = null)
+            BalanceData balance, List<UnitDefinition> units, ResearchService research = null,
+            GearService gear = null)
         {
             _state = state;
             _economy = economy;
@@ -81,6 +84,7 @@ namespace LunarDominion.Expeditions
             _balance = balance;
             _units = units;
             _research = research;
+            _gear = gear;
         }
 
         /// <summary>allowLockedTier (2026-11-09): map excursions let the
@@ -332,7 +336,7 @@ namespace LunarDominion.Expeditions
                 }
             }
             if (squad.Count == 0) return false;
-            var outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research);
+            var outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research, _gear);
             return outcome != null && outcome.Victory;
         }
 
@@ -351,7 +355,7 @@ namespace LunarDominion.Expeditions
             // Phase 6: pass the player's Nexus level so enemies scale
             // above their gate (1.0 at the gate itself).
             // Research: pass research so class bonuses apply to players.
-            outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research);
+            outcome = CombatService.Resolve(squad, encounter, _state.NexusLevel, _research, _gear);
 
             result = new BattleResult
             {
