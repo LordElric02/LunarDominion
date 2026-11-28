@@ -415,6 +415,32 @@ namespace LunarDominion.UI
             return Mathf.Min(CombatService.EnemyScale(nexusLevel, requiredNexusLevel), BossScaleCap);
         }
 
+        /// <summary>Ladder escalation stat multiplier by stage
+        /// (2026-11-28, calibration pass 1 — escalation design
+        /// §6). Hand-tuned per stage rather than a compounding
+        /// curve: a compounding rate strong enough to wall an
+        /// ungeared maxed team at stage 6 made stage 15
+        /// unbeatable even fully geared. Stages 1-4: 1.0 (the
+        /// original fight, untouched).</summary>
+        private static float EscalationMultiplier(int level)
+        {
+            switch (level)
+            {
+                case 5: return 1.60f;
+                case 6: return 2.30f;
+                case 7: return 2.24f;
+                case 8: return 2.18f;
+                case 9: return 2.11f;
+                case 10: return 2.05f;
+                case 11: return 1.98f;
+                case 12: return 1.91f;
+                case 13: return 1.84f;
+                case 14: return 1.77f;
+                case 15: return 1.70f;
+                default: return 1f;
+            }
+        }
+
         private bool UseRealtime()
         {
             if (!_arenaAvailable) return false;
@@ -2555,6 +2581,21 @@ namespace LunarDominion.UI
             int bossHp = Mathf.RoundToInt(spawn.Health * scale);
             int bossAtk = Mathf.RoundToInt(spawn.Attack * scale);
             int bossDef = Mathf.RoundToInt(spawn.Defense * scale);
+            // Ladder escalation (2026-11-28): from stage 5 the
+            // calibrated per-stage stat multiplier applies on
+            // top of the Nexus scale (escalation design §6 —
+            // hand-tuned per stage: the ungeared wall lands at
+            // stage 6, and a fully geared team still faces a
+            // real stage 15; absolute stats rise every stage
+            // because the base growth outruns the table's
+            // gentle decline).
+            float escMult = EscalationMultiplier(_selectedBossLevel);
+            if (escMult != 1f)
+            {
+                bossHp = Mathf.RoundToInt(bossHp * escMult);
+                bossAtk = Mathf.RoundToInt(bossAtk * escMult);
+                bossDef = Mathf.RoundToInt(bossDef * escMult);
+            }
 
             var fightGo = new GameObject("TurnBasedBossFight");
             fightGo.transform.SetParent(_sceneRoot.transform, false);
@@ -3105,7 +3146,7 @@ namespace LunarDominion.UI
                     ? (float)_turnFight.BossHp / _turnFight.BossMaxHp : 0f);
             if (_bossHpText != null)
                 _bossHpText.text = $"{EncounterCatalog.BossName}  {_turnFight.BossHp} / {_turnFight.BossMaxHp}";
-            if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText();
+            if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText() + _turnFight.BossStatusSuffix();
             if (_turnOrderText != null)
             {
                 var order = _turnFight.GetTurnOrder();

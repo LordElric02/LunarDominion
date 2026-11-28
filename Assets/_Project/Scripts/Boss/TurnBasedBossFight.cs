@@ -31,6 +31,16 @@ namespace LunarDominion.Boss
         // escalation's ACC/RES rule); both are 0 ungeared.
         public int Accuracy;
         public int Resistance;
+        // Ladder escalation (2026-11-28): debuffs the boss and
+        // its drones lay on this hero. Magnitudes are fractions
+        // (0.15 = -15%); EffDef / HeroAtk fold them in, and the
+        // SPD-down is a flat cut folded into EffSpeed.
+        public int DefDownRounds;
+        public float DefDownMag;
+        public int AtkDownRounds;
+        public float AtkDownMag;
+        public int SpdDownRounds;
+        public int EffSpeed => Math.Max(1, Speed - (SpdDownRounds > 0 ? TurnBasedBossFight.SpdDownFlat : 0));
         public int Shield;
         public int ShieldRounds;
         public bool Alive = true;
@@ -52,8 +62,15 @@ namespace LunarDominion.Boss
         /// and stack multiplicatively while both run.</summary>
         public int EffDef => Mathf.RoundToInt(Def
             * (DefBuffRounds > 0 ? TurnBasedBossFight.BulwarkDefMult : 1f)
-            * (WardDefBuffRounds > 0 ? TurnBasedBossFight.NanoWeaveDefMult : 1f));
+            * (WardDefBuffRounds > 0 ? TurnBasedBossFight.NanoWeaveDefMult : 1f)
+            * (DefDownRounds > 0 ? 1f - DefDownMag : 1f));
     }
+
+    /// <summary>Drone roles (ladder escalation, 2026-11-28):
+    /// Standard shoots the weakest hero; Suppressor strips DEF
+    /// (stage 5+); Support repairs the boss's debuffs or
+    /// reinforces its DEF (stage 12+).</summary>
+    public enum DroneKind { Standard, Suppressor, Support }
 
     /// <summary>One sub-drone in the turn-based boss fight
     /// (summoned at Phase 2). Mechanized class for counters, no
@@ -71,6 +88,11 @@ namespace LunarDominion.Boss
         public int Speed;
         public bool Alive = true;
         public string Name;
+        // Escalation (2026-11-28): the drone's role and its
+        // Accuracy for the debuff rule (stage - 4; 0 for
+        // Standard drones and below stage 5).
+        public DroneKind Kind;
+        public int Acc;
     }
 
     /// <summary>One entry of the round's turn order for the
@@ -142,6 +164,21 @@ namespace LunarDominion.Boss
         // (Patrick: 'make the drones bigger with a glow' — the
         // glow ring/eye live in BossLairView's drone template).
         private const float DroneFigureScale = 2f;
+
+        // Ladder escalation tuning (2026-11-28 — design doc
+        // files/Lunar-Dominion-Ladder-Escalation-Design-2026-11-28.md;
+        // magnitudes are the calibration pass-1 placeholders).
+        // Stages 1-4 are the original fight; the kit ramps in
+        // from stage 5, one ingredient at a time.
+        public const float SuppressorDefDownMag = 0.20f;
+        public const int SuppressorDefDownRounds = 2;
+        public const float SweepAtkDownMag = 0.15f;
+        public const int SweepAtkDownRounds = 2;
+        public const int SpdDownFlat = 10;
+        public const int SpdDownRounds = 2;
+        public const float SupportDefBuffMult = 1.20f;
+        public const int SupportDefBuffRounds = 2;
+        public const float BarrageAtkMult = 1.60f;
 
         public readonly List<TurnHeroState> Heroes = new List<TurnHeroState>();
         public readonly List<TurnDroneState> Drones = new List<TurnDroneState>();
@@ -246,7 +283,18 @@ namespace LunarDominion.Boss
         private bool _pendingSummon;
         private bool _ventActive;
         private int _bossAtkDebuffRounds;
+        private float _bossAtkDebuffMag;
         private int _bossDefDebuffRounds;
+        private float _bossDefDebuffMag;
+        // Escalation state (2026-11-28): the Support drone's
+        // boss DEF buff, the stage-10 second drone wave, and
+        // the stage-13 Rocket Barrage lock-on.
+        private int _bossDefBuffRounds;
+        private bool _phase25;
+        private bool _pendingSummon2;
+        private bool _wave2Summoned;
+        private bool _barrageCharged;
+        private TurnHeroState _barrageTarget;
         private int _tauntRounds;
         private TurnHeroState _tauntHero;
         private bool _pendingAttack;
@@ -267,8 +315,41 @@ namespace LunarDominion.Boss
         private readonly List<TurnActor> _order = new List<TurnActor>();
         private int _orderStep;
 
-        private int BossEffAtk => Mathf.RoundToInt(BossAtk * (_bossAtkDebuffRounds > 0 ? SuppressAtkMult : 1f));
-        private int BossEffDef => Mathf.RoundToInt(BossDef * (_bossDefDebuffRounds > 0 ? ArmorBreakDefMult : 1f));
+        private int BossEffAtk => Mathf.RoundToInt(BossAtk * (_bossAtkDebuffRounds > 0 ? 1f - _bossAtkDebuffMag : 1f));
+        private int BossEffDef => Mathf.RoundToInt(BossDef
+            * (_bossDefDebuffRounds > 0 ? 1f - _bossDefDebuffMag : 1f)
+            * (_bossDefBuffRounds > 0 ? SupportDefBuffMult : 1f));
+
+        /// <summary>The boss's Accuracy / Resistance (escalation,
+        /// 2026-11-28): 2 per stage past 4 (stage 5: 2, stage 15:
+        /// 22); 0 below stage 5, where no debuffs fly.</summary>
+        public int BossAcc => BossLevel >= 5 ? 2 * (BossLevel - 4) : 0;
+        public int BossRes => BossAcc;
+        public bool BarrageCharged => _barrageCharged;
+
+        /// <summary>The escalation's ACC/RES rule: a debuff's
+        /// magnitude scales by 1 - clamp(target RES - attacker
+        /// ACC, 0, 50) / 100 — Resistance blunts a debuff by up
+        /// to half, Accuracy claws the blunting back. Fully
+        /// deterministic; duration is never scaled in v1.</summary>
+        public static float DebuffScale(int targetRes, int attackerAcc)
+        {
+            int net = Mathf.Clamp(targetRes - attackerAcc, 0, 50);
+            return 1f - net / 100f;
+        }
+
+        /// <summary>Active boss-side status for the lair's
+        /// intent line: debuff/buff percentages and, from stage
+        /// 5, the boss's ACC/RES. Empty when nothing applies.</summary>
+        public string BossStatusSuffix()
+        {
+            var parts = new List<string>();
+            if (_bossAtkDebuffRounds > 0) parts.Add($"boss ATK -{Mathf.RoundToInt(_bossAtkDebuffMag * 100f)}%");
+            if (_bossDefDebuffRounds > 0) parts.Add($"boss DEF -{Mathf.RoundToInt(_bossDefDebuffMag * 100f)}%");
+            if (_bossDefBuffRounds > 0) parts.Add($"boss DEF +{Mathf.RoundToInt((SupportDefBuffMult - 1f) * 100f)}%");
+            if (BossAcc > 0) parts.Add($"ACC {BossAcc} / RES {BossRes}");
+            return parts.Count == 0 ? "" : "  •  " + string.Join("  •  ", parts);
+        }
 
         // ================= Camera shake (Phase 5) =================
         // A shake is a temporary positional offset driven from
@@ -543,7 +624,7 @@ namespace LunarDominion.Boss
             for (int i = 0; i < Heroes.Count; i++)
             {
                 if (Heroes[i].Alive)
-                    _order.Add(new TurnActor { Kind = ActorKind.Hero, Index = i, Speed = Heroes[i].Speed });
+                    _order.Add(new TurnActor { Kind = ActorKind.Hero, Index = i, Speed = Heroes[i].EffSpeed });
             }
             _order.Add(new TurnActor { Kind = ActorKind.Boss, Index = -1, Speed = BossSpeed });
             for (int i = 0; i < Drones.Count; i++)
@@ -766,6 +847,8 @@ namespace LunarDominion.Boss
         public string IntentText()
         {
             if (Finished) return "—";
+            if (_barrageCharged && _barrageTarget != null)
+                return $"ROCKET BARRAGE locked on {_barrageTarget.Name} — lands this turn!";
             if (_slamCharged) return "SEISMIC SLAM lands this turn!";
             int next = _bossTurn + 1;
             if (next % 5 == 4) return "strikes, then starts charging SEISMIC SLAM";
@@ -779,7 +862,9 @@ namespace LunarDominion.Boss
 
         private int HeroAtk(TurnHeroState hero)
         {
-            return Mathf.RoundToInt(hero.Atk * (hero.AtkBuffRounds > 0 ? RallyAtkMult : 1f));
+            float mult = hero.AtkBuffRounds > 0 ? RallyAtkMult : 1f;
+            if (hero.AtkDownRounds > 0) mult *= 1f - hero.AtkDownMag;
+            return Mathf.RoundToInt(hero.Atk * mult);
         }
 
         /// <summary>Ranged heroes — and Ward (Support) — fight
@@ -959,7 +1044,8 @@ namespace LunarDominion.Boss
                     yield return BoltRoutine(FigureChest(hero.Figure.transform), bossPos + Vector3.up * 8.5f,
                         new Color(1f, 0.55f, 0.2f));
                     _bossAtkDebuffRounds = SuppressRounds;
-                    AddLog($"{hero.Name} uses SUPPRESSING FIRE — boss ATK down for {SuppressRounds} rounds.");
+                    _bossAtkDebuffMag = (1f - SuppressAtkMult) * DebuffScale(BossRes, hero.Accuracy);
+                    AddLog($"{hero.Name} uses SUPPRESSING FIRE — boss ATK -{Mathf.RoundToInt(_bossAtkDebuffMag * 100f)}% for {SuppressRounds} rounds.");
                     StartCoroutine(FlashRoutine(_bossVisual, 1.04f));
                     break;
 
@@ -1017,7 +1103,8 @@ namespace LunarDominion.Boss
                     {
                         ApplyBossDamage(hero, dmg, "ARMOR BREAK");
                         _bossDefDebuffRounds = ArmorBreakRounds;
-                        AddLog($"{EncounterCatalog.BossShortName}'s armor is cracked — DEF down for {ArmorBreakRounds} rounds.");
+                        _bossDefDebuffMag = (1f - ArmorBreakDefMult) * DebuffScale(BossRes, hero.Accuracy);
+                        AddLog($"{EncounterCatalog.BossShortName}'s armor is cracked — DEF -{Mathf.RoundToInt(_bossDefDebuffMag * 100f)}% for {ArmorBreakRounds} rounds.");
                     }
                     break;
                 }
@@ -1096,6 +1183,15 @@ namespace LunarDominion.Boss
                 SfxDirector.Play(SfxClip.Phase2);
                 if (Director != null) Director.PlayShot(BossShot.Phase2Push);
                 HitStop(0.06f);
+            }
+            // Escalation (2026-11-28): the stage-10 second
+            // drone wave, triggered at 25% HP like Phase 2 is
+            // at 50%.
+            if (BossLevel >= 10 && !_phase25 && BossHp > 0 && BossHp <= BossMaxHp / 4)
+            {
+                _phase25 = true;
+                if (!_wave2Summoned) _pendingSummon2 = true;
+                AddLog($"{EncounterCatalog.BossShortName} is breaking apart — a second drone wave launches!");
             }
             if (BossHp <= 0 && !Finished)
             {
@@ -1186,14 +1282,18 @@ namespace LunarDominion.Boss
             drone.BarFill.localPosition = new Vector3(-(1.46f - w) / 2f, 0f, -0.02f);
         }
 
-        private void ApplyHeroDamage(TurnHeroState hero, int dmg, string source)
+        // Returns the HP damage that actually landed after
+        // shields (2026-11-28): the escalation's debuff rule
+        // keys on it — a fully absorbed hit applies no debuff.
+        private int ApplyHeroDamage(TurnHeroState hero, int dmg, string source)
         {
-            if (!hero.Alive) return;
+            if (!hero.Alive) return 0;
             bool defended = hero.Defending;
             if (defended) dmg = Mathf.Max(1, dmg / 2);
             int absorbed = Mathf.Min(hero.Shield, dmg);
             hero.Shield -= absorbed;
             dmg -= absorbed;
+            int dealt = dmg;
             hero.Hp = Mathf.Max(0, hero.Hp - dmg);
             AddLog($"{source} hits {hero.Name} for {dmg}"
                 + (absorbed > 0 ? $" ({absorbed} absorbed by shield)" : "")
@@ -1218,6 +1318,7 @@ namespace LunarDominion.Boss
                 StartCoroutine(FlinchRoutine(hero));
             }
             OnChanged?.Invoke();
+            return dealt;
         }
 
         private TurnHeroState LowestHpHero()
@@ -1252,14 +1353,26 @@ namespace LunarDominion.Boss
             {
                 _pendingSummon = false;
                 _dronesSummoned = true;
-                yield return SummonDronesRoutine();
+                yield return SummonDronesRoutine(false);
+                if (Finished) yield break;
+            }
+            if (_pendingSummon2)
+            {
+                _pendingSummon2 = false;
+                _wave2Summoned = true;
+                yield return SummonDronesRoutine(true);
                 if (Finished) yield break;
             }
 
             _bossTurn++;
             // The vent window closes as the boss acts again.
             _ventActive = false;
-            if (_slamCharged)
+            if (_barrageCharged)
+            {
+                _barrageCharged = false;
+                yield return BarrageRoutine();
+            }
+            else if (_slamCharged)
             {
                 _slamCharged = false;
                 if (_slamRing != null) _slamRing.Hide();
@@ -1286,6 +1399,24 @@ namespace LunarDominion.Boss
                 if (Director != null) Director.PlayShot(BossShot.BossCharge);
             }
 
+            // Rocket Barrage telegraph (escalation, stage 13+):
+            // on boss turns 3, 7, 11, 15, 19 the pods lock onto
+            // the weakest hero and fire as the boss's next
+            // action — interleaved with the slam's cadence so
+            // the two telegraphs mostly alternate. Guardian
+            // Taunt does NOT redirect the lock-on.
+            if (BossLevel >= 13 && _bossTurn % 4 == 3)
+            {
+                var lockTarget = LowestHpHero();
+                if (lockTarget != null)
+                {
+                    _barrageCharged = true;
+                    _barrageTarget = lockTarget;
+                    AddLog($"{EncounterCatalog.BossShortName} locks its rocket pods on {lockTarget.Name} — ROCKET BARRAGE lands next turn!");
+                    OnChanged?.Invoke();
+                }
+            }
+
             _orderStep++;
             if (AllHeroesDown())
             {
@@ -1308,6 +1439,37 @@ namespace LunarDominion.Boss
                 yield break;
             }
             AdvanceToNextActor();
+        }
+
+        // Rocket Barrage (escalation, stage 13+): the
+        // telegraphed lock-on fires as the boss's whole action
+        // — x1.6 ATK into the marked hero's EffDef. Shields
+        // absorb normally; if the marked hero fell before the
+        // barrage lands, it fizzles.
+        private IEnumerator BarrageRoutine()
+        {
+            var target = _barrageTarget;
+            _barrageTarget = null;
+            if (target == null || !target.Alive)
+            {
+                AddLog("The ROCKET BARRAGE fizzles — its target is already down.");
+                yield break;
+            }
+            AddLog($"ROCKET BARRAGE on {target.Name}!");
+            SfxDirector.Play(SfxClip.Sweep);
+            OnChanged?.Invoke();
+            if (Director != null) Director.PlayShot(BossShot.BossCharge);
+            SetPose(0f, 0f, 30f);
+            yield return new WaitForSeconds(0.35f);
+            StartCoroutine(BoltRoutine(_bossRoot.position + Vector3.up * 9.5f,
+                FigureChest(target.Figure.transform), new Color(1f, 0.6f, 0.15f), 0.16f));
+            int atk = Mathf.RoundToInt(BossEffAtk * BarrageAtkMult);
+            int dmg = CombatService.Damage(atk, target.EffDef,
+                UnitClass.Mechanized, target.Class, BossLevel, target.Level);
+            ApplyHeroDamage(target, dmg, "ROCKET BARRAGE");
+            AddShake(0.3f);
+            SetPose(0f, 0f, 0f);
+            yield return new WaitForSeconds(0.15f);
         }
 
         private IEnumerator BossBasicRoutine()
@@ -1373,7 +1535,19 @@ namespace LunarDominion.Boss
             {
                 StartCoroutine(BoltRoutine(origin,
                     FigureChest(targets[i].Figure.transform), boltColor, 0.14f));
-                ApplyHeroDamage(targets[i], damages[i], "THERMAL SWEEP");
+                int dealt = ApplyHeroDamage(targets[i], damages[i], "THERMAL SWEEP");
+                // Escalation rider (stage 7+): a hero the sweep
+                // actually wounds fights at reduced ATK for 2
+                // rounds, blunted by their Resistance against
+                // the boss's Accuracy. A fully absorbed hit
+                // applies nothing — shield timing is defence.
+                if (BossLevel >= 7 && dealt >= 1)
+                {
+                    float mag = SweepAtkDownMag * DebuffScale(targets[i].Resistance, BossAcc);
+                    targets[i].AtkDownMag = mag;
+                    targets[i].AtkDownRounds = SweepAtkDownRounds;
+                    AddLog($"{targets[i].Name} is suppressed — ATK -{Mathf.RoundToInt(mag * 100f)}% for {SweepAtkDownRounds} rounds.");
+                }
                 if (i + 1 < targets.Count)
                     yield return new WaitForSeconds(0.09f);
             }
@@ -1422,13 +1596,23 @@ namespace LunarDominion.Boss
                 if (!hero.Alive) continue;
                 int dmg = CombatService.Damage(atk, hero.EffDef,
                     UnitClass.Mechanized, hero.Class, BossLevel, hero.Level);
-                ApplyHeroDamage(hero, dmg, "SEISMIC SLAM");
+                int dealt = ApplyHeroDamage(hero, dmg, "SEISMIC SLAM");
+                // Escalation rider (stage 9+): a hero the slam
+                // actually wounds is staggered — SPD -10 for 2
+                // rounds, which can drop them behind the boss
+                // in the turn order. SPD-down is flat, so
+                // Resistance does not blunt it in v1.
+                if (BossLevel >= 9 && dealt >= 1)
+                {
+                    hero.SpdDownRounds = SpdDownRounds;
+                    AddLog($"{hero.Name} is staggered — SPD -{SpdDownFlat} for {SpdDownRounds} rounds.");
+                }
             }
             SetPose(0f, 0f, 0f);
             SetHipsDip(0f);
         }
 
-        private IEnumerator SummonDronesRoutine()
+        private IEnumerator SummonDronesRoutine(bool secondWave)
         {
             AddLog($"{EncounterCatalog.BossShortName} launches sub-drones!");
             SfxDirector.Play(SfxClip.DroneLaunch);
@@ -1436,7 +1620,17 @@ namespace LunarDominion.Boss
             if (Director != null) Director.PlayShot(BossShot.BossCharge);
             SetPose(0f, 0f, 30f);
             Vector3 bossPos = _bossRoot.position;
-            string[] names = { "Drone A", "Drone B" };
+            string[] names = secondWave ? new[] { "Drone C", "Drone D" } : new[] { "Drone A", "Drone B" };
+            // Wave composition (escalation, 2026-11-28): below
+            // stage 5 both waves' ancestors are standard; from
+            // 5 the Phase-2 pair gains a Suppressor; from 12
+            // one slot becomes a Support drone; the stage-10
+            // second wave is standard + Suppressor.
+            DroneKind[] kinds;
+            if (secondWave) kinds = new[] { DroneKind.Standard, DroneKind.Suppressor };
+            else if (BossLevel >= 12) kinds = new[] { DroneKind.Suppressor, DroneKind.Support };
+            else if (BossLevel >= 5) kinds = new[] { DroneKind.Standard, DroneKind.Suppressor };
+            else kinds = new[] { DroneKind.Standard, DroneKind.Standard };
             for (int i = 0; i < 2; i++)
             {
                 var fig = Instantiate(_droneTemplate);
@@ -1463,20 +1657,27 @@ namespace LunarDominion.Boss
                 // primitive drones hover at 4.2.
                 float sideOffset = DroneVisualIsWalker ? 11.5f : 7.6f;
                 Vector3 home = bossPos + new Vector3(i == 0 ? -sideOffset : sideOffset,
-                    DroneVisualIsWalker ? 0f : 4.2f, -2.6f);
+                    DroneVisualIsWalker ? 0f : 4.2f, secondWave ? -6.5f : -2.6f);
                 fig.transform.position = home + Vector3.up * 5f;
+                var kind = kinds[i];
+                string droneName = kind == DroneKind.Standard ? names[i]
+                    : kind == DroneKind.Suppressor ? (secondWave ? "Suppressor Drone II" : "Suppressor Drone")
+                    : "Support Drone";
                 var drone = new TurnDroneState
                 {
                     Figure = fig,
                     Home = home,
-                    Name = names[i],
+                    Name = droneName,
                     MaxHp = Mathf.RoundToInt(DroneBaseHp * Mathf.Pow(EncounterCatalog.BossHpGrowth, BossLevel - 1) * _enemyScale),
                     Atk = Mathf.RoundToInt(BossAtk * DroneAtkFrac),
                     Speed = DroneSpeed,
+                    Kind = kind,
+                    Acc = kind == DroneKind.Standard ? 0 : Mathf.Max(0, BossLevel - 4),
                 };
                 drone.Hp = drone.MaxHp;
                 Drones.Add(drone);
                 BuildDroneBar(drone);
+                if (kind != DroneKind.Standard) TintDroneFigure(fig, kind);
                 if (DroneVisualIsWalker) StartCoroutine(WalkerIdleRoutine(fig));
                 StartCoroutine(MoveRoutine(fig.transform, fig.transform.position, home, 0.55f));
             }
@@ -1511,10 +1712,60 @@ namespace LunarDominion.Boss
             }
         }
 
+        // Role tint for the special drones (escalation,
+        // 2026-11-28): amber for the Suppressor, teal for the
+        // Support drone — per-renderer material copies, so the
+        // shared template is never touched (the walker-tint
+        // pattern).
+        private static void TintDroneFigure(GameObject fig, DroneKind kind)
+        {
+            var tint = kind == DroneKind.Suppressor
+                ? new Color(1.4f, 0.95f, 0.25f)
+                : new Color(0.3f, 1.3f, 1.2f);
+            foreach (var rend in fig.GetComponentsInChildren<Renderer>())
+            {
+                var mat = rend.material;
+                if (mat == null) continue;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", mat.GetColor("_BaseColor") * tint);
+                else if (mat.HasProperty("_Color")) mat.SetColor("_Color", mat.GetColor("_Color") * tint);
+            }
+        }
+
         private IEnumerator DroneShootRoutine(TurnDroneState drone)
         {
+            if (drone.Kind == DroneKind.Support)
+            {
+                yield return SupportDroneRoutine(drone);
+                yield break;
+            }
             var target = LowestHpHero();
             if (target == null) yield break;
+            if (drone.Kind == DroneKind.Suppressor)
+            {
+                // Suppressor (stage 5+): a light chip shot whose
+                // real payload is the DEF strip — applied only
+                // when the shot actually wounds (the shield
+                // rule), blunted by the hero's Resistance
+                // against the drone's Accuracy.
+                SfxDirector.Play(SfxClip.DroneShoot);
+                yield return BoltRoutine(drone.Figure.transform.position,
+                    FigureChest(target.Figure.transform), new Color(1f, 0.75f, 0.2f), 0.10f);
+                StartCoroutine(ContactFlashRoutine(FigureChest(target.Figure.transform),
+                    new Color(1f, 0.75f, 0.2f)));
+                int chip = CombatService.Damage(Mathf.RoundToInt(drone.Atk * 0.3f), target.EffDef,
+                    UnitClass.Mechanized, target.Class, BossLevel, target.Level);
+                int dealt = ApplyHeroDamage(target, chip, drone.Name);
+                if (dealt >= 1)
+                {
+                    float mag = SuppressorDefDownMag * DebuffScale(target.Resistance, drone.Acc);
+                    target.DefDownMag = mag;
+                    target.DefDownRounds = SuppressorDefDownRounds;
+                    AddLog($"{drone.Name} strips {target.Name}'s guard — DEF -{Mathf.RoundToInt(mag * 100f)}% for {SuppressorDefDownRounds} rounds.");
+                    OnChanged?.Invoke();
+                }
+                yield return new WaitForSeconds(0.12f);
+                yield break;
+            }
             SfxDirector.Play(SfxClip.DroneShoot);
             yield return BoltRoutine(drone.Figure.transform.position,
                 FigureChest(target.Figure.transform), new Color(1f, 0.5f, 0.2f), 0.10f);
@@ -1524,6 +1775,36 @@ namespace LunarDominion.Boss
                 UnitClass.Mechanized, target.Class, BossLevel, target.Level);
             ApplyHeroDamage(target, dmg, drone.Name);
             yield return new WaitForSeconds(0.12f);
+        }
+
+        // Support drone (escalation, stage 12+): it never
+        // shoots. Each of its turns it cleanses ONE boss
+        // debuff — DEF-down first (Armor Break is the heroes'
+        // main lever), then ATK-down — or, with nothing to
+        // cleanse, reinforces the boss's DEF for 2 rounds.
+        private IEnumerator SupportDroneRoutine(TurnDroneState drone)
+        {
+            SfxDirector.Play(SfxClip.Buff);
+            if (_bossDefDebuffRounds > 0)
+            {
+                _bossDefDebuffRounds = 0;
+                _bossDefDebuffMag = 0f;
+                AddLog($"{drone.Name} repairs the boss's armor — the DEF debuff is cleansed!");
+            }
+            else if (_bossAtkDebuffRounds > 0)
+            {
+                _bossAtkDebuffRounds = 0;
+                _bossAtkDebuffMag = 0f;
+                AddLog($"{drone.Name} recalibrates the boss's weapons — the ATK debuff is cleansed!");
+            }
+            else
+            {
+                _bossDefBuffRounds = SupportDefBuffRounds;
+                AddLog($"{drone.Name} reinforces the boss — DEF +{Mathf.RoundToInt((SupportDefBuffMult - 1f) * 100f)}% for {SupportDefBuffRounds} rounds!");
+            }
+            if (_bossVisual != null) StartCoroutine(FlashRoutine(_bossVisual, 1.06f));
+            OnChanged?.Invoke();
+            yield return new WaitForSeconds(0.25f);
         }
 
         private IEnumerator RoundEndRoutine()
@@ -1557,6 +1838,9 @@ namespace LunarDominion.Boss
                 if (hero.AtkBuffRounds > 0) hero.AtkBuffRounds--;
                 if (hero.DefBuffRounds > 0) hero.DefBuffRounds--;
                 if (hero.WardDefBuffRounds > 0) hero.WardDefBuffRounds--;
+                if (hero.DefDownRounds > 0) hero.DefDownRounds--;
+                if (hero.AtkDownRounds > 0) hero.AtkDownRounds--;
+                if (hero.SpdDownRounds > 0) hero.SpdDownRounds--;
                 if (hero.ShieldRounds > 0)
                 {
                     hero.ShieldRounds--;
@@ -1565,6 +1849,7 @@ namespace LunarDominion.Boss
             }
             if (_bossAtkDebuffRounds > 0) _bossAtkDebuffRounds--;
             if (_bossDefDebuffRounds > 0) _bossDefDebuffRounds--;
+            if (_bossDefBuffRounds > 0) _bossDefBuffRounds--;
             if (_tauntRounds > 0) _tauntRounds--;
             Busy = false;
             StartRound();
