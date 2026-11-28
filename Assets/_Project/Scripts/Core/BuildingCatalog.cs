@@ -33,12 +33,15 @@ namespace LunarDominion.Core
             list.Add(Make(BuildingId.HeliumHarvester, "Helium-3 Harvester",
                 "Generates Helium-3.",
                 4, 200, 150, 0, 3, 6f));
-            // Research Lab (Research, 2026-11-01): unlocks at Nexus 1,
-            // first build free like other buildings in the prototype.
-            // Its level caps research node levels (see ResearchService).
+            // Research Lab (Research, 2026-11-01): unlocks at Nexus 5
+            // (Patrick, 2026-11-27 — moved from Nexus 1 so research is
+            // taught by the second onboarding tour when the Lab
+            // unlocks; gate changed in code 2026-11-28), first build
+            // free like other buildings in the prototype. Its level
+            // caps research node levels (see ResearchService).
             list.Add(Make(BuildingId.ResearchLab, "Research Lab",
                 "Unlocks research. Research node levels cannot exceed Lab level.",
-                1, 150, 150, 0, 0, 0f));
+                5, 150, 150, 0, 0, 0f));
             // Hospital (2026-11-09): units that fall in battle are
             // injured, not dead — they wait here until healed (see
             // HospitalService). Higher level = cheaper healing (-2% per
