@@ -188,7 +188,8 @@ namespace LunarDominion
             Power = new PowerService(State, UnitDefinitions);
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
-            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research);
+            Gear = new GearService(State);
+            Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
             NotifyChanged();
         }
