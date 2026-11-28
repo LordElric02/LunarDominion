@@ -337,10 +337,25 @@ namespace LunarDominion.Gear
             foreach (var p in _state.GearInventory)
             {
                 if (p == null || p.EquippedHero != heroUnitId) continue;
-                AddStat(ref total, (GearStat)p.PrimaryStat, p.PrimaryPercent, PrimaryValue(p));
-                for (int i = 0; i < 4; i++)
-                    AddStat(ref total, (GearStat)p.SubStats[i], p.SubPercents[i], p.SubValues[i]);
+                var pieceBonuses = PieceBonuses(p);
+                total.HpFlat += pieceBonuses.HpFlat; total.AtkFlat += pieceBonuses.AtkFlat; total.DefFlat += pieceBonuses.DefFlat;
+                total.HpPct += pieceBonuses.HpPct; total.AtkPct += pieceBonuses.AtkPct; total.DefPct += pieceBonuses.DefPct;
+                total.Speed += pieceBonuses.Speed; total.Accuracy += pieceBonuses.Accuracy; total.Resistance += pieceBonuses.Resistance;
             }
+            return total;
+        }
+
+        /// <summary>What ONE piece grants (primary at its
+        /// current level + its four substats). The equip delta
+        /// preview is built from these: current total, minus
+        /// the slot's worn piece, plus the candidate.</summary>
+        public static GearBonuses PieceBonuses(GearPiece piece)
+        {
+            var total = GearBonuses.None;
+            if (piece == null) return total;
+            AddStat(ref total, (GearStat)piece.PrimaryStat, piece.PrimaryPercent, PrimaryValue(piece));
+            for (int i = 0; i < 4; i++)
+                AddStat(ref total, (GearStat)piece.SubStats[i], piece.SubPercents[i], piece.SubValues[i]);
             return total;
         }
 

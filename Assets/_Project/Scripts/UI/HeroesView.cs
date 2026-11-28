@@ -42,6 +42,8 @@ namespace LunarDominion.UI
         private Text _detailTitle;
         private Text _detailStats;
         private Text _detailSkills;
+        private Button _gearButton;
+        private GearPanelView _gearPanel;
         private List<Row> _rows = new List<Row>();
         private GameController _controller;
 
@@ -72,7 +74,7 @@ namespace LunarDominion.UI
             var detail = UIHelpers.Panel(_root, "HeroDetail", UIHelpers.Hex("#101826"),
                 new Vector2(0.04f, 0.075f), new Vector2(0.96f, 0.295f), Vector2.zero, Vector2.zero);
             _detailTitle = UIHelpers.LabelInRect(detail, "DetailName", "Tap a hero to see their details", 26, Color.white,
-                new Rect(0.03f, 0.64f, 0.97f, 0.97f));
+                new Rect(0.03f, 0.64f, 0.70f, 0.97f));
             _detailStats = UIHelpers.LabelInRect(detail, "DetailStats", "", 24, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.03f, 0.34f, 0.97f, 0.64f));
             // The stats line can carry a second "Gear:" line
@@ -83,8 +85,30 @@ namespace LunarDominion.UI
             _detailSkills = UIHelpers.LabelInRect(detail, "DetailSkills", "", 22, UIHelpers.Hex("#90CAF9"),
                 new Rect(0.03f, 0.04f, 0.97f, 0.34f));
 
+            // Gear (2026-11-28): opens the gear overlay for the
+            // selected hero. Shown only for recruited heroes
+            // (Refresh drives it); the label carries the
+            // equipped count.
+            _gearButton = UIHelpers.Button(detail, "GearButton", "GEAR", 22,
+                UIHelpers.Hex("#1D3A5F"), UIHelpers.Hex("#BFE0FF"));
+            var gearRt = _gearButton.GetComponent<RectTransform>();
+            gearRt.anchorMin = new Vector2(0.72f, 0.68f);
+            gearRt.anchorMax = new Vector2(0.97f, 0.93f);
+            gearRt.offsetMin = Vector2.zero;
+            gearRt.offsetMax = Vector2.zero;
+            _gearButton.onClick.AddListener(() =>
+            {
+                if (_selectedDef != null && _gearPanel != null) _gearPanel.Open(_selectedDef);
+            });
+            _gearButton.gameObject.SetActive(false);
+
             BuildRowsScroll();
             BuildRows();
+
+            // The gear overlay parents to the canvas (above
+            // this panel) and is closed by Hide().
+            _gearPanel = new GearPanelView();
+            _gearPanel.Build(canvas.gameObject, _controller, Refresh);
             _root.SetActive(false);
         }
 
@@ -147,7 +171,11 @@ namespace LunarDominion.UI
             Refresh();
         }
 
-        public void Hide() { _root.SetActive(false); }
+        public void Hide()
+        {
+            if (_gearPanel != null && _gearPanel.IsOpen) _gearPanel.Close();
+            _root.SetActive(false);
+        }
 
         public void SetVisible(bool visible)
         {
@@ -247,6 +275,18 @@ namespace LunarDominion.UI
                     if (ownedUnit != null && !dBonuses.IsEmpty)
                         statsLine += $"\nGear: {GearSummary(dBonuses)}";
                     if (_detailStats != null) _detailStats.text = statsLine;
+                    if (_gearButton != null)
+                    {
+                        _gearButton.gameObject.SetActive(ownedUnit != null);
+                        if (ownedUnit != null && _controller.Gear != null)
+                        {
+                            int equipped = 0;
+                            foreach (var p in _controller.State.GearInventory)
+                                if (p != null && p.EquippedHero == (int)def.Id) equipped++;
+                            var gearLabel = _gearButton.GetComponentInChildren<Text>();
+                            if (gearLabel != null) gearLabel.text = $"GEAR ({equipped}/6)";
+                        }
+                    }
                     if (_detailSkills != null)
                     {
                         var names = new List<string>();
