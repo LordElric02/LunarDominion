@@ -137,7 +137,13 @@ namespace LunarDominion.UI
 
             _root = UIHelpers.Panel(parent, "GearPanel", UIHelpers.Hex("#050D20"),
                 new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f), Vector2.zero, Vector2.zero);
-            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.125f, 0.98f);
+            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.125f, 1f);
+            // Fully opaque backdrop: the open stage area has no
+            // child panels, and the Heroes list behind must not
+            // read through it (seen 2026-11-28).
+            var backdrop = UIHelpers.Panel(_root, "GearBackdrop", UIHelpers.Hex("#050D20"),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            backdrop.GetComponent<Image>().raycastTarget = false;
 
             _title = UIHelpers.LabelInRect(_root, "GearTitle", "GEAR", 30, UIHelpers.Hex("#E8F4FF"),
                 new Rect(0.03f, 0.92f, 0.62f, 0.99f));
@@ -201,8 +207,8 @@ namespace LunarDominion.UI
                 Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
             _detailTitle = UIHelpers.LabelInRect(detail, "PieceTitle", "", 26, UIHelpers.Hex("#E8F4FF"),
                 new Rect(0.05f, 0.90f, 0.95f, 0.98f));
-            _detailBody = UIHelpers.LabelInRect(detail, "PieceBody", "", 22, UIHelpers.Hex("#C0D6EE"),
-                new Rect(0.05f, 0.42f, 0.95f, 0.90f), TextAnchor.UpperLeft);
+            _detailBody = UIHelpers.LabelInRect(detail, "PieceBody", "", 20, UIHelpers.Hex("#C0D6EE"),
+                new Rect(0.05f, 0.43f, 0.95f, 0.90f), TextAnchor.UpperLeft);
             _detailBody.verticalOverflow = VerticalWrapMode.Overflow;
             _equipBtn = UIHelpers.Button(detail, "PieceEquip", "EQUIP", 24,
                 UIHelpers.Hex("#2A6FBF"), UIHelpers.Hex("#FFFFFF"));
@@ -309,6 +315,7 @@ namespace LunarDominion.UI
             _scrapArmStar = 0;
             _portraitForId = 0;
             _root.SetActive(true);
+            _root.transform.SetAsLastSibling();
             Rebuild();
         }
 
@@ -586,13 +593,12 @@ namespace LunarDominion.UI
 
             var lines = new List<string>();
             lines.Add($"Primary: {GearService.PrimaryText(piece)}");
-            for (int i = 0; i < 4; i++)
-                lines.Add(GearService.SubText(piece, i));
+            lines.Add($"{GearService.SubText(piece, 0)} · {GearService.SubText(piece, 1)}");
+            lines.Add($"{GearService.SubText(piece, 2)} · {GearService.SubText(piece, 3)}");
             lines.Add(piece.EquippedHero == 0 ? "In the inventory."
                 : piece.EquippedHero == heroId ? "Worn by this hero."
                 : $"Worn by {HeroName(piece.EquippedHero)}.");
             lines.Add($"Scrap value: {GearService.ScrapValue(piece.Star)} Salvage");
-            lines.Add("");
             lines.Add(DeltaText(piece, unit));
             _detailBody.text = string.Join("\n", lines);
 
@@ -665,12 +671,12 @@ namespace LunarDominion.UI
             int newSpd = baseSpd + next.Speed;
 
             var lines = new List<string> { $"— For {_hero.DisplayName} —" };
-            lines.Add(DeltaLine("HP", curHp, newHp));
-            lines.Add(DeltaLine("ATK", curAtk, newAtk));
-            lines.Add(DeltaLine("DEF", curDef, newDef));
-            lines.Add(DeltaLine("SPD", curSpd, newSpd));
-            if (next.Accuracy != current.Accuracy) lines.Add(DeltaLine("ACC", current.Accuracy, next.Accuracy));
-            if (next.Resistance != current.Resistance) lines.Add(DeltaLine("RES", current.Resistance, next.Resistance));
+            lines.Add($"{DeltaLine("HP", curHp, newHp)} · {DeltaLine("ATK", curAtk, newAtk)}");
+            lines.Add($"{DeltaLine("DEF", curDef, newDef)} · {DeltaLine("SPD", curSpd, newSpd)}");
+            var accRes = new List<string>();
+            if (next.Accuracy != current.Accuracy) accRes.Add(DeltaLine("ACC", current.Accuracy, next.Accuracy));
+            if (next.Resistance != current.Resistance) accRes.Add(DeltaLine("RES", current.Resistance, next.Resistance));
+            if (accRes.Count > 0) lines.Add(string.Join(" · ", accRes));
             return string.Join("\n", lines);
         }
 
