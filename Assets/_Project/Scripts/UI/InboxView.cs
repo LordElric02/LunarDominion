@@ -204,10 +204,10 @@ namespace LunarDominion.UI
             textRt.offsetMin = new Vector2(8, 6);
             textRt.offsetMax = new Vector2(-8, -6);
 
-            // Gear icon (2026-11-28): a 96px RawImage pinned to
-            // the content's top-left. Hidden unless the open
-            // message reports a drop; RenderDetail then pushes
-            // the body text below it (see the offset there).
+            // Gear icon (2026-11-28): a 96px RawImage in the
+            // content, shown only when the open message reports
+            // a drop. It sits BELOW the body text — its position
+            // is set per message in UpdateDetailGearIcon.
             var iconGo = new GameObject("DetailGearIcon", typeof(RectTransform));
             iconGo.transform.SetParent(contentGo.transform, false);
             var iconRt = iconGo.GetComponent<RectTransform>();
@@ -383,9 +383,10 @@ namespace LunarDominion.UI
 
         // Gear icon for the reading view (2026-11-28): when the
         // body reports a drop, load the small slot icon from
-        // Resources (Textures/Gear/Small/{slot}) and push the
-        // body text below it; any other message — or a missing
-        // texture — leaves the layout exactly as before.
+        // Resources (Textures/Gear/Small/{slot}) and place it
+        // BELOW the body text (Patrick's placement call); any
+        // other message — or a missing texture — leaves the
+        // layout exactly as before.
         private void UpdateDetailGearIcon(string body)
         {
             _detailIconVisible = false;
@@ -395,24 +396,20 @@ namespace LunarDominion.UI
                 var tex = slot != null
                     ? Resources.Load<Texture2D>("Textures/Gear/Small/" + slot)
                     : null;
-                // Fallback (2026-11-28 fix): if the small icon
-                // does not resolve, use the large panel icon —
-                // the RawImage scales it to the same 96px box.
+                // Fallback: if the small icon does not resolve,
+                // use the large panel icon — the RawImage scales
+                // it to the same 96px box.
                 if (tex == null && slot != null)
                     tex = Resources.Load<Texture2D>("Textures/Gear/" + slot);
-                if (body != null && body.IndexOf("New gear:", StringComparison.Ordinal) >= 0)
-                    Debug.Log($"[Inbox] gear line: slot={(slot ?? "unparsed")}, icon={(tex != null ? tex.name : "NOT LOADED")}");
                 if (tex != null)
                 {
                     _detailGearIcon.texture = tex;
                     _detailIconVisible = true;
+                    float textH = _detailText != null ? _detailText.preferredHeight : 0f;
+                    var iconRt = _detailGearIcon.GetComponent<RectTransform>();
+                    iconRt.anchoredPosition = new Vector2(8f, -(16f + textH));
                 }
                 _detailGearIcon.gameObject.SetActive(_detailIconVisible);
-            }
-            if (_detailText != null)
-            {
-                var textRt = _detailText.GetComponent<RectTransform>();
-                textRt.offsetMax = new Vector2(-8, _detailIconVisible ? -110 : -6);
             }
         }
 
@@ -445,9 +442,10 @@ namespace LunarDominion.UI
         {
             if (_detailText == null || _detailScroll == null) return;
             float viewportH = _detailScroll.viewport != null ? _detailScroll.viewport.rect.height : 0f;
-            // +104 when the gear icon is showing: the body text
-            // starts that much lower (icon 96 + gap).
-            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f + (_detailIconVisible ? 104f : 0f));
+            // When the gear icon is showing it sits below the
+            // text: gap + the 96px icon + bottom slack on top
+            // of the usual padding.
+            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f + (_detailIconVisible ? 118f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
             _detailScroll.verticalNormalizedPosition = 1f;
         }
