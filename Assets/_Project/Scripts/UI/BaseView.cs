@@ -1482,8 +1482,8 @@ namespace LunarDominion.UI
         // cobalt reference): metallic down to 0.35 and the blue
         // blend up to 0.8 toward (0.02, 0.25, 1.0) - saturation
         // carried by the albedo, gloss kept by smoothness 0.9.
-        private const float KitNexusMetallic = 0.35f;
-        private const float KitNexusSmoothness = 0.9f;
+        private const float KitNexusMetallic = 0.45f; // 2026-11-29: shinier for the burnt-orange pass (was 0.35; stay under ~0.6 or the metal greys the colour out)
+        private const float KitNexusSmoothness = 0.95f; // 2026-11-29 (was 0.9)
 
         // Two-tone core fraction (Patrick, 2026-11-27): pieces
         // whose origin sits within this fraction of the assembly's
@@ -1779,7 +1779,7 @@ namespace LunarDominion.UI
                         // same frame as `bounds`, normalised by the
                         // bounding-sphere radius: inside
                         // KitNexusCoreFraction the piece blends
-                        // toward white, outside toward cobalt.
+                        // toward white, outside toward burnt orange (2026-11-29; was cobalt).
                         Vector3 pieceLocal;
                         if (!pieceCenters.TryGetValue(rend, out pieceLocal))
                             pieceLocal = go.transform.worldToLocalMatrix.MultiplyPoint3x4(rend.transform.position);
@@ -1791,8 +1791,10 @@ namespace LunarDominion.UI
                         }
                         else
                         {
+                            // Burnt orange outer shell (Patrick,
+                            // 2026-11-29; was cobalt blue).
                             mat.color = Color.Lerp(mat.color,
-                                new Color(0.02f, 0.25f, 1.0f, mat.color.a), 0.8f);
+                                new Color(0.80f, 0.33f, 0.0f, mat.color.a), 0.8f);
                         }
                         partColors[rend] = mat.color;
                     }
