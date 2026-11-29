@@ -1764,38 +1764,18 @@ namespace LunarDominion.UI
                     // skips renderers with no captured colour.
                     if (mat.HasProperty("_Color"))
                     {
-                        // Two-tone (Patrick, 2026-11-27): in his
-                        // reference the Nexus hub is white and the
-                        // outer pieces are blue, so the tint target
-                        // depends on where the piece sits. Classify
-                        // by the piece's measured GEOMETRY centre -
-                        // not its transform origin: kit pivots sit
-                        // at connection points, so the origin rule
-                        // misjudged real pieces (Patrick's close-up,
-                        // 2026-11-27: the shoulder left of the
-                        // antenna read blue, the right semi-circle
-                        // read white). Centres come from the
-                        // measurement pass above, root-local, the
-                        // same frame as `bounds`, normalised by the
-                        // bounding-sphere radius: inside
-                        // KitNexusCoreFraction the piece blends
-                        // toward white, outside toward burnt orange (2026-11-29; was cobalt).
-                        Vector3 pieceLocal;
-                        if (!pieceCenters.TryGetValue(rend, out pieceLocal))
-                            pieceLocal = go.transform.worldToLocalMatrix.MultiplyPoint3x4(rend.transform.position);
-                        float coreDist = (pieceLocal - bounds.center).magnitude / bounds.extents.magnitude;
-                        if (coreDist < KitNexusCoreFraction)
-                        {
-                            mat.color = Color.Lerp(mat.color,
-                                new Color(0.93f, 0.95f, 0.98f, mat.color.a), 0.7f);
-                        }
-                        else
-                        {
-                            // Burnt orange outer shell (Patrick,
-                            // 2026-11-29; was cobalt blue).
-                            mat.color = Color.Lerp(mat.color,
-                                new Color(0.80f, 0.33f, 0.0f, mat.color.a), 0.8f);
-                        }
+                        // One tint for the whole Nexus: the
+                        // Marine Foundry's olive green, same
+                        // colour and blend strength (Patrick,
+                        // 2026-11-29). This retires the 2026-11-27
+                        // two-tone scheme (white core / coloured
+                        // outer shell — cobalt, then burnt orange
+                        // for an hour) and with it the geometry-
+                        // centre classification that split the
+                        // pieces; KitNexusCoreFraction is unused
+                        // while this stands.
+                        mat.color = Color.Lerp(mat.color,
+                            new Color(0.38f, 0.48f, 0.31f, mat.color.a), 0.55f);
                         partColors[rend] = mat.color;
                     }
                     if (mat.HasProperty("_Metallic"))
