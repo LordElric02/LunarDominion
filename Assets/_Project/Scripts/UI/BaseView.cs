@@ -121,6 +121,11 @@ namespace LunarDominion.UI
         // so the 48.5-degree pitch never changes. Clamped so the camera
         // cannot leave the ground.
         private Vector3 _panOffset = Vector3.zero;
+        // Tour camera glide (2026-11-29, Patrick): FocusBuilding
+        // sets a pan target and Update eases the offset to it;
+        // any manual pan (AddPan) cancels the glide.
+        private Vector3 _panTarget = Vector3.zero;
+        private bool _panGliding;
         private static readonly float PanSpeed = 40f; // units/second, arrow keys
         private static readonly float PanLimitX = 45f;
         private static readonly float PanLimitZ = 45f;
@@ -4760,6 +4765,7 @@ namespace LunarDominion.UI
                 _isDrag = true; // a pinch release must not fire as a tap
             }
             TickZoom(Time.deltaTime);
+            TickPanGlide(Time.deltaTime);
 
             // Pointer input: a press that barely moves is a TAP (select
             // a building or hide the panel); a press that moves past
@@ -4871,6 +4877,7 @@ namespace LunarDominion.UI
 
         private void AddPan(Vector3 delta)
         {
+            _panGliding = false;
             _panOffset += delta;
             _panOffset.x = Mathf.Clamp(_panOffset.x, -PanLimitX, PanLimitX);
             _panOffset.z = Mathf.Clamp(_panOffset.z, -PanLimitZ, PanLimitZ);
@@ -4884,6 +4891,36 @@ namespace LunarDominion.UI
             if (cam == null) return;
             cam.transform.position = _panOffset + BaseCameraPosition.normalized * _camDist;
             cam.transform.LookAt(Vector3.zero + _panOffset);
+        }
+
+        /// <summary>Glide the base camera so the given building
+        /// sits at the look-at point — the onboarding tour calls
+        /// this when Mbenga talks about a building. Manual pan
+        /// input cancels the glide (see AddPan).</summary>
+        public void FocusBuilding(BuildingId id)
+        {
+            if (!_buildingObjects.TryGetValue(id, out var root) || root == null) return;
+            var p = root.transform.position;
+            _panTarget = new Vector3(
+                Mathf.Clamp(p.x, -PanLimitX, PanLimitX), 0f,
+                Mathf.Clamp(p.z, -PanLimitZ, PanLimitZ));
+            _panGliding = true;
+        }
+
+        // Pan glide easing, same shape as TickZoom.
+        private void TickPanGlide(float dt)
+        {
+            if (!_panGliding) return;
+            if ((_panOffset - _panTarget).sqrMagnitude < 0.0025f)
+            {
+                _panOffset = _panTarget;
+                _panGliding = false;
+                ApplyCamera();
+                return;
+            }
+            _panOffset = Vector3.Lerp(_panOffset, _panTarget, 1f - Mathf.Exp(-6f * dt));
+            _panOffset.y = 0f;
+            ApplyCamera();
         }
 
         // Zoom easing (same as the Map view's TickZoom): glide the

@@ -43,6 +43,11 @@ namespace LunarDominion.UI
         private const int StepDone = 99;
 
         private GameController _controller;
+
+        /// <summary>The base view, for camera glides to the
+        /// building a step is about (set by Bootstrap).</summary>
+        public BaseView BaseView { get; set; }
+
         private GameObject _root;
         private GameObject _dialogue;
         private GameObject _portraitZone;
@@ -502,7 +507,50 @@ namespace LunarDominion.UI
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
             SetBoxSlim(false);
+            FocusForStep(step);
             ShowLine();
+        }
+
+        /// <summary>While the tour runs, building popups open
+        /// only for the building the current step teaches —
+        /// stray taps elsewhere do nothing (Patrick,
+        /// 2026-11-29). Off-tour, everything opens as usual.</summary>
+        public bool AllowBuildingPanel(BuildingId id)
+        {
+            if (_controller == null || _controller.State == null) return true;
+            int step = _controller.State.TutorialStep;
+            if (step < 0 || step > LastBuiltStep) return true;
+            switch (step)
+            {
+                case 1: return id == BuildingId.CommandNexus;
+                case 3: return id == BuildingId.MarineFoundry;
+                case 5: return id == BuildingId.Hospital;
+                default: return false;
+            }
+        }
+
+        private void FocusForStep(int step)
+        {
+            if (BaseView == null) return;
+            switch (step)
+            {
+                case 0:
+                case 1: BaseView.FocusBuilding(BuildingId.CommandNexus); break;
+                case 2: BaseView.FocusBuilding(BuildingId.HydroponicsDome); break;
+                case 3: BaseView.FocusBuilding(BuildingId.MarineFoundry); break;
+                case 5: BaseView.FocusBuilding(BuildingId.Hospital); break;
+                case 6: BaseView.FocusBuilding(BuildingId.ResearchLab); break;
+            }
+        }
+
+        private void FocusForLine(int step, int line)
+        {
+            if (BaseView == null) return;
+            if (step == 2 && line == 3) BaseView.FocusBuilding(BuildingId.AlloyExtractor);
+            else if (step == 6 && line == 3) BaseView.FocusBuilding(BuildingId.HeliumHarvester);
+            else if (step == 6 && line == 4) BaseView.FocusBuilding(BuildingId.NovaArsenal);
+            else if (step == 6 && line == 5) BaseView.FocusBuilding(BuildingId.AegisMotorPool);
+            else if (step == 6 && line == 6) BaseView.FocusBuilding(BuildingId.CommandNexus);
         }
 
         private void ShowLine()
@@ -513,6 +561,7 @@ namespace LunarDominion.UI
             if (lines == null || _lineIndex >= lines.Length) return;
             _lineText.text = lines[_lineIndex];
             _tapHint.gameObject.SetActive(true);
+            if (_phase == Phase.Lines) FocusForLine(_shownStep, _lineIndex);
         }
 
         private void OnAdvance()

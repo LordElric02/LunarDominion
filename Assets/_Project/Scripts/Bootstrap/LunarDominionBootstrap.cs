@@ -182,6 +182,7 @@ namespace LunarDominion.Bootstrap
             // the save's TutorialStep says a tour is running.
             _tutorialView = new GameObject("TutorialView").AddComponent<TutorialView>();
             _tutorialView.Build(canvas, _controller);
+            _tutorialView.BaseView = _baseView;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches
@@ -208,6 +209,10 @@ namespace LunarDominion.Bootstrap
 
         private void OnBuildingSelected(Core.BuildingDefinition def)
         {
+            // Onboarding tour (2026-11-29, Patrick): while the
+            // tour runs, building popups open only for the
+            // building the current step teaches.
+            if (_tutorialView != null && !_tutorialView.AllowBuildingPanel(def.Id)) return;
             _researchView.Hide();
             _baseView.Highlight(def.Id, _controller.State.GetLevel(def.Id) == 0);
             _buildingPanel.Show(def);
