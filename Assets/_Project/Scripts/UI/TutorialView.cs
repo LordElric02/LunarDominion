@@ -45,6 +45,8 @@ namespace LunarDominion.UI
         private GameController _controller;
         private GameObject _root;
         private GameObject _dialogue;
+        private GameObject _portraitZone;
+        private Text _nameText;
         private Text _lineText;
         private Text _tapHint;
         private Button _skipButton;
@@ -86,9 +88,10 @@ namespace LunarDominion.UI
 
             // Portrait: Mbenga's picture if it has been dropped
             // into Resources, the initial disc otherwise.
-            var portraitZone = UIHelpers.Panel(_dialogue, "PortraitZone", new Color(0.06f, 0.14f, 0.28f, 1f),
+            _portraitZone = UIHelpers.Panel(_dialogue, "PortraitZone", new Color(0.06f, 0.14f, 0.28f, 1f),
                 new Vector2(0.008f, 0.07f), new Vector2(0.108f, 0.93f),
                 Vector2.zero, Vector2.zero);
+            var portraitZone = _portraitZone;
             var tex = Resources.Load<Texture2D>("Textures/Mbenga");
             if (tex != null)
             {
@@ -110,11 +113,11 @@ namespace LunarDominion.UI
                 initial.raycastTarget = false;
             }
 
-            var name = UIHelpers.Label(_dialogue, "Name", "Dr. Mbenga", 24,
+            _nameText = UIHelpers.Label(_dialogue, "Name", "Dr. Mbenga", 24,
                 Accent, TextAnchor.UpperLeft);
-            name.fontStyle = FontStyle.Bold;
-            name.raycastTarget = false;
-            Place(name, 0.125f, 0.70f, 0.85f, 0.95f);
+            _nameText.fontStyle = FontStyle.Bold;
+            _nameText.raycastTarget = false;
+            Place(_nameText, 0.125f, 0.70f, 0.85f, 0.95f);
 
             _lineText = UIHelpers.Label(_dialogue, "Line", "", 26,
                 Color.white, TextAnchor.UpperLeft);
@@ -415,6 +418,36 @@ namespace LunarDominion.UI
 
         // ------------------------------------------------ flow
 
+        /// <summary>Full box while Mbenga is talking; a slim
+        /// objective bar while he waits for the player to act,
+        /// so the box never covers the menu the step needs
+        /// (Patrick's first run: the full box sat on the Army
+        /// view's lower rows and their buttons).</summary>
+        private void SetBoxSlim(bool slim)
+        {
+            var rt = _dialogue.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.02f, 0.02f);
+            rt.anchorMax = new Vector2(0.98f, slim ? 0.095f : 0.235f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _portraitZone.SetActive(!slim);
+            _nameText.gameObject.SetActive(!slim);
+            if (slim)
+            {
+                Place(_lineText, 0.015f, 0.05f, 0.86f, 0.95f);
+                _lineText.fontSize = 22;
+                _lineText.alignment = TextAnchor.MiddleLeft;
+                Place(_skipButton, 0.87f, 0.12f, 0.99f, 0.88f);
+            }
+            else
+            {
+                Place(_lineText, 0.125f, 0.10f, 0.97f, 0.70f);
+                _lineText.fontSize = 26;
+                _lineText.alignment = TextAnchor.UpperLeft;
+                Place(_skipButton, 0.905f, 0.72f, 0.992f, 0.95f);
+            }
+        }
+
         private void Update()
         {
             if (_controller == null || _controller.State == null) return;
@@ -442,6 +475,7 @@ namespace LunarDominion.UI
                         {
                             _phase = Phase.After;
                             _lineIndex = 0;
+                            SetBoxSlim(false);
                             ShowLine();
                         }
                         else NextStep();
@@ -467,6 +501,7 @@ namespace LunarDominion.UI
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
+            SetBoxSlim(false);
             ShowLine();
         }
 
@@ -491,7 +526,11 @@ namespace LunarDominion.UI
                 if (def.Kind == StepKind.Tap) { NextStep(); return; }
                 _phase = Phase.Objective;
                 _tapHint.gameObject.SetActive(false);
-                if (def.Kind == StepKind.Action) _lineText.text = ObjectiveText();
+                if (def.Kind == StepKind.Action)
+                {
+                    SetBoxSlim(true);
+                    _lineText.text = ObjectiveText();
+                }
             }
             else if (_phase == Phase.After)
             {
