@@ -37,10 +37,12 @@ namespace LunarDominion.UI
             public string[] Lines;
             public string[] AfterLines;
             // Middle: dock the box mid-screen for this step's
-            // dialogue — steps that send the player to the
-            // bottom nav (Army, later Heroes) need the nav
-            // tappable while Mbenga is still talking.
+            // dialogue. Top: pin a slim bar to the very top —
+            // steps whose work happens in a full-screen panel
+            // (Army, later Heroes) need the whole panel clear
+            // while Mbenga talks (Patrick, 2026-11-29).
             public bool Middle;
+            public bool Top;
         }
 
         private const int PickStep = 4;
@@ -352,7 +354,7 @@ namespace LunarDominion.UI
                     return new StepDef
                     {
                         Kind = StepKind.Action,
-                        Middle = true,
+                        Top = true,
                         Lines = new[]
                         {
                             "Open the MENU, then Army. One thing the Foundry doesn't tell you: recruits report to a pool.",
@@ -440,16 +442,17 @@ namespace LunarDominion.UI
         private void ApplyBoxLayout()
         {
             var def = CurrentStep();
-            bool slim = _phase == Phase.Objective && def != null && def.Kind == StepKind.Action;
-            bool middle = !slim && def != null && def.Middle;
+            bool top = def != null && def.Top;
+            bool slim = !top && _phase == Phase.Objective && def != null && def.Kind == StepKind.Action;
+            bool middle = !top && !slim && def != null && def.Middle;
             var rt = _dialogue.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.02f, middle ? 0.40f : 0.02f);
-            rt.anchorMax = new Vector2(0.98f, slim ? 0.095f : (middle ? 0.615f : 0.235f));
+            rt.anchorMin = new Vector2(0.02f, top ? 0.905f : (middle ? 0.40f : 0.02f));
+            rt.anchorMax = new Vector2(0.98f, top ? 0.985f : (slim ? 0.095f : (middle ? 0.615f : 0.235f)));
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
-            _portraitZone.SetActive(!slim);
-            _nameText.gameObject.SetActive(!slim);
-            if (slim)
+            _portraitZone.SetActive(!slim && !top);
+            _nameText.gameObject.SetActive(!slim && !top);
+            if (slim || top)
             {
                 Place(_lineText, 0.015f, 0.05f, 0.86f, 0.95f);
                 _lineText.fontSize = 22;
