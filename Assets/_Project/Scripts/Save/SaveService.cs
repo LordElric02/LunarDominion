@@ -137,6 +137,12 @@ namespace LunarDominion.Save
         public List<GearPiece> GearInventory;
         public int Salvage;
         public int GearNextId = 1;
+        // Onboarding (2026-11-28): tour positions + the
+        // starter-hero pick. Absent in old saves, where they
+        // load -1 / -1 / 0 = tour never applies.
+        public int TutorialStep = -1;
+        public int ResearchTourStep = -1;
+        public int StarterHeroId;
     }
 
     public class SaveService
@@ -203,6 +209,8 @@ namespace LunarDominion.Save
                 // with a full Nexus-1 bar (550), reserve empty.
                 Energy = _balance.MaxEnergyFor(1),
                 LastEnergyDate = DateTime.Now.ToString("yyyy-MM-dd"),
+                TutorialStep = 0,
+                ResearchTourStep = 0,
                 LastSaveTimeUtc = DateTime.UtcNow.ToString("o"),
                 SaveId = Guid.NewGuid().ToString()
             };
@@ -275,7 +283,10 @@ namespace LunarDominion.Save
                 InboxSeeded = state.InboxSeeded,
                 GearInventory = ValidateGear(state.GearInventory),
                 Salvage = Math.Max(0, state.Salvage),
-                GearNextId = Math.Max(1, state.NextGearId)
+                GearNextId = Math.Max(1, state.NextGearId),
+                TutorialStep = state.TutorialStep,
+                ResearchTourStep = state.ResearchTourStep,
+                StarterHeroId = state.StarterHeroId
             };
             string json = JsonUtility.ToJson(data, true);
             string temp = SavePath + ".tmp";
@@ -331,7 +342,10 @@ namespace LunarDominion.Save
                     InboxSeeded = data.InboxSeeded,
                     GearInventory = ValidateGear(data.GearInventory),
                     Salvage = Math.Max(0, data.Salvage),
-                    NextGearId = Math.Max(1, data.GearNextId)
+                    NextGearId = Math.Max(1, data.GearNextId),
+                    TutorialStep = data.TutorialStep,
+                    ResearchTourStep = data.ResearchTourStep,
+                    StarterHeroId = data.StarterHeroId
                 };
                 // Pre-ID saves adopt a lineage ID on first load;
                 // it persists with the next Save().

@@ -245,6 +245,29 @@ namespace LunarDominion.Units
             return true;
         }
 
+        // Starter hero grant (2026-11-28, Patrick): a new
+        // player picks ONE of Reyes / Vega / Okafor free in
+        // the onboarding tour. One-time only — StarterHeroId
+        // records the pick; the unpicked two stay at full
+        // price and Ward is never grantable. The unit is
+        // built exactly like a recruited hero (serial at
+        // birth, Heroes list), just without the price.
+        public bool GrantStarterHero(UnitDefinition def)
+        {
+            if (def == null) return false;
+            if (def.Id != UnitId.HeroReyes && def.Id != UnitId.HeroVega &&
+                def.Id != UnitId.HeroOkafor) return false;
+            if (_state.StarterHeroId != 0) return false;
+            if (_state.Heroes != null && _state.Heroes.Exists(h => h.Id == def.Id))
+                return false;
+            var unit = new OwnedUnit(def.Id);
+            unit.Serial = _state.NextUnitSerial++;
+            if (_state.Heroes == null) _state.Heroes = new List<OwnedUnit>();
+            _state.Heroes.Add(unit);
+            _state.StarterHeroId = (int)def.Id;
+            return true;
+        }
+
         /// <summary>Promotion (2026-11-23, Patrick): an existing
         /// troop can be promoted to a higher tier of its own
         /// class instead of recruiting the higher tier fresh —

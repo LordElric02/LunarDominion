@@ -232,6 +232,19 @@ namespace LunarDominion.Core
         public int Salvage;
         public int NextGearId = 1;
 
+        // Onboarding (2026-11-28, Patrick): TutorialStep is
+        // tour 1's position in the step machine. -1 = not
+        // applicable — every save that predates the tour loads
+        // -1, so no existing player is ever forced through it;
+        // NewGame sets 0. ResearchTourStep is the same for
+        // Tour 2 (Nexus 5): -1 = not applicable, 0 = armed.
+        // StarterHeroId is the free starter hero picked in the
+        // tour (0 = not picked yet); the pick is a new-game
+        // grant, and skipping the tour jumps to it, never past.
+        public int TutorialStep = -1;
+        public int ResearchTourStep = -1;
+        public int StarterHeroId = 0;
+
         /// <summary>The roster list for an army (created on first
         /// use). Null for an out-of-range army index.</summary>
         public List<OwnedUnit> GetRoster(int army)
