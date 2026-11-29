@@ -25,6 +25,12 @@ namespace LunarDominion.UI
         private readonly List<GameObject> _rows = new List<GameObject>();
         private Text _detailTitle;
         private Text _detailText;
+        // Small gear icon (2026-11-28): shown at the top of the
+        // reading view when the message reports a gear drop —
+        // the slot is parsed from the "New gear:" line, so old
+        // saved messages get icons too, with no save change.
+        private RawImage _detailGearIcon;
+        private bool _detailIconVisible;
         private ScrollRect _detailScroll;
         private GameObject _detailScrollGo;
         private RectTransform _detailContentRt;
@@ -198,6 +204,22 @@ namespace LunarDominion.UI
             textRt.offsetMin = new Vector2(8, 6);
             textRt.offsetMax = new Vector2(-8, -6);
 
+            // Gear icon (2026-11-28): a 96px RawImage pinned to
+            // the content's top-left. Hidden unless the open
+            // message reports a drop; RenderDetail then pushes
+            // the body text below it (see the offset there).
+            var iconGo = new GameObject("DetailGearIcon", typeof(RectTransform));
+            iconGo.transform.SetParent(contentGo.transform, false);
+            var iconRt = iconGo.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0, 1);
+            iconRt.anchorMax = new Vector2(0, 1);
+            iconRt.pivot = new Vector2(0, 1);
+            iconRt.anchoredPosition = new Vector2(8, -6);
+            iconRt.sizeDelta = new Vector2(96, 96);
+            _detailGearIcon = iconGo.AddComponent<RawImage>();
+            _detailGearIcon.raycastTarget = false;
+            iconGo.SetActive(false);
+
             var barGo = new GameObject("DetailScrollbar");
             barGo.transform.SetParent(scrollGo.transform, false);
             var barRt = barGo.AddComponent<RectTransform>();
@@ -355,14 +377,75 @@ namespace LunarDominion.UI
                 _detailTitle.text = found.Title;
                 _detailText.text = found.Body;
             }
+            UpdateDetailGearIcon(found != null ? found.Body : null);
             ResetDetailScroll();
+        }
+
+        // Gear icon for the reading view (2026-11-28): when the
+        // body reports a drop, load the small slot icon from
+        // Resources (Textures/Gear/Small/{slot}) and push the
+        // body text below it; any other message — or a missing
+        // texture — leaves the layout exactly as before.
+        private void UpdateDetailGearIcon(string body)
+        {
+            _detailIconVisible = false;
+            if (_detailGearIcon != null)
+            {
+                var slot = GearSlotFromBody(body);
+                var tex = slot != null
+                    ? Resources.Load<Texture2D>("Textures/Gear/Small/" + slot)
+                    : null;
+                if (tex != null)
+                {
+                    _detailGearIcon.texture = tex;
+                    _detailIconVisible = true;
+                }
+                _detailGearIcon.gameObject.SetActive(_detailIconVisible);
+            }
+            if (_detailText != null)
+            {
+                var textRt = _detailText.GetComponent<RectTransform>();
+                textRt.offsetMax = new Vector2(-8, _detailIconVisible ? -110 : -6);
+            }
+        }
+
+        // The slot in a "New gear:" report line. DescribeFull's
+        // format is "{star}★ {Slot} +{level} — …", so the slot
+        // is the letter run right after the star glyph. Returns
+        // null for any other body (and for unknown slots).
+        private static string GearSlotFromBody(string body)
+        {
+            if (string.IsNullOrEmpty(body)) return null;
+            int at = body.IndexOf("New gear: ", StringComparison.Ordinal);
+            if (at < 0) return null;
+            int star = body.IndexOf('★', at);
+            if (star < 0) return null;
+            int s = star + 2; // the star glyph and the space after it
+            int e = s;
+            while (e < body.Length && char.IsLetter(body[e])) e++;
+            if (e <= s) return null;
+            string slot = body.Substring(s, e - s);
+            switch (slot)
+            {
+                case "Weapon":
+                case "Helmet":
+                case "Shield":
+                case "Gauntlet":
+                case "Breastplate":
+                case "Shoes":
+                    return slot;
+                default:
+                    return null;
+            }
         }
 
         private void ResetDetailScroll()
         {
             if (_detailText == null || _detailScroll == null) return;
             float viewportH = _detailScroll.viewport != null ? _detailScroll.viewport.rect.height : 0f;
-            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f);
+            // +104 when the gear icon is showing: the body text
+            // starts that much lower (icon 96 + gap).
+            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f + (_detailIconVisible ? 104f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
             _detailScroll.verticalNormalizedPosition = 1f;
         }
