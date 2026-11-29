@@ -1,0 +1,557 @@
+using System.Collections.Generic;
+using LunarDominion.Core;
+using LunarDominion.Units;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LunarDominion.UI
+{
+    /// <summary>Onboarding tour 1 (2026-11-28, Patrick; design:
+    /// files/Lunar-Dominion-Onboarding-Design-2026-11-27.md).
+    /// Dr. Mbenga's dialogue box + the step machine + the
+    /// starter-hero chooser. Slice 3 covers the base half of
+    /// the tour (steps 0-7: intro, Nexus, production, recruit,
+    /// the starter pick, the Hospital build, the locked sweep,
+    /// Army assignment). Step 8 (the Map beats) is dormant
+    /// until slice 4 — the box hides and free play continues,
+    /// and the saved step resumes the tour when slice 4 lands.
+    ///
+    /// Steps are STATE-BASED: a step completes when the game
+    /// state says its lesson happened (8 Marines owned, the
+    /// Hospital at level 1, the roster filled), never because
+    /// a timer ran out. Progress persists in
+    /// GameState.TutorialStep (-1 = the tour never applies to
+    /// this save; 99 = finished or skipped). Skip is offered
+    /// from the first line; skipping jumps TO the starter
+    /// pick, never past it, and skipping after the pick ends
+    /// the tour. Nothing is input-locked in this slice — the
+    /// box guides, the player plays.</summary>
+    public class TutorialView : MonoBehaviour
+    {
+        private enum StepKind { Tap, Action, Pick }
+        private enum Phase { Lines, Objective, After }
+
+        private sealed class StepDef
+        {
+            public StepKind Kind;
+            public string[] Lines;
+            public string[] AfterLines;
+        }
+
+        private const int PickStep = 4;
+        private const int LastBuiltStep = 7;
+        private const int StepDone = 99;
+
+        private GameController _controller;
+        private GameObject _root;
+        private GameObject _dialogue;
+        private Text _lineText;
+        private Text _tapHint;
+        private Button _skipButton;
+        private GameObject _chooser;
+        private readonly Dictionary<UnitId, Button> _pickButtons = new Dictionary<UnitId, Button>();
+
+        private int _shownStep = int.MinValue;
+        private int _lineIndex;
+        private Phase _phase = Phase.Lines;
+
+        private static readonly Color BoxColor = new Color(0.03f, 0.07f, 0.16f, 0.97f);
+        private static readonly Color Accent = new Color(0.35f, 0.85f, 1f, 1f);
+        private static readonly Color CardColor = new Color(0.05f, 0.11f, 0.24f, 1f);
+
+        public void Build(Canvas canvas, GameController controller)
+        {
+            _controller = controller;
+
+            _root = new GameObject("TutorialRoot", typeof(RectTransform));
+            _root.transform.SetParent(canvas.transform, false);
+            var rootRt = _root.GetComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            BuildDialogue();
+            BuildChooser();
+            _root.transform.SetAsLastSibling();
+        }
+
+        // ------------------------------------------------ dialogue box
+
+        private void BuildDialogue()
+        {
+            _dialogue = UIHelpers.Panel(_root, "MbengaBox", BoxColor,
+                new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.235f),
+                Vector2.zero, Vector2.zero);
+
+            // Portrait: Mbenga's picture if it has been dropped
+            // into Resources, the initial disc otherwise.
+            var portraitZone = UIHelpers.Panel(_dialogue, "PortraitZone", new Color(0.06f, 0.14f, 0.28f, 1f),
+                new Vector2(0.008f, 0.07f), new Vector2(0.108f, 0.93f),
+                Vector2.zero, Vector2.zero);
+            var tex = Resources.Load<Texture2D>("Textures/Mbenga");
+            if (tex != null)
+            {
+                var imgGo = new GameObject("Portrait", typeof(RectTransform));
+                imgGo.transform.SetParent(portraitZone.transform, false);
+                var raw = imgGo.AddComponent<RawImage>();
+                raw.texture = tex;
+                raw.raycastTarget = false;
+                var rt = imgGo.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+            }
+            else
+            {
+                var initial = UIHelpers.Label(portraitZone, "PortraitInitial", "M", 64,
+                    Accent, TextAnchor.MiddleCenter);
+                initial.raycastTarget = false;
+            }
+
+            var name = UIHelpers.Label(_dialogue, "Name", "Dr. Mbenga", 24,
+                Accent, TextAnchor.UpperLeft);
+            name.fontStyle = FontStyle.Bold;
+            name.raycastTarget = false;
+            Place(name, 0.125f, 0.70f, 0.85f, 0.95f);
+
+            _lineText = UIHelpers.Label(_dialogue, "Line", "", 26,
+                Color.white, TextAnchor.UpperLeft);
+            _lineText.verticalOverflow = VerticalWrapMode.Overflow;
+            _lineText.raycastTarget = false;
+            Place(_lineText, 0.125f, 0.10f, 0.97f, 0.70f);
+
+            _tapHint = UIHelpers.Label(_dialogue, "TapHint", "tap ▼", 20,
+                Accent, TextAnchor.LowerRight);
+            _tapHint.raycastTarget = false;
+            Place(_tapHint, 0.88f, 0.04f, 0.99f, 0.22f);
+
+            // The invisible advance button covers the box; the
+            // Skip button is added after it so it stays on top.
+            var advance = UIHelpers.Button(_dialogue, "Advance", "", 1,
+                new Color(0f, 0f, 0f, 0f), Color.clear);
+            Place(advance, 0f, 0f, 1f, 1f);
+            advance.onClick.AddListener(OnAdvance);
+
+            _skipButton = UIHelpers.Button(_dialogue, "Skip", "SKIP ▸", 20,
+                new Color(0.10f, 0.20f, 0.38f, 1f), Color.white);
+            Place(_skipButton, 0.905f, 0.72f, 0.992f, 0.95f);
+            _skipButton.onClick.AddListener(OnSkip);
+
+            _dialogue.SetActive(false);
+        }
+
+        // ------------------------------------------------ starter chooser
+
+        private void BuildChooser()
+        {
+            _chooser = UIHelpers.Panel(_root, "StarterChooser", new Color(0f, 0f, 0f, 0.65f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            var title = UIHelpers.Label(_chooser, "Title", "CHOOSE YOUR OFFICER", 36,
+                Color.white, TextAnchor.MiddleCenter);
+            title.fontStyle = FontStyle.Bold;
+            title.raycastTarget = false;
+            Place(title, 0.1f, 0.86f, 0.9f, 0.97f);
+
+            var heroes = new[]
+            {
+                new { Id = UnitId.HeroReyes, Pitch = "Steady, hard to kill, first through the door." },
+                new { Id = UnitId.HeroVega, Pitch = "Hits like a truck, folds like paper. Keep him behind the line." },
+                new { Id = UnitId.HeroOkafor, Pitch = "A wall that shoots back. Nothing gets past him in a hurry." }
+            };
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                float left = 0.035f + i * 0.325f;
+                BuildPickCard(heroes[i].Id, heroes[i].Pitch, left, left + 0.305f);
+            }
+            _chooser.SetActive(false);
+        }
+
+        private void BuildPickCard(UnitId id, string pitch, float left, float right)
+        {
+            var def = _controller.UnitDefinitions.Find(d => d.Id == id);
+            var card = UIHelpers.Panel(_chooser, "Card_" + id, CardColor,
+                new Vector2(left, 0.16f), new Vector2(right, 0.84f),
+                Vector2.zero, Vector2.zero);
+
+            var portraitZone = UIHelpers.Panel(card, "PortraitZone", new Color(0.06f, 0.14f, 0.28f, 1f),
+                new Vector2(0.28f, 0.58f), new Vector2(0.72f, 0.96f),
+                Vector2.zero, Vector2.zero);
+            var tex = HeroIconTexture(id);
+            if (tex != null)
+            {
+                var imgGo = new GameObject("Portrait", typeof(RectTransform));
+                imgGo.transform.SetParent(portraitZone.transform, false);
+                var raw = imgGo.AddComponent<RawImage>();
+                raw.texture = tex;
+                raw.raycastTarget = false;
+                var rt = imgGo.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+            }
+
+            var name = UIHelpers.Label(card, "Name", def != null ? def.DisplayName : id.ToString(), 28,
+                Color.white, TextAnchor.MiddleCenter);
+            name.fontStyle = FontStyle.Bold;
+            name.raycastTarget = false;
+            Place(name, 0.04f, 0.47f, 0.96f, 0.57f);
+
+            string stats = def != null
+                ? def.Class + "\nHP " + def.BaseHealth + " · ATK " + def.BaseAttack +
+                  " · DEF " + def.BaseDefense + " · SPD " + def.BaseSpeed
+                : "";
+            var statText = UIHelpers.Label(card, "Stats", stats, 22,
+                Accent, TextAnchor.MiddleCenter);
+            statText.raycastTarget = false;
+            Place(statText, 0.04f, 0.30f, 0.96f, 0.47f);
+
+            var pitchText = UIHelpers.Label(card, "Pitch", pitch, 21,
+                Color.white, TextAnchor.UpperCenter);
+            pitchText.verticalOverflow = VerticalWrapMode.Overflow;
+            pitchText.raycastTarget = false;
+            Place(pitchText, 0.06f, 0.03f, 0.94f, 0.30f);
+
+            var pick = UIHelpers.Button(card, "Pick", "", 1,
+                new Color(0f, 0f, 0f, 0f), Color.clear);
+            Place(pick, 0f, 0f, 1f, 1f);
+            var captured = def;
+            pick.onClick.AddListener(() => OnPick(captured));
+            _pickButtons[id] = pick;
+        }
+
+        private static Texture2D HeroIconTexture(UnitId id)
+        {
+            string path = null;
+            switch (id)
+            {
+                case UnitId.HeroReyes: path = "Textures/HeroIcon_Reyes"; break;
+                case UnitId.HeroVega: path = "Textures/HeroIcon_Vega"; break;
+                case UnitId.HeroOkafor: path = "Textures/HeroIcon_Okafor"; break;
+                case UnitId.HeroWard: path = "Textures/HeroIcon_Ward"; break;
+            }
+            return path != null ? Resources.Load<Texture2D>(path) : null;
+        }
+
+        // ------------------------------------------------ step machine
+
+        private StepDef CurrentStep()
+        {
+            switch (_shownStep)
+            {
+                case 0:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "Welcome to Vesper, Commander. I'm Dr. Mbenga — I'll be your guide for this tour of Lunar Dominion.",
+                            "Vesper doesn't coddle anyone, Commander. No air, killing cold, and wildlife with strong opinions about neighbours.",
+                            "But the soil is rich: Biomass, Alloy, Helium-3 — everything a base needs to grow.",
+                            "Grow the base, feed the Nexus — and mind the lava tubes south of here. Something old sleeps down there. We will not be visiting it today.",
+                            "This is your base. Or it will be. Four buildings standing, five holograms, and a lot of dust. Let's fix that.",
+                            "'Commander' is just what the roster calls you. Tap your name up top, make it your own."
+                        }
+                    };
+                case 1:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "First, the Command Nexus — the heart of this whole place. Power, fabricators, even my brain runs through it.",
+                            "One rule above all: nothing here outgrows the Nexus. It grows — everything grows."
+                        }
+                    };
+                case 2:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "The Hydroponics Dome — grows our Biomass. Food, feedstock, half of everything we'll ever build.",
+                            "And it never sleeps. It'll tick along even while you're away.",
+                            "The Alloy Extractor pulls metal straight out of the ground.",
+                            "Biomass, Alloy, Helium-3, Energy — those four numbers up top? That's your whole economy, Commander.",
+                            "Now, fair warning — these two are a trickle, not a river.",
+                            "The real hauls are out on the surface. We'll get there."
+                        }
+                    };
+                case 3:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Lines = new[]
+                        {
+                            "The Marine Foundry — your barracks. Everything that fights for you starts here.",
+                            "For now it offers one soldier: the Scout Marine. Forty Biomass a head, ready the moment you ask.",
+                            "Recruit me a full squad — eight of them. Keep tapping Recruit until we have eight."
+                        }
+                    };
+                case PickStep:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Pick,
+                        Lines = new[]
+                        {
+                            "Now — every commander needs an officer at their side. The program covers your first. Choose well."
+                        },
+                        AfterLines = new[]
+                        {
+                            "Good choice, Commander. They report to you now. The other two will cost you — everything does, eventually."
+                        }
+                    };
+                case 5:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Lines = new[]
+                        {
+                            "That ghost on the east street is the Hospital — designed, but not built.",
+                            "Tap it and hit Build. First construction's free — the fabricators are already paid for."
+                        },
+                        AfterLines = new[]
+                        {
+                            "Now the good news. When my Marines fall out there, they're injured — not dead.",
+                            "They wait here. Healing's instant and cheap: twenty Biomass brings a Scout Marine back whole.",
+                            "Nobody you recruit is ever wasted, Commander. Not on my watch."
+                        }
+                    };
+                case 6:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "West street: the Research Lab. Still a hologram — it wakes when your Nexus reaches level 5.",
+                            "When it does, I'll come back and walk you through it myself. Research is worth the wait.",
+                            "The rest stay holograms — for now.",
+                            "The Helium-3 Harvester wakes at Nexus 4 — fuel for the good stuff.",
+                            "The Nova Arsenal at Nexus 5 — ranged troops. Remember them in about two minutes.",
+                            "The Aegis Motor Pool at Nexus 8 — armour, walkers, the heavy end of the argument.",
+                            "Every one of those is a Nexus problem. Grow the Nexus, Commander, and the base follows."
+                        }
+                    };
+                case 7:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Lines = new[]
+                        {
+                            "Open the MENU, then Army. One thing the Foundry doesn't tell you: recruits report to a pool.",
+                            "A Marine in the pool is a Marine on leave. They only march once you assign them.",
+                            "Army 1 — your first, and for now your only. Add all eight Marines — and your officer beside them. One hero per army, and an army is stronger for one."
+                        },
+                        AfterLines = new[]
+                        {
+                            "At your Nexus level an army holds twenty. Armies 2 and 3 wake at Nexus 10 and 20.",
+                            "Nine is plenty for today."
+                        }
+                    };
+                default:
+                    return null;
+            }
+        }
+
+        private bool PredicateMet()
+        {
+            var state = _controller.State;
+            switch (_shownStep)
+            {
+                case 3:
+                    return _controller.Recruitment.CountOwned(UnitId.ScoutMarine) >= 8;
+                case 5:
+                    return state.GetLevel(BuildingId.Hospital) >= 1;
+                case 7:
+                    int marines = 0;
+                    bool hero = false;
+                    var roster = state.GetRoster(0);
+                    if (roster != null)
+                    {
+                        foreach (var unit in roster)
+                        {
+                            if (unit.Id == UnitId.ScoutMarine) marines++;
+                            if (state.StarterHeroId != 0 && (int)unit.Id == state.StarterHeroId) hero = true;
+                        }
+                    }
+                    return marines >= 8 && hero;
+                default:
+                    return false;
+            }
+        }
+
+        private string ObjectiveText()
+        {
+            var state = _controller.State;
+            switch (_shownStep)
+            {
+                case 3:
+                    int owned = _controller.Recruitment.CountOwned(UnitId.ScoutMarine);
+                    return owned == 0
+                        ? "▸ Tap the Marine Foundry, then recruit Scout Marines: 0 / 8."
+                        : "▸ Watch the Biomass drop — every soldier, every building, every idea costs something. Scout Marines: " + owned + " / 8.";
+                case 5:
+                    return "▸ Build the Hospital: tap its hologram on the east street, then hit Build — it's free.";
+                case 7:
+                    int marines = 0;
+                    bool hero = false;
+                    var roster = state.GetRoster(0);
+                    if (roster != null)
+                    {
+                        foreach (var unit in roster)
+                        {
+                            if (unit.Id == UnitId.ScoutMarine) marines++;
+                            if (state.StarterHeroId != 0 && (int)unit.Id == state.StarterHeroId) hero = true;
+                        }
+                    }
+                    return "▸ Army 1 roster — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.");
+                default:
+                    return "";
+            }
+        }
+
+        // ------------------------------------------------ flow
+
+        private void Update()
+        {
+            if (_controller == null || _controller.State == null) return;
+            int step = _controller.State.TutorialStep;
+            if (step != _shownStep) EnterStep(step);
+
+            bool visible = step >= 0 && step <= LastBuiltStep;
+            _dialogue.SetActive(visible);
+            if (!visible)
+            {
+                _chooser.SetActive(false);
+                return;
+            }
+
+            var def = CurrentStep();
+            if (def == null) return;
+
+            if (_phase == Phase.Objective)
+            {
+                if (def.Kind == StepKind.Action)
+                {
+                    if (PredicateMet())
+                    {
+                        if (def.AfterLines != null && def.AfterLines.Length > 0)
+                        {
+                            _phase = Phase.After;
+                            _lineIndex = 0;
+                            ShowLine();
+                        }
+                        else NextStep();
+                    }
+                    else _lineText.text = ObjectiveText();
+                }
+                else if (def.Kind == StepKind.Pick)
+                {
+                    _chooser.SetActive(_controller.State.StarterHeroId == 0);
+                }
+            }
+        }
+
+        private void EnterStep(int step)
+        {
+            _shownStep = step;
+            _lineIndex = 0;
+            _phase = Phase.Lines;
+            _chooser.SetActive(false);
+            bool visible = step >= 0 && step <= LastBuiltStep;
+            _dialogue.SetActive(visible);
+            if (!visible) return;
+            // The pick cannot be skipped — the grant is the
+            // one step every new player must land on.
+            _skipButton.gameObject.SetActive(step != PickStep);
+            ShowLine();
+        }
+
+        private void ShowLine()
+        {
+            var def = CurrentStep();
+            if (def == null) return;
+            var lines = _phase == Phase.After ? def.AfterLines : def.Lines;
+            if (lines == null || _lineIndex >= lines.Length) return;
+            _lineText.text = lines[_lineIndex];
+            _tapHint.gameObject.SetActive(true);
+        }
+
+        private void OnAdvance()
+        {
+            var def = CurrentStep();
+            if (def == null) return;
+            if (_phase == Phase.Lines)
+            {
+                _lineIndex++;
+                if (_lineIndex < def.Lines.Length) { ShowLine(); return; }
+                if (def.Kind == StepKind.Tap) { NextStep(); return; }
+                _phase = Phase.Objective;
+                _tapHint.gameObject.SetActive(false);
+                if (def.Kind == StepKind.Action) _lineText.text = ObjectiveText();
+            }
+            else if (_phase == Phase.After)
+            {
+                _lineIndex++;
+                if (_lineIndex < def.AfterLines.Length) { ShowLine(); return; }
+                NextStep();
+            }
+            // Objective phase: taps do nothing — the game
+            // action itself advances the tour.
+        }
+
+        private void OnSkip()
+        {
+            var state = _controller.State;
+            if (_shownStep < PickStep)
+            {
+                // Skip jumps TO the pick, never past it.
+                state.TutorialStep = PickStep;
+                _controller.SaveGame();
+                EnterStep(PickStep);
+            }
+            else if (_shownStep > PickStep)
+            {
+                state.TutorialStep = StepDone;
+                _controller.SaveGame();
+                EnterStep(StepDone);
+            }
+        }
+
+        private void OnPick(UnitDefinition def)
+        {
+            if (def == null) return;
+            if (!_controller.Recruitment.GrantStarterHero(def)) return;
+            _controller.SaveGame();
+            _controller.NotifyChanged();
+            _chooser.SetActive(false);
+            _phase = Phase.After;
+            _lineIndex = 0;
+            ShowLine();
+        }
+
+        private void NextStep()
+        {
+            var state = _controller.State;
+            state.TutorialStep = _shownStep + 1;
+            _controller.SaveGame();
+            EnterStep(state.TutorialStep);
+        }
+
+        // ------------------------------------------------ helpers
+
+        private static void Place(Object obj, float x0, float y0, float x1, float y1)
+        {
+            RectTransform rt = null;
+            if (obj is Component c) rt = c.GetComponent<RectTransform>();
+            if (rt == null) return;
+            rt.anchorMin = new Vector2(x0, y0);
+            rt.anchorMax = new Vector2(x1, y1);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+    }
+}

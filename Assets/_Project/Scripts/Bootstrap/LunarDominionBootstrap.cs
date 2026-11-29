@@ -44,6 +44,7 @@ namespace LunarDominion.Bootstrap
         private ResearchView _researchView;
         private LeaderboardsView _leaderboardsView;
         private DevHUDView _devHud;
+        private TutorialView _tutorialView;
         private SplashView _splashView;
 
         private void Awake()
@@ -173,6 +174,14 @@ namespace LunarDominion.Bootstrap
 
             _devHud = new GameObject("DevHUDView").AddComponent<DevHUDView>();
             _devHud.Build(canvas, _controller);
+
+            // Onboarding tour (2026-11-28): Dr. Mbenga's
+            // dialogue box, the step machine and the
+            // starter-hero chooser. Built late so its box sits
+            // above the tab views; it shows itself only when
+            // the save's TutorialStep says a tour is running.
+            _tutorialView = new GameObject("TutorialView").AddComponent<TutorialView>();
+            _tutorialView.Build(canvas, _controller);
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches
