@@ -29,6 +29,18 @@ namespace LunarDominion.UI
         // the whole model to one colour. Primitives keep the old path.
         private readonly Dictionary<BuildingId, List<Renderer>> _modelRenderers = new Dictionary<BuildingId, List<Renderer>>();
         private readonly Dictionary<Renderer, Color> _modelBaseColors = new Dictionary<Renderer, Color>();
+        // Building ghosts (2026-11-28, Patrick): an unbuilt
+        // building (level 0) renders as a translucent cyan
+        // hologram — permanently, not just during the tour —
+        // and resolves to its real materials the moment it is
+        // built. The swap stores each renderer's original
+        // shared materials and shadow mode, so Highlight's
+        // colour bookkeeping (which lives on those material
+        // instances) survives the round trip untouched.
+        private Material _ghostMaterial;
+        private readonly Dictionary<Renderer, Material[]> _ghostSavedMaterials = new Dictionary<Renderer, Material[]>();
+        private readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> _ghostSavedShadows = new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
+        private readonly HashSet<BuildingId> _ghostedBuildings = new HashSet<BuildingId>();
         // Horizon mountains (2026-11-09): the 13 HorizonA/B/C models
         // that frame the base view. Tracked so the Map tab can hide them
         // (they crowd the big map) while the Base tab keeps them.
@@ -164,6 +176,7 @@ namespace LunarDominion.UI
             BuildGroundAndCamera();
             BuildBuildings();
             BuildSupportVehicle();
+            ApplyGhostStates();
         }
 
         private void BuildGroundAndCamera()
@@ -5050,11 +5063,97 @@ namespace LunarDominion.UI
             }
         }
 
+        private Material GhostMaterial()
+        {
+            if (_ghostMaterial != null) return _ghostMaterial;
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) return null;
+            var mat = new Material(unlit);
+            mat.name = "BuildingGhost";
+            mat.color = new Color(0.35f, 0.85f, 1f, 0.32f);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.renderQueue = 3000;
+            _ghostMaterial = mat;
+            return mat;
+        }
+
+        private List<Renderer> RenderersFor(BuildingId id)
+        {
+            if (_modelRenderers.TryGetValue(id, out var list)) return list;
+            var result = new List<Renderer>();
+            if (_buildingObjects.TryGetValue(id, out var root) && root != null)
+                result.AddRange(root.GetComponentsInChildren<Renderer>(true));
+            return result;
+        }
+
+        private void SetGhost(BuildingId id, bool ghost)
+        {
+            if (ghost == _ghostedBuildings.Contains(id)) return;
+            var rends = RenderersFor(id);
+            if (ghost)
+            {
+                var mat = GhostMaterial();
+                if (mat == null) return;
+                foreach (var rend in rends)
+                {
+                    if (rend == null) continue;
+                    if (!_ghostSavedMaterials.ContainsKey(rend))
+                    {
+                        _ghostSavedMaterials[rend] = rend.sharedMaterials;
+                        _ghostSavedShadows[rend] = rend.shadowCastingMode;
+                    }
+                    var mats = new Material[rend.sharedMaterials.Length];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                    rend.sharedMaterials = mats;
+                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                _ghostedBuildings.Add(id);
+            }
+            else
+            {
+                foreach (var rend in rends)
+                {
+                    if (rend == null) continue;
+                    if (_ghostSavedMaterials.TryGetValue(rend, out var mats))
+                    {
+                        rend.sharedMaterials = mats;
+                        _ghostSavedMaterials.Remove(rend);
+                    }
+                    if (_ghostSavedShadows.TryGetValue(rend, out var mode))
+                    {
+                        rend.shadowCastingMode = mode;
+                        _ghostSavedShadows.Remove(rend);
+                    }
+                }
+                _ghostedBuildings.Remove(id);
+            }
+        }
+
+        /// <summary>Sync every building's ghost state to its
+        /// level: level 0 shows the hologram, a built building
+        /// shows its real materials. Called at the end of Build
+        /// and on every state refresh (Bootstrap.RefreshAll), so
+        /// a building resolves the moment it is built.</summary>
+        public void ApplyGhostStates()
+        {
+            if (_controller == null) return;
+            foreach (var pair in _buildingObjects)
+                SetGhost(pair.Key, _controller.State.GetLevel(pair.Key) == 0);
+        }
+
         /// <summary>Highlight the selected building; locked buildings stay dim.</summary>
         public void Highlight(BuildingId selected, bool isLocked)
         {
             foreach (var pair in _buildingObjects)
             {
+                // Ghosted (unbuilt) buildings keep their hologram
+                // material — Highlight's colour writes live on
+                // the real materials, which return on build.
+                if (_ghostedBuildings.Contains(pair.Key)) continue;
                 // Blender-model building: recolour each part from its own
                 // stored colour, so the dome, ring and tower keep their own
                 // colours instead of all flattening to the Nexus blue.

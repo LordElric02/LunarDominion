@@ -550,6 +550,7 @@ namespace LunarDominion.Bootstrap
 
         private void RefreshAll()
         {
+            _baseView?.ApplyGhostStates();
             _topBar?.Refresh();
             _buildingPanel?.Refresh();
             _heroesView?.Refresh();
