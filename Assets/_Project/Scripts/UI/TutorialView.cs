@@ -62,6 +62,11 @@ namespace LunarDominion.UI
         /// it).</summary>
         public System.Func<bool> IsMapOpen { get; set; }
 
+        /// <summary>The bottom nav (set by Bootstrap); each
+        /// step locks the tabs its lesson does not need
+        /// (2026-11-29, Patrick).</summary>
+        public BottomNavView Nav { get; set; }
+
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
         private bool _tourCampWon;
@@ -656,7 +661,34 @@ namespace LunarDominion.UI
             _skipButton.gameObject.SetActive(step != PickStep);
             ApplyBoxLayout();
             FocusForStep(step);
+            ApplyNavLocks();
             ShowLine();
+        }
+
+        private void ApplyNavLocks()
+        {
+            if (Nav == null) return;
+            int step = _controller != null && _controller.State != null
+                ? _controller.State.TutorialStep : -1;
+            foreach (NavTab tab in System.Enum.GetValues(typeof(NavTab)))
+                Nav.SetTabEnabled(tab, NavAllowed(step, tab));
+        }
+
+        private static bool NavAllowed(int step, NavTab tab)
+        {
+            // Off-tour, finished, and the sign-off step leave
+            // every tab live. Base is always live — it is the
+            // way out of any panel.
+            if (step < 0 || step > LastBuiltStep || step == 11) return true;
+            if (tab == NavTab.Base) return true;
+            switch (step)
+            {
+                case 7: return tab == NavTab.Army;
+                case 8:
+                case 10: return tab == NavTab.Map;
+                case 9: return tab == NavTab.Heroes;
+                default: return false;
+            }
         }
 
         /// <summary>While the tour runs, building popups open

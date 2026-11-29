@@ -36,6 +36,25 @@ namespace LunarDominion.UI
         private bool _userOpen;
         private bool _suppressed;
 
+        // Tab buttons by (int)NavTab, for the onboarding
+        // tour's per-step tab locks (SetTabEnabled).
+        private readonly Button[] _tabButtons = new Button[6];
+
+        /// <summary>Enable or grey out one tab — the
+        /// onboarding tour locks every tab a step does not
+        /// need (2026-11-29, Patrick). The MENU toggle itself
+        /// is never locked.</summary>
+        public void SetTabEnabled(NavTab tab, bool enabled)
+        {
+            var btn = _tabButtons[(int)tab];
+            if (btn == null) return;
+            btn.interactable = enabled;
+            var img = btn.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#1A2436") : UIHelpers.Hex("#12161D");
+            var label = btn.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+        }
+
         public void Build(Canvas canvas)
         {
             var safe = SafeArea.Get(canvas);
@@ -60,6 +79,7 @@ namespace LunarDominion.UI
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
                 btn.onClick.AddListener(() => OnTabSelected?.Invoke(tab));
+                _tabButtons[(int)tab] = btn;
             }
 
             // The summon button: same panel/button styling as the
