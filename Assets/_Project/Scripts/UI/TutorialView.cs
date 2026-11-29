@@ -36,6 +36,11 @@ namespace LunarDominion.UI
             public StepKind Kind;
             public string[] Lines;
             public string[] AfterLines;
+            // Middle: dock the box mid-screen for this step's
+            // dialogue — steps that send the player to the
+            // bottom nav (Army, later Heroes) need the nav
+            // tappable while Mbenga is still talking.
+            public bool Middle;
         }
 
         private const int PickStep = 4;
@@ -347,6 +352,7 @@ namespace LunarDominion.UI
                     return new StepDef
                     {
                         Kind = StepKind.Action,
+                        Middle = true,
                         Lines = new[]
                         {
                             "Open the MENU, then Army. One thing the Foundry doesn't tell you: recruits report to a pool.",
@@ -423,16 +429,22 @@ namespace LunarDominion.UI
 
         // ------------------------------------------------ flow
 
-        /// <summary>Full box while Mbenga is talking; a slim
-        /// objective bar while he waits for the player to act,
-        /// so the box never covers the menu the step needs
-        /// (Patrick's first run: the full box sat on the Army
-        /// view's lower rows and their buttons).</summary>
-        private void SetBoxSlim(bool slim)
+        /// <summary>Three box layouts, chosen by phase and
+        /// step: FULL (bottom, while Mbenga talks), SLIM (a thin
+        /// objective bar at the bottom while he waits for the
+        /// player to act — the first run's full box sat on the
+        /// Army view's lower rows), and MIDDLE (mid-screen
+        /// dialogue for steps that send the player to the
+        /// bottom nav, so the nav stays tappable while he is
+        /// still talking — Patrick, 2026-11-29).</summary>
+        private void ApplyBoxLayout()
         {
+            var def = CurrentStep();
+            bool slim = _phase == Phase.Objective && def != null && def.Kind == StepKind.Action;
+            bool middle = !slim && def != null && def.Middle;
             var rt = _dialogue.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.02f, 0.02f);
-            rt.anchorMax = new Vector2(0.98f, slim ? 0.095f : 0.235f);
+            rt.anchorMin = new Vector2(0.02f, middle ? 0.40f : 0.02f);
+            rt.anchorMax = new Vector2(0.98f, slim ? 0.095f : (middle ? 0.615f : 0.235f));
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             _portraitZone.SetActive(!slim);
@@ -480,7 +492,7 @@ namespace LunarDominion.UI
                         {
                             _phase = Phase.After;
                             _lineIndex = 0;
-                            SetBoxSlim(false);
+                            ApplyBoxLayout();
                             ShowLine();
                         }
                         else NextStep();
@@ -506,7 +518,7 @@ namespace LunarDominion.UI
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
-            SetBoxSlim(false);
+            ApplyBoxLayout();
             FocusForStep(step);
             ShowLine();
         }
@@ -577,7 +589,7 @@ namespace LunarDominion.UI
                 _tapHint.gameObject.SetActive(false);
                 if (def.Kind == StepKind.Action)
                 {
-                    SetBoxSlim(true);
+                    ApplyBoxLayout();
                     _lineText.text = ObjectiveText();
                 }
             }
