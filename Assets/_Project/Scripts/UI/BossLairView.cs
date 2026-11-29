@@ -2060,13 +2060,11 @@ namespace LunarDominion.UI
         {
             var body = new System.Text.StringBuilder();
             body.AppendLine(result.Victory ? "VICTORY!" : "DEFEAT — SQUAD DOWN");
-            body.AppendLine($"{result.EncounterName}  •  Fight time: {result.Rounds}s  •  Energy spent: {result.EnergySpent}");
+            body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
             if (result.Victory)
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
-                if (result.GearDrop != null)
-                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
                 if (result.EnergyRefund > 0)
                     body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             }
@@ -2091,12 +2089,12 @@ namespace LunarDominion.UI
             {
                 foreach (var gain in result.XpGains)
                 {
-                    string levelText = gain.NewLevel > gain.OldLevel
-                        ? $"Lv {gain.OldLevel} → Lv {gain.NewLevel}"
-                        : $"Lv {gain.OldLevel}";
-                    body.AppendLine($"{gain.UnitName}: +{gain.XpGained} XP ({levelText})");
+                    if (gain.NewLevel > gain.OldLevel)
+                        body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                 }
             }
+            if (result.GearDrop != null)
+                body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = body.ToString();
         }
 
@@ -3416,7 +3414,7 @@ namespace LunarDominion.UI
         {
             var body = new System.Text.StringBuilder();
             body.AppendLine(result.Victory ? "VICTORY!" : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT — SQUAD DOWN"));
-            body.AppendLine($"{result.EncounterName}  •  Rounds: {result.Rounds}  •  Energy spent: {result.EnergySpent}");
+            body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
             if (result.Victory)
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
@@ -3434,13 +3432,9 @@ namespace LunarDominion.UI
             {
                 body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
             }
-            if (result.GearDrop != null)
-                body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
             if (result.EnergyRefund > 0)
                 body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             body.AppendLine($"XP pool: {result.XpPool}");
-            if (result.LeaderboardPoints > 0)
-                body.AppendLine($"Leaderboard: +{result.LeaderboardPoints} pts — Robot Lair Damage");
             if (result.XpGains.Count == 0)
             {
                 body.AppendLine("No XP gained.");
@@ -3449,12 +3443,12 @@ namespace LunarDominion.UI
             {
                 foreach (var gain in result.XpGains)
                 {
-                    string levelText = gain.NewLevel > gain.OldLevel
-                        ? $"Lv {gain.OldLevel} → Lv {gain.NewLevel}"
-                        : $"Lv {gain.OldLevel}";
-                    body.AppendLine($"{gain.UnitName}: +{gain.XpGained} XP ({levelText})");
+                    if (gain.NewLevel > gain.OldLevel)
+                        body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                 }
             }
+            if (result.GearDrop != null)
+                body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = body.ToString();
         }
 
@@ -3884,13 +3878,11 @@ namespace LunarDominion.UI
         {
             var body = new System.Text.StringBuilder();
             body.AppendLine(result.Victory ? "VICTORY!" : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT"));
-            body.AppendLine($"{result.EncounterName}  •  {result.Rounds} rounds  •  Energy spent: {result.EnergySpent}");
+            body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
             if (result.Victory)
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
                 if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
-                if (result.GearDrop != null)
-                    body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
                 if (result.EnergyRefund > 0)
                     body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             }
@@ -3918,12 +3910,12 @@ namespace LunarDominion.UI
             {
                 foreach (var gain in result.XpGains)
                 {
-                    string levelText = gain.NewLevel > gain.OldLevel
-                        ? $"Lv {gain.OldLevel} → Lv {gain.NewLevel}"
-                        : $"Lv {gain.OldLevel}";
-                    body.AppendLine($"{gain.UnitName}: +{gain.XpGained} XP ({levelText})");
+                    if (gain.NewLevel > gain.OldLevel)
+                        body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                 }
             }
+            if (result.GearDrop != null)
+                body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = body.ToString();
         }
 

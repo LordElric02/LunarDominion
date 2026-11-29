@@ -255,14 +255,12 @@ namespace LunarDominion.Bootstrap
             if (_inbox != null && result != null)
             {
                 var body = new System.Text.StringBuilder();
-                body.AppendLine($"{result.EncounterName}  •  Rounds: {result.Rounds}  •  Energy spent: {result.EnergySpent}");
+                body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
                 if (result.Victory)
                 {
                     var r = result.RewardEarned;
                     body.AppendLine($"Reward: {r.Biomass} Biomass, {r.Alloy} Alloy, {r.Helium3} Helium-3");
                     if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
-                    if (result.GearDrop != null)
-                        body.AppendLine($"New gear: {GearService.DescribeFull(result.GearDrop)} — equip it in the Heroes menu.");
                     if (result.EnergyRefund > 0)
                         body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
                 }
@@ -273,18 +271,16 @@ namespace LunarDominion.Bootstrap
                 if (result.HeroCasualtyNames != null && result.HeroCasualtyNames.Count > 0)
                     body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
                 body.AppendLine($"XP pool: {result.XpPool}");
-                if (result.LeaderboardPoints > 0)
-                    body.AppendLine($"Leaderboard: +{result.LeaderboardPoints} pts — Robot Lair Damage (boss {result.BossDamageDealt} + drones {result.DroneDamageDealt}, x level {result.BossLevelFought})");
                 if (result.XpGains != null)
                 {
                     foreach (var gain in result.XpGains)
                     {
-                        string levelText = gain.NewLevel > gain.OldLevel
-                            ? $"Lv {gain.OldLevel} → Lv {gain.NewLevel}"
-                            : $"Lv {gain.OldLevel}";
-                        body.AppendLine($"{gain.UnitName}: +{gain.XpGained} XP ({levelText})");
+                        if (gain.NewLevel > gain.OldLevel)
+                            body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                     }
                 }
+                if (result.GearDrop != null)
+                    body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
                 _inbox.Add(result.Victory ? "Boss Lair — VICTORY!" : (result.Timeout ? "Boss Lair — DEFEAT (TIMEOUT)" : "Boss Lair — DEFEAT"), body.ToString());
             }
             RefreshMapNodeStates();

@@ -450,6 +450,13 @@ namespace LunarDominion.Gear
 
         /// <summary>Full one-line card summary for the Inbox and
         /// the piece detail: "3★ Gauntlet +8 — ATK +42 · HP +120, SPD +3, RES +6, DEF +9%".</summary>
+        // Short form for report lines (Patrick 2026-11-28):
+        // slot and grade/level only, no stat list.
+        public static string DescribeShort(GearPiece piece)
+        {
+            return piece == null ? "gear" : $"{Describe(piece)} +{piece.Level}";
+        }
+
         public static string DescribeFull(GearPiece piece)
         {
             if (piece == null) return "";
