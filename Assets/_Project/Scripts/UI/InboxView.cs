@@ -395,6 +395,13 @@ namespace LunarDominion.UI
                 var tex = slot != null
                     ? Resources.Load<Texture2D>("Textures/Gear/Small/" + slot)
                     : null;
+                // Fallback (2026-11-28 fix): if the small icon
+                // does not resolve, use the large panel icon —
+                // the RawImage scales it to the same 96px box.
+                if (tex == null && slot != null)
+                    tex = Resources.Load<Texture2D>("Textures/Gear/" + slot);
+                if (body != null && body.IndexOf("New gear:", StringComparison.Ordinal) >= 0)
+                    Debug.Log($"[Inbox] gear line: slot={(slot ?? "unparsed")}, icon={(tex != null ? tex.name : "NOT LOADED")}");
                 if (tex != null)
                 {
                     _detailGearIcon.texture = tex;
@@ -410,33 +417,28 @@ namespace LunarDominion.UI
         }
 
         // The slot in a "New gear:" report line. DescribeFull's
-        // format is "{star}★ {Slot} +{level} — …", so the slot
-        // is the letter run right after the star glyph. Returns
-        // null for any other body (and for unknown slots).
+        // format is "{star}★ {Slot} +{level} — …": the slot name
+        // is the one known slot word appearing just after the
+        // marker. Matching the word itself (2026-11-28 fix)
+        // instead of stepping over the star glyph, so an
+        // encoding quirk in the stored body cannot break it.
+        // Returns null for any other body.
+        private static readonly string[] GearSlotNames =
+            { "Weapon", "Helmet", "Shield", "Gauntlet", "Breastplate", "Shoes" };
+
         private static string GearSlotFromBody(string body)
         {
             if (string.IsNullOrEmpty(body)) return null;
-            int at = body.IndexOf("New gear: ", StringComparison.Ordinal);
+            int at = body.IndexOf("New gear:", StringComparison.Ordinal);
             if (at < 0) return null;
-            int star = body.IndexOf('★', at);
-            if (star < 0) return null;
-            int s = star + 2; // the star glyph and the space after it
-            int e = s;
-            while (e < body.Length && char.IsLetter(body[e])) e++;
-            if (e <= s) return null;
-            string slot = body.Substring(s, e - s);
-            switch (slot)
+            int from = at + "New gear:".Length;
+            int window = Math.Min(body.Length, from + 16);
+            foreach (var name in GearSlotNames)
             {
-                case "Weapon":
-                case "Helmet":
-                case "Shield":
-                case "Gauntlet":
-                case "Breastplate":
-                case "Shoes":
-                    return slot;
-                default:
-                    return null;
+                int hit = body.IndexOf(name, from, StringComparison.Ordinal);
+                if (hit >= 0 && hit < window) return name;
             }
+            return null;
         }
 
         private void ResetDetailScroll()
