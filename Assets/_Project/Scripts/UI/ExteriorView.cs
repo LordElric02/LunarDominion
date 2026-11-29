@@ -2490,6 +2490,7 @@ namespace LunarDominion.UI
         private void AddPan(Vector3 delta)
         {
             _gliding = false;
+            _followSlot = -1;
             _panOffset += delta;
             _panOffset.x = Mathf.Clamp(_panOffset.x, -PanLimitX, PanLimitX);
             _panOffset.z = Mathf.Clamp(_panOffset.z, -PanLimitZ, PanLimitZ);
@@ -2644,6 +2645,7 @@ namespace LunarDominion.UI
                     if (dx * dx + dz * dz < 81f)
                     {
                         _gliding = false;
+                        _followSlot = -1;
                         _panOffset.x = Mathf.Clamp(root.transform.position.x, -PanLimitX, PanLimitX);
                         _panOffset.z = Mathf.Clamp(root.transform.position.z, -PanLimitZ, PanLimitZ);
                         _panOffset.y = 0f;
@@ -3122,6 +3124,9 @@ namespace LunarDominion.UI
                 brt.offsetMax = Vector2.zero;
                 var txt = btn.GetComponentInChildren<Text>();
                 if (txt != null) txt.text = marching ? _marchLabels[slot] : _farmLabels[slot];
+                var rowImg = btn.GetComponent<Image>();
+                if (rowImg != null)
+                    rowImg.color = UIHelpers.Hex(marching && slot == _followSlot ? "#0F4C5C" : "#1A2436");
                 row++;
             }
             for (int i = row; i < _marchRows.Length; i++)
@@ -3142,7 +3147,18 @@ namespace LunarDominion.UI
                 return;
             }
             if (!_marching[slot] || _marchMarkers[slot] == null) return;
+            if (_followSlot == slot)
+            {
+                // Second click on the followed army releases
+                // the camera where it is (Patrick, 2026-11-29).
+                _followSlot = -1;
+                _gliding = false;
+                RefreshMarchPanel();
+                return;
+            }
             GlideTo(_marchMarkers[slot].transform.position);
+            _followSlot = slot;
+            RefreshMarchPanel();
         }
 
         // Show or hide every slot's marker and route dots to match
@@ -3559,6 +3575,7 @@ namespace LunarDominion.UI
             if (cameraOwned)
             {
                 _gliding = false;
+                _followSlot = -1;
                 _arenaCameraActive = true;
             }
 
@@ -4048,6 +4065,13 @@ namespace LunarDominion.UI
         private readonly List<Material> _searchBeamMats = new List<Material>();
         private bool _gliding;
         private Vector3 _glideTarget;
+        // Camera follow (2026-11-29, Patrick): the army slot
+        // the camera is riding along with, or -1. Set by a
+        // march-tracker row click; released by a second click
+        // on the same row, any manual pan, any other GlideTo,
+        // the arena taking the camera, leaving the Map, or
+        // the army arriving.
+        private int _followSlot = -1;
         private float _searchTime;
         private readonly bool[] _nodeOccupied = new bool[18];
         private readonly bool[] _nodeHidden = new bool[18];
@@ -4609,6 +4633,10 @@ namespace LunarDominion.UI
 
         private void GlideTo(Vector3 target)
         {
+            // A one-shot jump always releases a camera follow;
+            // the tracker click that ARMS a follow sets
+            // _followSlot after calling this.
+            _followSlot = -1;
             _glideTarget = new Vector3(
                 Mathf.Clamp(target.x, -PanLimitX, PanLimitX), 0f,
                 Mathf.Clamp(target.z, -PanLimitZ, PanLimitZ));
@@ -4617,6 +4645,24 @@ namespace LunarDominion.UI
 
         private void TickSearch(float dt)
         {
+            // Camera follow: keep the glide target on the
+            // followed army's live position, so the camera
+            // rides along the route. Arrival (or the marker
+            // going away) releases the follow where the army
+            // stopped.
+            if (_followSlot >= 0)
+            {
+                if (_followSlot < _marchMarkers.Length && _marching[_followSlot]
+                    && _marchMarkers[_followSlot] != null)
+                {
+                    var fp = _marchMarkers[_followSlot].transform.position;
+                    _glideTarget = new Vector3(
+                        Mathf.Clamp(fp.x, -PanLimitX, PanLimitX), 0f,
+                        Mathf.Clamp(fp.z, -PanLimitZ, PanLimitZ));
+                    _gliding = true;
+                }
+                else _followSlot = -1;
+            }
             if (_gliding)
             {
                 _panOffset = Vector3.MoveTowards(_panOffset, _glideTarget, 340f * dt);
@@ -5132,6 +5178,7 @@ namespace LunarDominion.UI
             if (!visible)
             {
                 _gliding = false;
+                _followSlot = -1;
                 ClearSearch();
                 _findBarOpen = false;
             }
