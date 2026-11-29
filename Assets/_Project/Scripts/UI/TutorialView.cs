@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
@@ -61,7 +60,7 @@ namespace LunarDominion.UI
         /// <summary>Whether the Map is on screen (set by
         /// Bootstrap; the Map steps word their objectives by
         /// it).</summary>
-        public Func<bool> IsMapOpen { get; set; }
+        public System.Func<bool> IsMapOpen { get; set; }
 
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
