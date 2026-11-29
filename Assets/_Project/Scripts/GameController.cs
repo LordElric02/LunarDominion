@@ -41,6 +41,13 @@ namespace LunarDominion
 
         public event Action OnStateChanged;
 
+        /// <summary>Raised at the end of ResetGame, after the
+        /// state and every service have been replaced — holders
+        /// of the OLD service instances (Bootstrap's map
+        /// excursion service) rebuild against the new ones
+        /// (2026-11-29).</summary>
+        public event Action OnReset;
+
         private float _tickTimer;
 
         private void Awake()
@@ -192,6 +199,7 @@ namespace LunarDominion
             Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
             NotifyChanged();
+            OnReset?.Invoke();
         }
     }
 }

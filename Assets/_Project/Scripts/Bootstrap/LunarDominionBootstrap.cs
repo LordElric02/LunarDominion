@@ -133,11 +133,7 @@ namespace LunarDominion.Bootstrap
             // Map excursions (2026-11-09): the rules for sending the
             // army from the map. Built after the controller, exterior
             // view, and info panel exist.
-            _excursions = new MapExcursionService(_controller.State, _controller.Economy, _controller.Expeditions,
-                _controller.Balance, _controller.UnitDefinitions, _controller.EncounterDefinitions,
-                _exteriorView, () => _controller.SaveGame(), () => _controller.NotifyChanged());
-            _excursions.OnExcursionResult += OnExcursionResult;
-            _excursions.OnExcursionStateChanged += OnExcursionStateChanged;
+            BuildExcursions();
             _mapInfoView.OnArmySendClicked += OnArmySendClicked;
 
             // Inbox (2026-11-15, Patrick): statuses are delivered as
@@ -196,6 +192,7 @@ namespace LunarDominion.Bootstrap
             new GameObject("SfxDirector").AddComponent<SfxDirector>();
 
             _controller.OnStateChanged += RefreshAll;
+            _controller.OnReset += OnGameReset;
             // March restore (2026-11-26): replay any excursion
             // leg that was in flight when the app last closed,
             // before the first refresh paints the base state.
@@ -557,6 +554,30 @@ namespace LunarDominion.Bootstrap
         // The Firebase sign-in lives outside the scene and
         // stays signed in, so the game comes back up as the
         // account they just picked.
+        private void BuildExcursions()
+        {
+            _excursions = new MapExcursionService(_controller.State, _controller.Economy, _controller.Expeditions,
+                _controller.Balance, _controller.UnitDefinitions, _controller.EncounterDefinitions,
+                _exteriorView, () => _controller.SaveGame(), () => _controller.NotifyChanged());
+            _excursions.OnExcursionResult += OnExcursionResult;
+            _excursions.OnExcursionStateChanged += OnExcursionStateChanged;
+        }
+
+        // DEV reset (2026-11-29): ResetGame replaces the state
+        // and every service, but the excursion service was
+        // built once from the old instances — without this
+        // rebuild, marches and camp fights keep running on the
+        // pre-reset game (Patrick's GuideUser3 run: the guided
+        // camp's XP and gear drop were paid into the previous
+        // account's state, so the tour's weapon never existed
+        // in the new one). The account-switch path never hits
+        // this — it reloads the whole scene.
+        private void OnGameReset()
+        {
+            BuildExcursions();
+            _excursions.RestoreMarches();
+        }
+
         private void ReloadSession()
         {
             GameController.SuppressSaves = true;
