@@ -183,6 +183,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView = new GameObject("TutorialView").AddComponent<TutorialView>();
             _tutorialView.Build(canvas, _controller);
             _tutorialView.BaseView = _baseView;
+            _tutorialView.IsMapOpen = () => _exteriorView.IsVisible;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches

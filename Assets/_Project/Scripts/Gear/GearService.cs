@@ -150,8 +150,16 @@ namespace LunarDominion.Gear
         /// id), so callers can describe the drop first.</summary>
         public GearPiece Generate(int star)
         {
+            return GenerateForSlot((GearSlot)_rng.Next(6), star);
+        }
+
+        /// <summary>Generate a fresh level-0 piece for one
+        /// specific slot — the onboarding tour's guaranteed
+        /// drop is a Weapon (design doc §7 decision 9), and
+        /// the random-slot roll cannot promise one.</summary>
+        public GearPiece GenerateForSlot(GearSlot slot, int star)
+        {
             star = Math.Max(1, Math.Min(MaxStar, star));
-            var slot = (GearSlot)_rng.Next(6);
             var piece = new GearPiece { Slot = (int)slot, Star = star, Level = 0 };
             RollPrimary(piece);
             RollSubstats(piece);

@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
 using LunarDominion.Core;
+using LunarDominion.Expeditions;
+using LunarDominion.Gear;
 using LunarDominion.Units;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,12 +12,12 @@ namespace LunarDominion.UI
     /// <summary>Onboarding tour 1 (2026-11-28, Patrick; design:
     /// files/Lunar-Dominion-Onboarding-Design-2026-11-27.md).
     /// Dr. Mbenga's dialogue box + the step machine + the
-    /// starter-hero chooser. Slice 3 covers the base half of
+    /// starter-hero chooser. Slice 3 covered the base half of
     /// the tour (steps 0-7: intro, Nexus, production, recruit,
     /// the starter pick, the Hospital build, the locked sweep,
-    /// Army assignment). Step 8 (the Map beats) is dormant
-    /// until slice 4 — the box hides and free play continues,
-    /// and the saved step resumes the tour when slice 4 lands.
+    /// Army assignment); slice 4 (2026-11-29) adds the Map
+    /// half (steps 8-11: the guided camp fight, the gear
+    /// equip beat, the first node occupation, the sign-off).
     ///
     /// Steps are STATE-BASED: a step completes when the game
     /// state says its lesson happened (8 Marines owned, the
@@ -46,7 +49,7 @@ namespace LunarDominion.UI
         }
 
         private const int PickStep = 4;
-        private const int LastBuiltStep = 7;
+        private const int LastBuiltStep = 11;
         private const int StepDone = 99;
 
         private GameController _controller;
@@ -54,6 +57,16 @@ namespace LunarDominion.UI
         /// <summary>The base view, for camera glides to the
         /// building a step is about (set by Bootstrap).</summary>
         public BaseView BaseView { get; set; }
+
+        /// <summary>Whether the Map is on screen (set by
+        /// Bootstrap; the Map steps word their objectives by
+        /// it).</summary>
+        public Func<bool> IsMapOpen { get; set; }
+
+        // The guided camp's outcome, fed by
+        // ExpeditionService.OnCampFightResolved.
+        private bool _tourCampWon;
+        private bool _tourCampLost;
 
         private GameObject _root;
         private GameObject _dialogue;
@@ -88,6 +101,20 @@ namespace LunarDominion.UI
             BuildDialogue();
             BuildChooser();
             _root.transform.SetAsLastSibling();
+
+            ExpeditionService.OnCampFightResolved += OnCampFightResolved;
+        }
+
+        private void OnDestroy()
+        {
+            ExpeditionService.OnCampFightResolved -= OnCampFightResolved;
+        }
+
+        private void OnCampFightResolved(BattleResult result)
+        {
+            if (result == null) return;
+            if (result.Victory) { _tourCampWon = true; _tourCampLost = false; }
+            else _tourCampLost = true;
         }
 
         // ------------------------------------------------ dialogue box
@@ -367,10 +394,90 @@ namespace LunarDominion.UI
                             "Nine is plenty for today."
                         }
                     };
+                case 8:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Top = true,
+                        Lines = new[]
+                        {
+                            "Everything you've built points out there. Open the Map — MENU, then Map.",
+                            "Those skull-marked camps hold Biomass, Alloy, and salvage — and they bite. Start with a tier-1 camp. Send Army 1, officer and all.",
+                        },
+                        AfterLines = new[]
+                        {
+                            "Clean work. The full report is in your Inbox — spoils, experience, all of it.",
+                            "And experience counts: fights are how Marines level up. That army of yours is a little less green than it was this morning.",
+                        },
+                    };
+                case 9:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Top = true,
+                        Lines = new[]
+                        {
+                            "One more thing from that camp: your squad came back with more than a story. Check your Inbox later — there's a weapon in the spoils.",
+                            "Gear is half of what makes an officer dangerous. A rifle in a locker, though, helps nobody.",
+                            "Put it on your officer. Heroes menu, their portrait, then GEAR — the rest will make sense when you see it.",
+                        },
+                        AfterLines = new[]
+                        {
+                            "There it is. From here on, every camp and every cave can drop gear — keep what makes your officers stronger, scrap what doesn't.",
+                            "Scrap becomes Salvage, and Salvage levels gear up. That part I'll teach properly when you're deeper in — Nexus 10, or thereabouts.",
+                        },
+                    };
+                case 10:
+                    var farmLines = new List<string>
+                    {
+                        "That's the loop, commander: build, recruit, fight, harvest. One more piece — your army can hold ground, not just take it.",
+                        "Tap a green Biomass spring on the Map and send Army 1 to occupy it. They'll gather while you do other things.",
+                    };
+                    if (HasInjuredMarine())
+                        farmLines.Add("And if anyone came back hurt from that camp — the Hospital earns its keep today. Wounded Marines heal there. Officers are tougher; they shake it off on their own.");
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Top = true,
+                        Lines = farmLines.ToArray(),
+                    };
+                case 11:
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "That's the tour, commander. Base, army, map, gear — you have the shape of it.",
+                            "Grow the Nexus and the rest of Vesper opens up: the Research Lab at Nexus 5, more armies, bigger game. I'll check in when the Lab's ready for you.",
+                            "Questions will keep. The moon won't. Good hunting.",
+                        },
+                    };
                 default:
                     return null;
             }
         }
+
+        private bool HasInjuredMarine()
+        {
+            var s = _controller != null ? _controller.State : null;
+            if (s == null || s.Injured == null) return false;
+            foreach (var u in s.Injured)
+                if (u != null && u.Id == UnitId.ScoutMarine) return true;
+            return false;
+        }
+
+        /// <summary>The target kind of an army's active march
+        /// (a MapPointKind value), or -99 when it is home or
+        /// the record is unavailable.</summary>
+        private int MarchKind(int slot)
+        {
+            var s = _controller != null ? _controller.State : null;
+            if (s == null || s.MarchPhase == null || s.MarchTargetKind == null) return -99;
+            if (slot >= s.MarchPhase.Length || slot >= s.MarchTargetKind.Length) return -99;
+            return s.MarchPhase[slot] != 0 ? s.MarchTargetKind[slot] : -99;
+        }
+
+        private bool MapOpen() => IsMapOpen != null && IsMapOpen();
 
         private bool PredicateMet()
         {
@@ -394,6 +501,16 @@ namespace LunarDominion.UI
                         }
                     }
                     return marines >= 8 && hero;
+                case 8:
+                    return _tourCampWon;
+                case 9:
+                    return state.StarterHeroId != 0 && _controller.Gear != null
+                        && _controller.Gear.EquippedPiece(state.StarterHeroId, GearSlot.Weapon) != null;
+                case 10:
+                    if (state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
+                        && state.OccupiedNodeIndex[0] >= 0) return true;
+                    int kind = MarchKind(0);
+                    return kind >= 0 && kind <= 2;
                 default:
                     return false;
             }
@@ -424,6 +541,23 @@ namespace LunarDominion.UI
                         }
                     }
                     return "▸ Army 1 roster — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.");
+                case 8:
+                    if (_tourCampLost)
+                        return "▸ That camp held. Heal up at the Hospital if anyone's hurt, then send Army 1 at a tier-1 camp again.";
+                    if (!MapOpen())
+                        return "▸ Open the Map: MENU, then Map.";
+                    if (MarchKind(0) == (int)MapPointKind.Camp)
+                        return "▸ Army 1 is on the march — the fight is automatic. Watch it play out.";
+                    return "▸ Tap a tier-1 camp — the skull-marked sites — then send Army 1.";
+                case 9:
+                    var starterDef = state.StarterHeroId != 0
+                        ? _controller.UnitDefinitions.Find(d => d.Id == (UnitId)state.StarterHeroId) : null;
+                    string officer = starterDef != null ? starterDef.DisplayName : "your officer";
+                    return "▸ Open Heroes, tap " + officer + ", then GEAR — and equip the 1-star Weapon from the camp.";
+                case 10:
+                    if (!MapOpen())
+                        return "▸ Open the Map again: MENU, then Map.";
+                    return "▸ Tap a green Biomass spring and send Army 1 to occupy it.";
                 default:
                     return "";
             }

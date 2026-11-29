@@ -74,6 +74,12 @@ namespace LunarDominion.Expeditions
         // unaffected (their squads split the pool 8 ways anyway).
         public const float HeroXpRate = 0.5f;
 
+        /// <summary>Raised when a non-boss fight (a camp)
+        /// resolves, with the finished result. The onboarding
+        /// tour listens for its guided camp's outcome
+        /// (2026-11-29).</summary>
+        public static event System.Action<BattleResult> OnCampFightResolved;
+
         private readonly GameState _state;
         private readonly EconomyService _economy;
         private readonly EnergyService _energy;
@@ -478,6 +484,17 @@ namespace LunarDominion.Expeditions
                     _gear.Generate(GearService.CampDropStar(encounter.Tier)));
             }
 
+            // Onboarding tour (2026-11-29): the guided camp
+            // ALWAYS drops a 1-star Weapon — Beat 8b teaches
+            // gear off this drop, and the 25% trickle cannot
+            // carry a teaching beat (design doc §7 decision 9).
+            if (outcome.Victory && !encounter.IsBoss && _gear != null
+                && _state.TutorialStep == 8 && result.GearDrop == null)
+            {
+                result.GearDrop = _gear.AddToInventory(
+                    _gear.GenerateForSlot(GearSlot.Weapon, 1));
+            }
+
             // Energy refund (2026-11-28): a win credits part of
             // the fight's cost to the RESERVE — camps 25%, the
             // instant boss path 30% (the arena paths credit in
@@ -488,6 +505,8 @@ namespace LunarDominion.Expeditions
                 result.EnergyRefund = (encounter.EnergyCost * pct + 50) / 100;
                 _energy.AddReserve(result.EnergyRefund);
             }
+
+            if (!encounter.IsBoss) OnCampFightResolved?.Invoke(result);
 
             return true;
         }
