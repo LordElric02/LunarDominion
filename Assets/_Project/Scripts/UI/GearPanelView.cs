@@ -8,15 +8,17 @@ using UnityEngine.UI;
 
 namespace LunarDominion.UI
 {
-    /// <summary>Hero gear overlay (2026-11-28, gear design §7):
-    /// opened from a recruited hero's detail panel in the Heroes
-    /// menu. Left: the hero's six equipped slots. Middle: the
-    /// account inventory (slot filter, scrap-all by star).
-    /// Right: the selected piece's card with the stat-delta
-    /// preview and the Equip / Level Up / Scrap / Lock actions.
-    /// Every mutation saves immediately and notifies, so the
-    /// Heroes menu behind shows the new numbers on close.
-    /// Presentation only — all rules live in GearService.</summary>
+    /// <summary>Hero gear overlay. Layout redesigned 2026-11-28
+    /// (Patrick's paper-doll reference): deep-space navy with cyan
+    /// accents; the hero's portrait sits in a glowing ring at the
+    /// centre, three equipped slots down each side (Weapon /
+    /// Helmet / Shield left, Gauntlet / Breastplate / Shoes
+    /// right), the selected piece's card on the right, and the
+    /// inventory as a two-column band underneath with the slot
+    /// filter chips above it. Every mutation saves immediately
+    /// and notifies, so the Heroes menu behind shows the new
+    /// numbers on close. Presentation only — all rules live in
+    /// GearService.</summary>
     public class GearPanelView
     {
         private GameController _controller;
@@ -25,9 +27,15 @@ namespace LunarDominion.UI
         private GameObject _root;
         private Text _title;
         private Text _salvage;
-        private GameObject _slotsRoot;
+        private GameObject _slotsLeft;
+        private GameObject _slotsRight;
+        private RawImage _portrait;
+        private Text _portraitFallback;
+        private Text _heroName;
+        private Text _heroStats;
         private GameObject _filterRoot;
         private GameObject _listContent;
+        private RectTransform _listContentRt;
         private Text _listHeader;
         private Button _scrapAll1;
         private Button _scrapAll2;
@@ -39,11 +47,15 @@ namespace LunarDominion.UI
         private Button _lockBtn;
 
         private UnitDefinition _hero;
+        private int _portraitForId;
         private int _selectedPieceId;
         private int _slotFilter = -1;   // -1 = all slots
         private int _scrapArmStar;      // 0 = disarmed; else the armed scrap-all star cap
 
         private static readonly string[] ShortSlotNames = { "Wpn", "Helm", "Shld", "Gaunt", "Plate", "Shoes" };
+
+        private static Sprite _ringSprite;
+        private static Sprite _discSprite;
 
         public bool IsOpen => _root != null && _root.activeSelf;
 
@@ -58,92 +70,146 @@ namespace LunarDominion.UI
             }
         }
 
+        // The glowing ring and the portrait disc are drawn in
+        // code (no shipped art): a 256px texture whose alpha is
+        // a ring band / a filled circle, turned into a sprite.
+        private static Sprite RingSprite()
+        {
+            if (_ringSprite != null) return _ringSprite;
+            const int s = 256;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            var px = new Color[s * s];
+            float c = (s - 1) / 2f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                    float a = d >= 0.90f && d <= 0.995f ? 1f : 0f;
+                    px[y * s + x] = new Color(0.22f, 0.78f, 0.94f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _ringSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            return _ringSprite;
+        }
+
+        private static Sprite DiscSprite()
+        {
+            if (_discSprite != null) return _discSprite;
+            const int s = 256;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            var px = new Color[s * s];
+            float c = (s - 1) / 2f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                    px[y * s + x] = new Color(1f, 1f, 1f, d <= 0.995f ? 1f : 0f);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _discSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            return _discSprite;
+        }
+
+        private static Texture2D HeroPortraitTexture(UnitId id)
+        {
+            string path;
+            switch (id)
+            {
+                case UnitId.HeroReyes: path = "Textures/HeroIcon_Reyes"; break;
+                case UnitId.HeroVega: path = "Textures/HeroIcon_Vega"; break;
+                case UnitId.HeroOkafor: path = "Textures/HeroIcon_Okafor"; break;
+                case UnitId.HeroWard: path = "Textures/HeroIcon_Ward"; break;
+                default: return null;
+            }
+            return Resources.Load<Texture2D>(path);
+        }
+
         public void Build(GameObject parent, GameController controller, Action onChanged)
         {
             _controller = controller;
             _onChanged = onChanged;
 
-            _root = UIHelpers.Panel(parent, "GearPanel", new Color(0.015f, 0.02f, 0.035f, 0.97f),
+            _root = UIHelpers.Panel(parent, "GearPanel", UIHelpers.Hex("#050D20"),
                 new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f), Vector2.zero, Vector2.zero);
+            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.125f, 0.98f);
 
-            _title = UIHelpers.LabelInRect(_root, "GearTitle", "GEAR", 30, UIHelpers.Hex("#E8EDF2"),
+            _title = UIHelpers.LabelInRect(_root, "GearTitle", "GEAR", 30, UIHelpers.Hex("#E8F4FF"),
                 new Rect(0.03f, 0.92f, 0.62f, 0.99f));
-            _salvage = UIHelpers.LabelInRect(_root, "GearSalvage", "", 26, UIHelpers.Hex("#FFD54A"),
+            _salvage = UIHelpers.LabelInRect(_root, "GearSalvage", "", 26, UIHelpers.Hex("#FFD166"),
                 new Rect(0.55f, 0.92f, 0.85f, 0.99f), TextAnchor.MiddleRight);
             var closeBtn = UIHelpers.Button(_root, "GearClose", "CLOSE", 24,
-                UIHelpers.Hex("#3A2226"), UIHelpers.Hex("#FF9A9A"));
+                UIHelpers.Hex("#13294D"), UIHelpers.Hex("#BFE3F5"));
             Place(closeBtn, 0.87f, 0.915f, 0.97f, 0.985f);
             closeBtn.onClick.AddListener(Close);
 
-            UIHelpers.LabelInRect(_root, "SlotsHeader", "EQUIPPED", 22, UIHelpers.Hex("#9AA4B0"),
-                new Rect(0.03f, 0.86f, 0.32f, 0.915f));
-            _slotsRoot = new GameObject("GearSlots", typeof(RectTransform));
-            _slotsRoot.transform.SetParent(_root.transform, false);
-            var slotsRt = _slotsRoot.GetComponent<RectTransform>();
-            slotsRt.anchorMin = new Vector2(0.03f, 0.06f);
-            slotsRt.anchorMax = new Vector2(0.32f, 0.86f);
-            slotsRt.offsetMin = Vector2.zero;
-            slotsRt.offsetMax = Vector2.zero;
+            // ---- Stage: slot columns + hero centre ----
+            _slotsLeft = ColumnRoot("GearSlotsLeft", 0.035f, 0.115f);
+            _slotsRight = ColumnRoot("GearSlotsRight", 0.495f, 0.575f);
 
-            _listHeader = UIHelpers.LabelInRect(_root, "InvHeader", "INVENTORY", 22, UIHelpers.Hex("#9AA4B0"),
-                new Rect(0.345f, 0.86f, 0.66f, 0.915f));
-            _filterRoot = new GameObject("GearFilters", typeof(RectTransform));
-            _filterRoot.transform.SetParent(_root.transform, false);
-            var filterRt = _filterRoot.GetComponent<RectTransform>();
-            filterRt.anchorMin = new Vector2(0.345f, 0.795f);
-            filterRt.anchorMax = new Vector2(0.66f, 0.86f);
-            filterRt.offsetMin = Vector2.zero;
-            filterRt.offsetMax = Vector2.zero;
+            var ringGo = new GameObject("HeroRing", typeof(RectTransform));
+            ringGo.transform.SetParent(_root.transform, false);
+            var ringRt = ringGo.GetComponent<RectTransform>();
+            ringRt.anchorMin = new Vector2(0.215f, 0.565f);
+            ringRt.anchorMax = new Vector2(0.395f, 0.885f);
+            ringRt.offsetMin = Vector2.zero;
+            ringRt.offsetMax = Vector2.zero;
+            var ringImg = ringGo.AddComponent<Image>();
+            ringImg.sprite = RingSprite();
+            ringImg.raycastTarget = false;
 
-            var listPanel = UIHelpers.Panel(_root, "GearListPanel", UIHelpers.Hex("#0D1015"),
-                new Vector2(0.345f, 0.14f), new Vector2(0.66f, 0.79f), Vector2.zero, Vector2.zero);
-            listPanel.AddComponent<RectMask2D>();
-            var scroll = listPanel.AddComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            _listContent = new GameObject("GearListContent", typeof(RectTransform));
-            _listContent.transform.SetParent(listPanel.transform, false);
-            var contentRt = _listContent.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.offsetMin = Vector2.zero;
-            contentRt.offsetMax = Vector2.zero;
-            var layout = _listContent.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 6f;
-            layout.padding = new RectOffset(6, 6, 6, 6);
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            var fitter = _listContent.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            scroll.viewport = listPanel.GetComponent<RectTransform>();
-            scroll.content = contentRt;
+            var discGo = new GameObject("HeroPortrait", typeof(RectTransform));
+            discGo.transform.SetParent(_root.transform, false);
+            var discRt = discGo.GetComponent<RectTransform>();
+            discRt.anchorMin = new Vector2(0.240f, 0.605f);
+            discRt.anchorMax = new Vector2(0.370f, 0.845f);
+            discRt.offsetMin = Vector2.zero;
+            discRt.offsetMax = Vector2.zero;
+            var discImg = discGo.AddComponent<Image>();
+            discImg.sprite = DiscSprite();
+            discImg.color = UIHelpers.Hex("#0D2142");
+            discImg.raycastTarget = false;
+            var mask = discGo.AddComponent<Mask>();
+            mask.showMaskGraphic = true;
+            var portraitGo = new GameObject("PortraitTex", typeof(RectTransform));
+            portraitGo.transform.SetParent(discGo.transform, false);
+            var portraitRt = portraitGo.GetComponent<RectTransform>();
+            portraitRt.anchorMin = Vector2.zero;
+            portraitRt.anchorMax = Vector2.one;
+            portraitRt.offsetMin = Vector2.zero;
+            portraitRt.offsetMax = Vector2.zero;
+            _portrait = portraitGo.AddComponent<RawImage>();
+            _portrait.raycastTarget = false;
+            _portraitFallback = UIHelpers.LabelInRect(discGo, "PortraitInitial", "", 64,
+                UIHelpers.Hex("#BFE3F5"), new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _portraitFallback.raycastTarget = false;
 
-            _scrapAll1 = UIHelpers.Button(_root, "ScrapAll1", "SCRAP ALL 1★", 20,
-                UIHelpers.Hex("#33302A"), UIHelpers.Hex("#D8C58F"));
-            Place(_scrapAll1, 0.345f, 0.06f, 0.497f, 0.125f);
-            _scrapAll1.onClick.AddListener(() => OnScrapAll(1));
-            _scrapAll2 = UIHelpers.Button(_root, "ScrapAll2", "SCRAP ALL ≤2★", 20,
-                UIHelpers.Hex("#33302A"), UIHelpers.Hex("#D8C58F"));
-            Place(_scrapAll2, 0.508f, 0.06f, 0.66f, 0.125f);
-            _scrapAll2.onClick.AddListener(() => OnScrapAll(2));
+            _heroName = UIHelpers.LabelInRect(_root, "GearHeroName", "", 25, UIHelpers.Hex("#E8F4FF"),
+                new Rect(0.135f, 0.485f, 0.475f, 0.555f), TextAnchor.MiddleCenter);
+            _heroStats = UIHelpers.LabelInRect(_root, "GearHeroStats", "", 21, UIHelpers.Hex("#9CC4E8"),
+                new Rect(0.135f, 0.42f, 0.475f, 0.485f), TextAnchor.MiddleCenter);
 
-            var detail = UIHelpers.Panel(_root, "GearDetail", UIHelpers.Hex("#10141B"),
-                new Vector2(0.675f, 0.06f), new Vector2(0.97f, 0.86f), Vector2.zero, Vector2.zero);
-            _detailTitle = UIHelpers.LabelInRect(detail, "PieceTitle", "", 26, UIHelpers.Hex("#E8EDF2"),
+            // ---- Detail card (right) ----
+            var frame = UIHelpers.Panel(_root, "GearDetailFrame", UIHelpers.Hex("#2E7CC4"),
+                new Vector2(0.595f, 0.40f), new Vector2(0.97f, 0.90f), Vector2.zero, Vector2.zero);
+            var detail = UIHelpers.Panel(frame, "GearDetail", UIHelpers.Hex("#091933"),
+                Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
+            _detailTitle = UIHelpers.LabelInRect(detail, "PieceTitle", "", 26, UIHelpers.Hex("#E8F4FF"),
                 new Rect(0.05f, 0.90f, 0.95f, 0.98f));
-            _detailBody = UIHelpers.LabelInRect(detail, "PieceBody", "", 22, UIHelpers.Hex("#C0C8D0"),
+            _detailBody = UIHelpers.LabelInRect(detail, "PieceBody", "", 22, UIHelpers.Hex("#C0D6EE"),
                 new Rect(0.05f, 0.42f, 0.95f, 0.90f), TextAnchor.UpperLeft);
             _detailBody.verticalOverflow = VerticalWrapMode.Overflow;
             _equipBtn = UIHelpers.Button(detail, "PieceEquip", "EQUIP", 24,
-                UIHelpers.Hex("#1D3A5F"), UIHelpers.Hex("#BFE0FF"));
+                UIHelpers.Hex("#2A6FBF"), UIHelpers.Hex("#FFFFFF"));
             Place(_equipBtn, 0.05f, 0.315f, 0.95f, 0.405f);
             _equipBtn.onClick.AddListener(OnEquipClicked);
             _levelBtn = UIHelpers.Button(detail, "PieceLevel", "LEVEL UP", 24,
-                UIHelpers.Hex("#3A2E14"), UIHelpers.Hex("#FFD54A"));
+                UIHelpers.Hex("#3A2E10"), UIHelpers.Hex("#FFD166"));
             Place(_levelBtn, 0.05f, 0.215f, 0.95f, 0.305f);
             _levelBtn.onClick.AddListener(OnLevelClicked);
             _scrapBtn = UIHelpers.Button(detail, "PieceScrap", "SCRAP", 22,
@@ -156,14 +222,73 @@ namespace LunarDominion.UI
             _lockBtn.onClick.AddListener(OnLockClicked);
             UIHelpers.LabelInRect(detail, "PieceHint",
                 "Locked pieces can't be scrapped. Equipping a piece another hero wears moves it.",
-                18, UIHelpers.Hex("#69707A"), new Rect(0.05f, 0.02f, 0.95f, 0.10f));
+                17, UIHelpers.Hex("#5F7A99"), new Rect(0.05f, 0.02f, 0.95f, 0.10f));
+
+            // ---- Inventory band ----
+            _listHeader = UIHelpers.LabelInRect(_root, "InvHeader", "INVENTORY", 21, UIHelpers.Hex("#9CC4E8"),
+                new Rect(0.03f, 0.325f, 0.20f, 0.385f));
+            _filterRoot = new GameObject("GearFilters", typeof(RectTransform));
+            _filterRoot.transform.SetParent(_root.transform, false);
+            var filterRt = _filterRoot.GetComponent<RectTransform>();
+            filterRt.anchorMin = new Vector2(0.21f, 0.325f);
+            filterRt.anchorMax = new Vector2(0.66f, 0.385f);
+            filterRt.offsetMin = Vector2.zero;
+            filterRt.offsetMax = Vector2.zero;
+
+            _scrapAll1 = UIHelpers.Button(_root, "ScrapAll1", "SCRAP ALL 1★", 19,
+                UIHelpers.Hex("#33302A"), UIHelpers.Hex("#D8C58F"));
+            Place(_scrapAll1, 0.675f, 0.325f, 0.82f, 0.385f);
+            _scrapAll1.onClick.AddListener(() => OnScrapAll(1));
+            _scrapAll2 = UIHelpers.Button(_root, "ScrapAll2", "SCRAP ALL ≤2★", 19,
+                UIHelpers.Hex("#33302A"), UIHelpers.Hex("#D8C58F"));
+            Place(_scrapAll2, 0.83f, 0.325f, 0.97f, 0.385f);
+            _scrapAll2.onClick.AddListener(() => OnScrapAll(2));
+
+            var listPanel = UIHelpers.Panel(_root, "GearListPanel", UIHelpers.Hex("#081426"),
+                new Vector2(0.03f, 0.045f), new Vector2(0.97f, 0.315f), Vector2.zero, Vector2.zero);
+            listPanel.AddComponent<RectMask2D>();
+            var scroll = listPanel.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            _listContent = new GameObject("GearListContent", typeof(RectTransform));
+            _listContent.transform.SetParent(listPanel.transform, false);
+            _listContentRt = _listContent.GetComponent<RectTransform>();
+            _listContentRt.anchorMin = new Vector2(0f, 1f);
+            _listContentRt.anchorMax = new Vector2(1f, 1f);
+            _listContentRt.pivot = new Vector2(0.5f, 1f);
+            _listContentRt.offsetMin = Vector2.zero;
+            _listContentRt.offsetMax = Vector2.zero;
+            scroll.viewport = listPanel.GetComponent<RectTransform>();
+            scroll.content = _listContentRt;
 
             _root.SetActive(false);
+        }
+
+        private GameObject ColumnRoot(string name, float x0, float x1)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(_root.transform, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x0, 0.40f);
+            rt.anchorMax = new Vector2(x1, 0.90f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            return go;
         }
 
         private static void Place(Button button, float x0, float y0, float x1, float y1)
         {
             var rt = button.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x0, y0);
+            rt.anchorMax = new Vector2(x1, y1);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static void Place(Transform t, float x0, float y0, float x1, float y1)
+        {
+            var rt = t.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(x0, y0);
             rt.anchorMax = new Vector2(x1, y1);
             rt.offsetMin = Vector2.zero;
@@ -182,6 +307,7 @@ namespace LunarDominion.UI
             _selectedPieceId = 0;
             _slotFilter = -1;
             _scrapArmStar = 0;
+            _portraitForId = 0;
             _root.SetActive(true);
             Rebuild();
         }
@@ -220,8 +346,9 @@ namespace LunarDominion.UI
         {
             if (_hero == null || Gear == null) return;
             var unit = HeroUnit();
-            _title.text = $"GEAR — {_hero.DisplayName}" + (unit != null ? $"  (Lv {unit.Level})" : "");
+            _title.text = $"GEAR — {_hero.DisplayName}";
             _salvage.text = $"Salvage: {Gear.Salvage}";
+            BuildHeroCentre(unit);
             BuildSlots(unit);
             BuildFilters();
             BuildList(unit);
@@ -230,63 +357,102 @@ namespace LunarDominion.UI
             SetButtonText(_scrapAll2, _scrapArmStar == 2 ? "TAP AGAIN TO CONFIRM" : "SCRAP ALL ≤2★");
         }
 
+        private void BuildHeroCentre(OwnedUnit unit)
+        {
+            if (_portraitForId != (int)_hero.Id)
+            {
+                _portraitForId = (int)_hero.Id;
+                var tex = HeroPortraitTexture(_hero.Id);
+                _portrait.texture = tex;
+                _portrait.gameObject.SetActive(tex != null);
+                _portraitFallback.gameObject.SetActive(tex == null);
+                if (tex == null && _hero.DisplayName.Length > 0)
+                    _portraitFallback.text = _hero.DisplayName.Substring(0, 1);
+            }
+            _heroName.text = _hero.DisplayName + (unit != null ? $" — Lv {unit.Level}" : "");
+            if (unit == null)
+            {
+                _heroStats.text = "";
+                return;
+            }
+            int level = Math.Max(1, unit.Level);
+            int hp = Mathf.RoundToInt(UnitStats.ScaledHealth(_hero, level));
+            int atk = Mathf.RoundToInt(UnitStats.ScaledAttack(_hero, level));
+            int def = Mathf.RoundToInt(UnitStats.ScaledDefense(_hero, level));
+            int spd = UnitStats.ScaledSpeed(_hero, level);
+            var bonuses = Gear.TotalBonuses((int)_hero.Id);
+            GearService.ApplyBonuses(bonuses, ref hp, ref atk, ref def);
+            spd += bonuses.Speed;
+            _heroStats.text = $"HP {hp} · ATK {atk} · DEF {def} · SPD {spd}";
+        }
+
         private void BuildSlots(OwnedUnit unit)
         {
-            for (int i = _slotsRoot.transform.childCount - 1; i >= 0; i--)
-                UnityEngine.Object.Destroy(_slotsRoot.transform.GetChild(i).gameObject);
+            BuildSlotColumn(_slotsLeft, 0);
+            BuildSlotColumn(_slotsRight, 3);
+        }
+
+        // Slots firstSlot..firstSlot+2 stacked in one column.
+        // A tile is a framed square: the button's own face is the
+        // frame colour, an inset plate carries the icon, and a
+        // tag strip along the bottom names the grade or "empty".
+        private void BuildSlotColumn(GameObject columnRoot, int firstSlot)
+        {
+            for (int i = columnRoot.transform.childCount - 1; i >= 0; i--)
+                UnityEngine.Object.Destroy(columnRoot.transform.GetChild(i).gameObject);
             int heroId = (int)_hero.Id;
-            for (int s = 0; s < 6; s++)
+            for (int k = 0; k < 3; k++)
             {
+                int s = firstSlot + k;
                 var slot = (GearSlot)s;
                 var piece = Gear.EquippedPiece(heroId, slot);
-                var btn = UIHelpers.Button(_slotsRoot, "Slot" + slot,
-                    "", 22, UIHelpers.Hex("#232830"), UIHelpers.Hex("#E8EDF2"));
+                bool selected = piece != null && piece.Id == _selectedPieceId;
+                Color frame = piece == null ? UIHelpers.Hex("#2E7CC4")
+                    : selected ? UIHelpers.Hex("#FFD54A")
+                    : UIHelpers.Hex("#37E0C8");
+                var btn = UIHelpers.Button(columnRoot, "Slot" + slot, "", 18, frame, UIHelpers.Hex("#E8F4FF"));
                 var rt = btn.GetComponent<RectTransform>();
-                float top = 1f - s * (1f / 6f);
-                float bottom = 1f - (s + 1) * (1f / 6f);
+                float top = 1f - k * (1f / 3f);
+                float bottom = 1f - (k + 1) * (1f / 3f);
                 rt.anchorMin = new Vector2(0f, bottom);
                 rt.anchorMax = new Vector2(1f, top);
-                rt.offsetMin = new Vector2(0f, 3f);
-                rt.offsetMax = new Vector2(0f, -3f);
-                var img = btn.GetComponent<Image>();
-                var label = btn.GetComponentInChildren<Text>();
-                label.alignment = TextAnchor.MiddleLeft;
-                label.verticalOverflow = VerticalWrapMode.Overflow;
-                var labelRt = label.GetComponent<RectTransform>();
-                labelRt.offsetMin = new Vector2(10f, 0f);
-                labelRt.offsetMax = new Vector2(-6f, 0f);
+                rt.offsetMin = new Vector2(2f, 4f);
+                rt.offsetMax = new Vector2(-2f, -4f);
+
+                var plate = UIHelpers.Panel(btn.gameObject, "Plate", UIHelpers.Hex("#0D2142"),
+                    Vector2.zero, Vector2.one, new Vector2(3f, 3f), new Vector2(-3f, -3f));
+                plate.GetComponent<Image>().raycastTarget = false;
+
+                var tex = Resources.Load<Texture2D>($"Textures/Gear/{slot}");
+                if (tex != null)
+                {
+                    var iconGo = new GameObject("Icon", typeof(RectTransform));
+                    iconGo.transform.SetParent(plate.transform, false);
+                    var raw = iconGo.AddComponent<RawImage>();
+                    raw.texture = tex;
+                    raw.raycastTarget = false;
+                    if (piece == null) raw.color = new Color(1f, 1f, 1f, 0.35f);
+                    var iconRt = iconGo.GetComponent<RectTransform>();
+                    iconRt.anchorMin = new Vector2(0.16f, 0.24f);
+                    iconRt.anchorMax = new Vector2(0.84f, 0.94f);
+                    iconRt.offsetMin = Vector2.zero;
+                    iconRt.offsetMax = Vector2.zero;
+                }
+                var tag = UIHelpers.LabelInRect(plate, "Tag",
+                    piece != null ? $"{piece.Star}★ +{piece.Level}" : "empty",
+                    17, piece != null ? StarColor(piece.Star) : UIHelpers.Hex("#7FA8CC"),
+                    new Rect(0f, 0.01f, 1f, 0.23f), TextAnchor.MiddleCenter);
+                tag.raycastTarget = false;
+
                 if (piece != null)
                 {
-                    var tint = StarColor(piece.Star);
-                    tint.a = 0.45f;
-                    img.color = tint;
-                    label.text = $"{GearService.SlotName(slot)} — {piece.Star}★ +{piece.Level}\n{GearService.PrimaryText(piece)}";
                     int pieceId = piece.Id;
                     btn.onClick.AddListener(() => { _selectedPieceId = pieceId; _scrapArmStar = 0; Rebuild(); });
                 }
                 else
                 {
-                    label.text = $"{GearService.SlotName(slot)} — empty";
-                    label.color = UIHelpers.Hex("#69707A");
                     int slotIndex = s;
                     btn.onClick.AddListener(() => { _slotFilter = slotIndex; _selectedPieceId = 0; _scrapArmStar = 0; Rebuild(); });
-                }
-                // Slot icon (delivered separately as a texture
-                // ZIP; a coloured plate carries the slot until
-                // the art lands, and forever if it never does).
-                var tex = Resources.Load<Texture2D>($"Textures/Gear/{slot}");
-                if (tex != null)
-                {
-                    var iconGo = new GameObject("Icon");
-                    iconGo.transform.SetParent(btn.transform, false);
-                    var raw = iconGo.AddComponent<RawImage>();
-                    raw.texture = tex;
-                    raw.raycastTarget = false;
-                    var iconRt = iconGo.GetComponent<RectTransform>();
-                    iconRt.anchorMin = new Vector2(0.80f, 0.12f);
-                    iconRt.anchorMax = new Vector2(0.98f, 0.88f);
-                    iconRt.offsetMin = Vector2.zero;
-                    iconRt.offsetMax = Vector2.zero;
                 }
             }
         }
@@ -299,9 +465,10 @@ namespace LunarDominion.UI
             {
                 int filter = f;
                 string text = f < 0 ? "All" : ShortSlotNames[f];
+                bool active = _slotFilter == f;
                 var btn = UIHelpers.Button(_filterRoot, "Filter" + text, text, 18,
-                    _slotFilter == f ? UIHelpers.Hex("#1D3A5F") : UIHelpers.Hex("#232830"),
-                    UIHelpers.Hex("#E8EDF2"));
+                    active ? UIHelpers.Hex("#37C8F0") : UIHelpers.Hex("#0D2142"),
+                    active ? UIHelpers.Hex("#06222B") : UIHelpers.Hex("#BFE3F5"));
                 var rt = btn.GetComponent<RectTransform>();
                 float w = 1f / 7f;
                 rt.anchorMin = new Vector2((f + 1) * w, 0f);
@@ -321,7 +488,7 @@ namespace LunarDominion.UI
             foreach (var p in Gear.Inventory)
             {
                 if (p == null) continue;
-                if (p.EquippedHero == heroId) continue;   // shown in the slot grid
+                if (p.EquippedHero == heroId) continue;   // shown in the slot columns
                 if (_slotFilter >= 0 && p.Slot != _slotFilter) continue;
                 pieces.Add(p);
             }
@@ -335,37 +502,64 @@ namespace LunarDominion.UI
                 return bySlot != 0 ? bySlot : a.Id.CompareTo(b.Id);
             });
             _listHeader.text = _slotFilter >= 0
-                ? $"INVENTORY — {GearService.SlotName((GearSlot)_slotFilter).ToUpperInvariant()} ({pieces.Count})"
+                ? $"{GearService.SlotName((GearSlot)_slotFilter).ToUpperInvariant()} ({pieces.Count})"
                 : $"INVENTORY ({pieces.Count})";
             if (pieces.Count == 0)
             {
+                _listContentRt.sizeDelta = new Vector2(0f, 70f);
                 var empty = UIHelpers.Label(_listContent, "EmptyNote",
                     "No gear here yet — win lair fights (and some camp fights) to earn gear.",
-                    20, UIHelpers.Hex("#69707A"));
+                    20, UIHelpers.Hex("#7FA8CC"));
                 var ert = empty.GetComponent<RectTransform>();
                 ert.anchorMin = new Vector2(0f, 1f);
                 ert.anchorMax = new Vector2(1f, 1f);
-                var le = empty.gameObject.AddComponent<LayoutElement>();
-                le.preferredHeight = 60f;
+                ert.offsetMin = new Vector2(12f, -58f);
+                ert.offsetMax = new Vector2(-12f, -6f);
+                empty.alignment = TextAnchor.MiddleCenter;
                 return;
             }
-            foreach (var piece in pieces)
+            int rows = (pieces.Count + 1) / 2;
+            _listContentRt.sizeDelta = new Vector2(0f, rows * 70f + 12f);
+            for (int i = 0; i < pieces.Count; i++)
             {
+                var piece = pieces[i];
+                int col = i % 2;
+                int row = i / 2;
                 var rowBtn = UIHelpers.Button(_listContent, "Piece" + piece.Id, "", 22,
-                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#1D3A5F") : UIHelpers.Hex("#232830"),
-                    UIHelpers.Hex("#E8EDF2"));
-                var le = rowBtn.gameObject.AddComponent<LayoutElement>();
-                le.preferredHeight = 64f;
+                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#1D3A5F") : UIHelpers.Hex("#122940"),
+                    UIHelpers.Hex("#E8F4FF"));
+                var rt = rowBtn.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(col == 0 ? 0f : 0.505f, 1f);
+                rt.anchorMax = new Vector2(col == 0 ? 0.495f : 1f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.offsetMin = new Vector2(6f, -(6f + row * 70f + 64f));
+                rt.offsetMax = new Vector2(-6f, -(6f + row * 70f));
+
+                var iconTex = Resources.Load<Texture2D>($"Textures/Gear/Small/{(GearSlot)piece.Slot}")
+                    ?? Resources.Load<Texture2D>($"Textures/Gear/{(GearSlot)piece.Slot}");
+                if (iconTex != null)
+                {
+                    var iconGo = new GameObject("Icon", typeof(RectTransform));
+                    iconGo.transform.SetParent(rowBtn.transform, false);
+                    var raw = iconGo.AddComponent<RawImage>();
+                    raw.texture = iconTex;
+                    raw.raycastTarget = false;
+                    var iconRt = iconGo.GetComponent<RectTransform>();
+                    iconRt.anchorMin = new Vector2(0.01f, 0.10f);
+                    iconRt.anchorMax = new Vector2(0.13f, 0.90f);
+                    iconRt.offsetMin = Vector2.zero;
+                    iconRt.offsetMax = Vector2.zero;
+                }
                 var title = UIHelpers.LabelInRect(rowBtn.gameObject, "RowTitle",
                     $"{GearService.Describe(piece)} +{piece.Level} — {GearService.PrimaryText(piece)}",
-                    22, StarColor(piece.Star), new Rect(0.02f, 0.48f, 0.98f, 0.97f));
+                    22, StarColor(piece.Star), new Rect(0.15f, 0.48f, 0.98f, 0.97f));
                 title.raycastTarget = false;
                 var subs = new List<string>();
-                for (int i = 0; i < 4; i++) subs.Add(GearService.SubText(piece, i));
+                for (int j = 0; j < 4; j++) subs.Add(GearService.SubText(piece, j));
                 string tag = piece.Locked ? "  ·  LOCKED" : (piece.EquippedHero != 0 ? $"  ·  on {HeroName(piece.EquippedHero)}" : "");
                 var sub = UIHelpers.LabelInRect(rowBtn.gameObject, "RowSub",
                     string.Join(" · ", subs) + $"  ·  Scrap {GearService.ScrapValue(piece.Star)}{tag}",
-                    19, UIHelpers.Hex("#9AA4B0"), new Rect(0.02f, 0.03f, 0.98f, 0.48f));
+                    19, UIHelpers.Hex("#9CC4E8"), new Rect(0.15f, 0.03f, 0.98f, 0.48f));
                 sub.raycastTarget = false;
                 int pieceId = piece.Id;
                 rowBtn.onClick.AddListener(() => { _selectedPieceId = pieceId; _scrapArmStar = 0; Rebuild(); });
