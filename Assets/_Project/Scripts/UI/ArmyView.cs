@@ -99,6 +99,7 @@ namespace LunarDominion.UI
         private Text _guideChevron;
         private RectTransform _scoutPlusRect;
         private RectTransform _starterAssignRect;
+        private RectTransform _backRect;
 
         public bool TourGuidanceActive
         {
@@ -161,6 +162,7 @@ namespace LunarDominion.UI
             backRt.offsetMin = Vector2.zero;
             backRt.offsetMax = Vector2.zero;
             backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
+            _backRect = backRt;
 
             BuildCommanderBanner();
             BuildFooter();
@@ -657,6 +659,15 @@ namespace LunarDominion.UI
                 {
                     _guideTarget = _starterAssignRect;
                 }
+                else if (TourRosterComplete() && !HasStagedChanges())
+                {
+                    // The army is built and confirmed — the
+                    // only thing left on this screen is the
+                    // way out (Patrick 2026-11-30: after the
+                    // army is created, prompt the player to
+                    // go back).
+                    _guideTarget = _backRect;
+                }
                 else
                 {
                     var effHero = EffectiveHero(_selectedArmy);
@@ -683,6 +694,25 @@ namespace LunarDominion.UI
             }
             if (_guideChevron != null)
                 _guideChevron.gameObject.SetActive(_guideTarget != null);
+        }
+
+        // The tour's step-7 requirement read on the LIVE
+        // roster: the starter officer and eight Scout Marines
+        // actually assigned to Army 1 (post-CONFIRM).
+        private bool TourRosterComplete()
+        {
+            if (State == null || State.StarterHeroId == 0) return false;
+            var roster = State.GetRoster(0);
+            if (roster == null) return false;
+            int marines = 0;
+            bool hero = false;
+            foreach (var u in roster)
+            {
+                if (u == null) continue;
+                if (u.Id == UnitId.ScoutMarine) marines++;
+                if ((int)u.Id == State.StarterHeroId) hero = true;
+            }
+            return marines >= 8 && hero;
         }
 
         private void Update()

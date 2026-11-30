@@ -786,7 +786,10 @@ namespace LunarDominion.UI
             // While the tour runs the INBOX stays shut; the
             // sign-off step (11) frees it, like the nav tabs.
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
-            if (SetArmyGuidance != null) SetArmyGuidance(step == 7);
+            // Step 8 keeps the guidance too: the chevron's
+            // last job is pointing at BACK until the player
+            // leaves the Army screen.
+            if (SetArmyGuidance != null) SetArmyGuidance(step == 7 || step == 8);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
