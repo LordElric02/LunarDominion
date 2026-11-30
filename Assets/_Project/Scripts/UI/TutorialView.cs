@@ -120,6 +120,14 @@ namespace LunarDominion.UI
         // wants tapped, so a new player can find it.
         private GameObject _pointer;
 
+        // The building Mbenga is currently discussing, as an
+        // (int)BuildingId, or -1 for none. The world chevron
+        // hovers over it. Set wherever the camera focus is
+        // set (FocusForStep / FocusForLine), so the cue
+        // follows the conversation — Dome, Lab, Helium,
+        // Nova, Aegis included (Patrick 2026-11-30).
+        private int _pointerBuilding = -1;
+
         private int _shownStep = int.MinValue;
         private int _lineIndex;
         private Phase _phase = Phase.Lines;
@@ -195,20 +203,9 @@ namespace LunarDominion.UI
         private void UpdatePointer(int step)
         {
             if (_pointer == null) return;
-            BuildingId target;
-            bool show = step >= 0 && step <= LastBuiltStep;
-            if (show)
-            {
-                switch (step)
-                {
-                    case 1: target = BuildingId.CommandNexus; break;
-                    case 3: target = BuildingId.MarineFoundry; break;
-                    case 5: target = BuildingId.Hospital; break;
-                    default: show = false; target = default; break;
-                }
-            }
-            else target = default;
-            if (!show || BaseView == null || !BaseView.TryBuildingTop(target, out var top))
+            bool show = step >= 0 && step <= LastBuiltStep && _pointerBuilding >= 0;
+            if (!show || BaseView == null
+                || !BaseView.TryBuildingTop((BuildingId)_pointerBuilding, out var top))
             {
                 _pointer.SetActive(false);
                 return;
@@ -917,8 +914,17 @@ namespace LunarDominion.UI
             }
         }
 
+        // Focus the camera on a building AND point the
+        // chevron at it: the cue follows the discussion.
+        private void FocusAndPoint(BuildingId id)
+        {
+            BaseView.FocusBuilding(id);
+            _pointerBuilding = (int)id;
+        }
+
         private void FocusForStep(int step)
         {
+            _pointerBuilding = -1;
             if (BaseView == null) return;
             switch (step)
             {
@@ -929,11 +935,11 @@ namespace LunarDominion.UI
                 // camera was already sitting on it (Patrick,
                 // 2026-11-29: the Dome move reads, the Nexus one
                 // should move the same way, on the mention).
-                case 1: BaseView.FocusBuilding(BuildingId.CommandNexus); break;
-                case 2: BaseView.FocusBuilding(BuildingId.HydroponicsDome); break;
-                case 3: BaseView.FocusBuilding(BuildingId.MarineFoundry); break;
-                case 5: BaseView.FocusBuilding(BuildingId.Hospital); break;
-                case 6: BaseView.FocusBuilding(BuildingId.ResearchLab); break;
+                case 1: FocusAndPoint(BuildingId.CommandNexus); break;
+                case 2: FocusAndPoint(BuildingId.HydroponicsDome); break;
+                case 3: FocusAndPoint(BuildingId.MarineFoundry); break;
+                case 5: FocusAndPoint(BuildingId.Hospital); break;
+                case 6: FocusAndPoint(BuildingId.ResearchLab); break;
             }
         }
 
@@ -944,13 +950,13 @@ namespace LunarDominion.UI
             // at the Hydroponics Dome, "this is your base" pulls
             // back wide — so step 1's move to the Nexus is a real
             // cross-base glide, like the Dome move Patrick praised.
-            if (step == 0 && line == 2) BaseView.FocusBuilding(BuildingId.HydroponicsDome);
-            else if (step == 0 && line == 3) BaseView.FocusOverview();
-            else if (step == 2 && line == 3) BaseView.FocusBuilding(BuildingId.AlloyExtractor);
-            else if (step == 6 && line == 3) BaseView.FocusBuilding(BuildingId.HeliumHarvester);
-            else if (step == 6 && line == 4) BaseView.FocusBuilding(BuildingId.NovaArsenal);
-            else if (step == 6 && line == 5) BaseView.FocusBuilding(BuildingId.AegisMotorPool);
-            else if (step == 6 && line == 6) BaseView.FocusBuilding(BuildingId.CommandNexus);
+            if (step == 0 && line == 2) FocusAndPoint(BuildingId.HydroponicsDome);
+            else if (step == 0 && line == 3) { BaseView.FocusOverview(); _pointerBuilding = -1; }
+            else if (step == 2 && line == 3) FocusAndPoint(BuildingId.AlloyExtractor);
+            else if (step == 6 && line == 3) FocusAndPoint(BuildingId.HeliumHarvester);
+            else if (step == 6 && line == 4) FocusAndPoint(BuildingId.NovaArsenal);
+            else if (step == 6 && line == 5) FocusAndPoint(BuildingId.AegisMotorPool);
+            else if (step == 6 && line == 6) FocusAndPoint(BuildingId.CommandNexus);
         }
 
         private void ShowLine()
