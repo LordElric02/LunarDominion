@@ -2278,7 +2278,7 @@ namespace LunarDominion.UI
                 if (_guideTarget == null)
                 {
                     if (_campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
-                    else if (_searchCategory == SearchCategory.Camp && _searchIndex >= 0
+                    else if (_searchCategory == SearchCategory.Tier1 && _searchIndex >= 0
                         && _searchIndex < _searchMatches.Count) _guideAtSite = true;
                     else if (_findBarOpen) _guideTarget = _campChipRect;
                     else _guideTarget = _findBtnRect;
