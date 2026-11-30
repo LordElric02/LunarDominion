@@ -806,33 +806,39 @@ namespace LunarDominion.UI
             var def = CurrentStep();
             if (def == null) return;
 
-            if (_phase == Phase.Objective)
+            // An Action step completes the moment its
+            // predicate holds — even while Mbenga's lines
+            // are still playing. A player who does the work
+            // ahead of the script (Patrick 2026-11-30: the
+            // whole army built during step 7's first line)
+            // must not have to tap through stale lines to
+            // catch the tour up — the step completes, the
+            // wrap-up lines still play, and the cues move
+            // on with him.
+            if (def.Kind == StepKind.Action && _phase != Phase.After)
             {
-                if (def.Kind == StepKind.Action)
+                if (PredicateMet())
                 {
-                    if (PredicateMet())
+                    if (def.AfterLines != null && def.AfterLines.Length > 0)
                     {
-                        if (def.AfterLines != null && def.AfterLines.Length > 0)
-                        {
-                            // The objective is done and Mbenga is
-                            // moving on — close the building popup
-                            // the objective used (Patrick
-                            // 2026-11-30: the Hospital panel stayed
-                            // up through its AfterLines).
-                            if (CloseBuildingPanel != null) CloseBuildingPanel();
-                            _phase = Phase.After;
-                            _lineIndex = 0;
-                            ApplyBoxLayout();
-                            ShowLine();
-                        }
-                        else NextStep();
+                        // The objective is done and Mbenga is
+                        // moving on — close the building popup
+                        // the objective used (Patrick
+                        // 2026-11-30: the Hospital panel stayed
+                        // up through its AfterLines).
+                        if (CloseBuildingPanel != null) CloseBuildingPanel();
+                        _phase = Phase.After;
+                        _lineIndex = 0;
+                        ApplyBoxLayout();
+                        ShowLine();
                     }
-                    else _lineText.text = ObjectiveText();
+                    else NextStep();
                 }
-                else if (def.Kind == StepKind.Pick)
-                {
-                    _chooser.SetActive(_controller.State.StarterHeroId == 0);
-                }
+                else if (_phase == Phase.Objective) _lineText.text = ObjectiveText();
+            }
+            else if (_phase == Phase.Objective && def.Kind == StepKind.Pick)
+            {
+                _chooser.SetActive(_controller.State.StarterHeroId == 0);
             }
         }
 
