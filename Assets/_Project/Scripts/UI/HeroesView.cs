@@ -293,6 +293,7 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#8FA3B8"), new Rect(0.16f, 0f, 0.97f, 1f), TextAnchor.MiddleLeft);
                 nm.verticalOverflow = VerticalWrapMode.Overflow;
                 nm.raycastTarget = false;
+                _dotNames.Add(nm);
                 entry.onClick.AddListener(() => SelectHero(idx));
             }
         }
