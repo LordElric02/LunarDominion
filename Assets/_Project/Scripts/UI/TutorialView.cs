@@ -955,7 +955,12 @@ namespace LunarDominion.UI
             // at the Hydroponics Dome, "this is your base" pulls
             // back wide — so step 1's move to the Nexus is a real
             // cross-base glide, like the Dome move Patrick praised.
-            if (step == 0 && line == 2) FocusAndPoint(BuildingId.HydroponicsDome);
+            // Step 0 line 2 ("the soil is rich: Biomass,
+            // Alloy, Helium-3") is about every resource at
+            // once — the camera still glides to the Dome,
+            // but no chevron: no single building is the
+            // subject (Patrick 2026-11-30).
+            if (step == 0 && line == 2) BaseView.FocusBuilding(BuildingId.HydroponicsDome);
             else if (step == 0 && line == 3) { BaseView.FocusOverview(); _pointerBuilding = -1; }
             else if (step == 2 && line == 3) FocusAndPoint(BuildingId.AlloyExtractor);
             else if (step == 6 && line == 3) FocusAndPoint(BuildingId.HeliumHarvester);
