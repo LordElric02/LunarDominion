@@ -42,7 +42,6 @@ namespace LunarDominion.UI
         private bool _tourGuidance;
         private RectTransform _guideTarget;
         private Text _guideChevron;
-        private RectTransform _starterDotRect;
         private RectTransform _backRect;
         private bool _guideFlipped;
 
@@ -61,6 +60,26 @@ namespace LunarDominion.UI
             return false;
         }
 
+        // The starter's name-dot rect, resolved on demand:
+        // the dots are built once in CollectHeroes, which
+        // runs at scene start — before a fresh tour's pick
+        // exists — so a rect stashed there is null for the
+        // whole first session (Patrick 2026-11-30: no cue
+        // when his officer wasn't first in the carousel).
+        // The dots are _dotsContent's children in _heroes
+        // order, so the starter's index finds it live.
+        private RectTransform StarterDotRect()
+        {
+            var state = _controller != null ? _controller.State : null;
+            if (state == null || state.StarterHeroId == 0 || _dotsContent == null) return null;
+            for (int i = 0; i < _heroes.Count; i++)
+                if ((int)_heroes[i].Id == state.StarterHeroId)
+                    return i < _dotsContent.transform.childCount
+                        ? _dotsContent.transform.GetChild(i) as RectTransform
+                        : null;
+            return null;
+        }
+
         private void UpdateGuideTarget()
         {
             _guideTarget = null;
@@ -73,7 +92,7 @@ namespace LunarDominion.UI
                     if (StarterEquipped()) _guideTarget = _backRect;
                     else if (_selectedDef == null || state.StarterHeroId == 0
                         || (int)_selectedDef.Id != state.StarterHeroId)
-                        _guideTarget = _starterDotRect;
+                        _guideTarget = StarterDotRect();
                     else if (_gearButton != null && _gearButton.gameObject.activeSelf)
                         _guideTarget = _gearButton.GetComponent<RectTransform>();
                 }
@@ -359,7 +378,6 @@ namespace LunarDominion.UI
                 Destroy(_dotsContent.transform.GetChild(i).gameObject);
             _dotSquares.Clear();
             _dotNames.Clear();
-            _starterDotRect = null;
             const float entryW = 168f;
             float totalW = _heroes.Count * entryW;
             for (int i = 0; i < _heroes.Count; i++)
@@ -386,10 +404,6 @@ namespace LunarDominion.UI
                 nm.raycastTarget = false;
                 _dotNames.Add(nm);
                 entry.onClick.AddListener(() => SelectHero(idx));
-                if (_controller != null && _controller.State != null
-                    && _controller.State.StarterHeroId != 0
-                    && (int)_heroes[i].Id == _controller.State.StarterHeroId)
-                    _starterDotRect = ert;
             }
         }
 
