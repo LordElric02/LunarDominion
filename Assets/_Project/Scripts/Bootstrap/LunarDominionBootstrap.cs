@@ -119,6 +119,7 @@ namespace LunarDominion.Bootstrap
             _armyView = new GameObject("ArmyView").AddComponent<ArmyView>();
             _armyView.Build(canvas, _controller);
             _armyView.IsArmyOut = army => _excursions != null && _excursions.IsArmyOut(army);
+            _armyView.OnBackToBaseClicked += () => OnTabSelected(NavTab.Base);
 
             // Boss lair interior (2026-11-10): a full-screen view inside
             // the War Robot's lair, separate from the exterior map.
@@ -182,6 +183,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.IsMapOpen = () => _exteriorView.IsVisible;
             _tutorialView.Nav = _bottomNav;
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
+            _armyView.Nav = _bottomNav;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches

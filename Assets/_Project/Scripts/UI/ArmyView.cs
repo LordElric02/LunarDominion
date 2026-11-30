@@ -37,6 +37,14 @@ namespace LunarDominion.UI
     {
         public Func<int, bool> IsArmyOut;
 
+        // Wired by Bootstrap: the bottom nav (the Army screen
+        // suppresses the whole bottom chrome while it is up —
+        // Patrick 2026-11-30, for operating room — the same
+        // pattern as the Map and the lair) and the way back to
+        // the Base tab while that chrome is hidden.
+        public BottomNavView Nav { get; set; }
+        public event Action OnBackToBaseClicked;
+
         private GameObject _root;
         private GameObject _cardsContent;
         private RectTransform _contentRt;
@@ -96,8 +104,13 @@ namespace LunarDominion.UI
                 }
             }
             var safe = SafeArea.Get(canvas);
+            // The bottom sits near the screen's bottom edge, not
+            // above the nav bar: the nav is suppressed while this
+            // screen is up (see Show), so the panel gets the full
+            // height — more room for the commander banner and the
+            // cards (Patrick, 2026-11-30).
             _root = UIHelpers.Panel(canvas.gameObject, "ArmyPanel", UIHelpers.Hex("#16202F"),
-                new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
+                new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 24 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
 
             // Header: army tabs left, status badge, capacity right.
             for (int i = 0; i < GameState.MaxArmies; i++)
@@ -116,11 +129,20 @@ namespace LunarDominion.UI
                 _armyTabLabels[i] = btn.GetComponentInChildren<Text>();
             }
             _statusText = UIHelpers.LabelInRect(_root, "Status", "", 24, UIHelpers.Hex("#7CE6A3"),
-                new Rect(0.635f, 0.915f, 0.815f, 0.975f), TextAnchor.MiddleLeft);
+                new Rect(0.625f, 0.915f, 0.76f, 0.975f), TextAnchor.MiddleLeft);
             _statusText.verticalOverflow = VerticalWrapMode.Overflow;
             _capacityText = UIHelpers.LabelInRect(_root, "Capacity", "", 24, Color.white,
-                new Rect(0.82f, 0.915f, 0.97f, 0.975f), TextAnchor.MiddleRight);
+                new Rect(0.765f, 0.915f, 0.885f, 0.975f), TextAnchor.MiddleRight);
             _capacityText.verticalOverflow = VerticalWrapMode.Overflow;
+            // The way out while the bottom chrome is suppressed.
+            var backBtn = UIHelpers.Button(_root, "BackToBase", "BACK", 24,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var backRt = backBtn.GetComponent<RectTransform>();
+            backRt.anchorMin = new Vector2(0.89f, 0.915f);
+            backRt.anchorMax = new Vector2(0.97f, 0.975f);
+            backRt.offsetMin = Vector2.zero;
+            backRt.offsetMax = Vector2.zero;
+            backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
 
             BuildCommanderBanner();
             BuildFooter();
@@ -277,6 +299,7 @@ namespace LunarDominion.UI
         public void Show()
         {
             _root.SetActive(true);
+            if (Nav != null) Nav.SetSuppressed(true);
             Refresh();
         }
 
@@ -285,6 +308,7 @@ namespace LunarDominion.UI
             // Leaving the screen discards staged changes.
             ClearStaging();
             ClosePicker();
+            if (Nav != null) Nav.SetSuppressed(false);
             _root.SetActive(false);
         }
 
