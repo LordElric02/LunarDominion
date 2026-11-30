@@ -143,6 +143,7 @@ namespace LunarDominion.Save
         public int TutorialStep = -1;
         public int ResearchTourStep = -1;
         public int StarterHeroId;
+        public int IntroState = -1;
     }
 
     public class SaveService
@@ -211,6 +212,7 @@ namespace LunarDominion.Save
                 LastEnergyDate = DateTime.Now.ToString("yyyy-MM-dd"),
                 TutorialStep = 0,
                 ResearchTourStep = 0,
+                IntroState = 0,
                 LastSaveTimeUtc = DateTime.UtcNow.ToString("o"),
                 SaveId = Guid.NewGuid().ToString()
             };
@@ -286,7 +288,8 @@ namespace LunarDominion.Save
                 GearNextId = Math.Max(1, state.NextGearId),
                 TutorialStep = state.TutorialStep,
                 ResearchTourStep = state.ResearchTourStep,
-                StarterHeroId = state.StarterHeroId
+                StarterHeroId = state.StarterHeroId,
+                IntroState = state.IntroState
             };
             string json = JsonUtility.ToJson(data, true);
             string temp = SavePath + ".tmp";
@@ -345,7 +348,8 @@ namespace LunarDominion.Save
                     NextGearId = Math.Max(1, data.GearNextId),
                     TutorialStep = data.TutorialStep,
                     ResearchTourStep = data.ResearchTourStep,
-                    StarterHeroId = data.StarterHeroId
+                    StarterHeroId = data.StarterHeroId,
+                    IntroState = data.IntroState
                 };
                 // Pre-ID saves adopt a lineage ID on first load;
                 // it persists with the next Save().

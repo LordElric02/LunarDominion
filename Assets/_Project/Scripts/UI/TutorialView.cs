@@ -97,6 +97,11 @@ namespace LunarDominion.UI
         public System.Action<int> SetMapGuidance { get; set; }
         public System.Action<bool> SetMusicDucked { get; set; }
 
+        // Opening cinematic (2026-11-30): while the intro is
+        // playing, the tour stays hidden — Splash, then the
+        // cinematic, then Mbenga. Wired by Bootstrap.
+        public System.Func<bool> IntroGate { get; set; }
+
         // Wired by Bootstrap to the ExteriorView: step 9
         // turns on its BASE return cue (Army 1 home from
         // the camp → head back to Base).
@@ -804,6 +809,15 @@ namespace LunarDominion.UI
         private void Update()
         {
             if (_controller == null || _controller.State == null) return;
+            // The opening cinematic plays before the tour on a
+            // first-ever start; hold the box (and the chooser)
+            // hidden until it finishes or is skipped.
+            if (IntroGate != null && IntroGate())
+            {
+                _dialogue.SetActive(false);
+                _chooser.SetActive(false);
+                return;
+            }
             int step = _controller.State.TutorialStep;
             if (step != _shownStep) EnterStep(step);
             UpdatePointer(step);

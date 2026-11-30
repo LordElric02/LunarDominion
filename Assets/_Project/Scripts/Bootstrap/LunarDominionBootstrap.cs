@@ -45,6 +45,7 @@ namespace LunarDominion.Bootstrap
         private LeaderboardsView _leaderboardsView;
         private DevHUDView _devHud;
         private TutorialView _tutorialView;
+        private IntroView _introView;
         private SplashView _splashView;
 
         private void Awake()
@@ -195,6 +196,26 @@ namespace LunarDominion.Bootstrap
             _exteriorView.SendButtonProvider = () => _mapInfoView != null ? _mapInfoView.TourSendAnchor() : null;
             _armyView.Nav = _bottomNav;
             _heroesView.Nav = _bottomNav;
+
+            // Opening cinematic (2026-11-30): Reyes' briefing
+            // cards, played once on a first-ever start between
+            // the splash and the tour. The view polls the
+            // state's IntroState and starts itself; these hooks
+            // handle the splash wait, the music (Exterior theme
+            // underneath, ducked per line, Base theme back at
+            // the handoff) and the seen-marking + save.
+            _introView = new GameObject("IntroView").AddComponent<IntroView>();
+            _introView.Build(_controller);
+            _introView.SplashGone = () => _splashView == null;
+            _introView.SetMusicDucked = ducked => { if (_music != null) _music.SetDucked(ducked); };
+            _introView.OnStarted = () => { if (_music != null) _music.PlayExterior(); };
+            _introView.OnFinished = () =>
+            {
+                _controller.State.IntroState = 1;
+                _controller.SaveGame();
+                if (_music != null) _music.PlayBase();
+            };
+            _tutorialView.IntroGate = () => _introView != null && _introView.IsPlaying;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches

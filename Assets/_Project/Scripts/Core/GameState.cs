@@ -245,6 +245,12 @@ namespace LunarDominion.Core
         public int ResearchTourStep = -1;
         public int StarterHeroId = 0;
 
+        // Opening cinematic (2026-11-30, Patrick): -1 = the
+        // cinematic never applies (every save that predates
+        // it loads -1), 0 = pending (NewGame), 1 = seen or
+        // skipped. Same arming pattern as TutorialStep.
+        public int IntroState = -1;
+
         /// <summary>The roster list for an army (created on first
         /// use). Null for an out-of-range army index.</summary>
         public List<OwnedUnit> GetRoster(int army)
