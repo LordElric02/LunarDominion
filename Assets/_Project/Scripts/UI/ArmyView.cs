@@ -697,14 +697,24 @@ namespace LunarDominion.UI
             int index = 0;
             if (_controller != null && _controller.UnitDefinitions != null)
             {
-                foreach (var def in _controller.UnitDefinitions)
+                // Two passes (Patrick, 2026-11-30): types with
+                // units in THIS army first, pool-only types last,
+                // so the top of the list is the army itself.
+                // Grouping reads the live roster, not the staged
+                // edits, so cards never jump while stepping.
+                for (int pass = 0; pass < 2; pass++)
                 {
-                    if (def == null || def.IsHero) continue;
-                    var assigned = AssignedOfType(army, def.Id);
-                    var free = FreeUnitsOfType(def.Id);
-                    if (assigned.Count == 0 && free.Count == 0) continue;
-                    AddCard(def, army, assigned, free, editable, index, cardW);
-                    index++;
+                    foreach (var def in _controller.UnitDefinitions)
+                    {
+                        if (def == null || def.IsHero) continue;
+                        var assigned = AssignedOfType(army, def.Id);
+                        var free = FreeUnitsOfType(def.Id);
+                        if (assigned.Count == 0 && free.Count == 0) continue;
+                        bool inArmy = assigned.Count > 0;
+                        if ((pass == 0) != inArmy) continue;
+                        AddCard(def, army, assigned, free, editable, index, cardW);
+                        index++;
+                    }
                 }
             }
             if (index == 0)
