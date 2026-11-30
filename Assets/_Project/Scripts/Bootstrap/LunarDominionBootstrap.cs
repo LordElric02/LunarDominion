@@ -215,7 +215,13 @@ namespace LunarDominion.Bootstrap
                 _controller.SaveGame();
                 if (_music != null) _music.PlayBase();
             };
-            _tutorialView.IntroGate = () => _introView != null && _introView.IsPlaying;
+            // The gate reads the STATE, not the view: IntroState
+            // is 0 from the moment a fresh save loads, so the
+            // tour is held from the very first frame — checking
+            // IsPlaying instead raced the intro's first Update
+            // and let Mbenga's first line start (and keep
+            // playing) under the cinematic.
+            _tutorialView.IntroGate = () => _controller.State != null && _controller.State.IntroState == 0;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches
