@@ -4883,7 +4883,22 @@ namespace LunarDominion.UI
         public void FocusBuilding(BuildingId id)
         {
             if (!_buildingObjects.TryGetValue(id, out var root) || root == null) return;
+            // Pan to the building's RENDERED centre, not the
+            // root's transform position: the kit loaders recentre
+            // each assembly by shifting the wrapper opposite its
+            // authored bounds centre, so the root can sit a whole
+            // building away from the visual — the Nexus root reads
+            // down at the extractor tower, which is where the tour
+            // camera went on "First, the Command Nexus" (Patrick's
+            // video, 2026-11-30).
             var p = root.transform.position;
+            var rends = root.GetComponentsInChildren<Renderer>();
+            if (rends.Length > 0)
+            {
+                var b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                p = b.center;
+            }
             _panTarget = new Vector3(
                 Mathf.Clamp(p.x, -PanLimitX, PanLimitX), 0f,
                 Mathf.Clamp(p.z, -PanLimitZ, PanLimitZ));
