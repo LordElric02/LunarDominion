@@ -430,7 +430,6 @@ namespace LunarDominion.UI
                             "And it never sleeps. It'll tick along even while you're away.",
                             "The Alloy Extractor pulls metal straight out of the ground.",
                             "Biomass, Alloy, Helium-3, Energy — those four numbers up top? That's your whole economy, Commander.",
-                            "See the INBOX button up top? Every report lands there — marches, fights, all of it. It's locked while we're on this walk; it'll be open once you're on your own.",
                             "Now, fair warning — these two are a trickle, not a river.",
                             "The real hauls are out on the surface. We'll get there."
                         }
@@ -487,7 +486,12 @@ namespace LunarDominion.UI
                             "The Helium-3 Harvester wakes at Nexus 4 — fuel for the good stuff.",
                             "The Nova Arsenal at Nexus 5 — ranged troops. Remember them in about two minutes.",
                             "The Aegis Motor Pool at Nexus 8 — armour, walkers, the heavy end of the argument.",
-                            "Every one of those is a Nexus problem. Grow the Nexus, Commander, and the base follows."
+                            "Every one of those is a Nexus problem. Grow the Nexus, Commander, and the base follows.",
+                            // The INBOX mention lives here, right
+                            // before step 7's "Open the MENU, then
+                            // Army" — moved out of step 2 at
+                            // Patrick's direction (2026-11-30).
+                            "See the INBOX button up top? Every report lands there — marches, fights, all of it. It's locked while we're on this walk; it'll be open once you're on your own."
                         }
                     };
                 case 7:
