@@ -77,6 +77,11 @@ namespace LunarDominion.UI
         // across steps). EnterStep drives it.
         public System.Action<bool> SetInboxEnabled { get; set; }
 
+        // Wired by Bootstrap to the ArmyView: step 7 turns on
+        // its gold guide chevron (CHOOSE → ASSIGN → + →
+        // CONFIRM); every other step turns it off.
+        public System.Action<bool> SetArmyGuidance { get; set; }
+
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
         private bool _tourCampWon;
@@ -645,7 +650,7 @@ namespace LunarDominion.UI
                             if (state.StarterHeroId != 0 && (int)unit.Id == state.StarterHeroId) hero = true;
                         }
                     }
-                    return "▸ Army 1 roster — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.") + " Then tap CONFIRM ARMY.";
+                    return "▸ Follow the gold arrow — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.") + " Then tap CONFIRM ARMY.";
                 case 8:
                     if (_tourCampLost)
                         return "▸ That camp held. Heal up at the Hospital if anyone's hurt, then send Army 1 at a tier-1 camp again.";
@@ -775,11 +780,13 @@ namespace LunarDominion.UI
                 // and the INBOX button is live again.
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
+                if (SetArmyGuidance != null) SetArmyGuidance(false);
                 return;
             }
             // While the tour runs the INBOX stays shut; the
             // sign-off step (11) frees it, like the nav tabs.
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
+            if (SetArmyGuidance != null) SetArmyGuidance(step == 7);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);

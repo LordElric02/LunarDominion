@@ -185,6 +185,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.Nav = _bottomNav;
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _tutorialView.SetInboxEnabled = enabled => _topBar.SetInboxEnabled(enabled);
+            _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _armyView.Nav = _bottomNav;
             _heroesView.Nav = _bottomNav;
 

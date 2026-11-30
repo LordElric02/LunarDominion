@@ -88,6 +88,24 @@ namespace LunarDominion.UI
         private GameObject _pickerRoot;
         private GameObject _pickerRows;
 
+        // Tour guidance (step 7, Patrick 2026-11-30): one gold
+        // chevron at a time walks the player through building
+        // the army — the banner's CHOOSE button, the starter
+        // officer's ASSIGN in the picker, the Scout Marine
+        // card's + stepper, then CONFIRM ARMY. The
+        // TutorialView switches it on for that step only.
+        private bool _tourGuidance;
+        private RectTransform _guideTarget;
+        private Text _guideChevron;
+        private RectTransform _scoutPlusRect;
+        private RectTransform _starterAssignRect;
+
+        public bool TourGuidanceActive
+        {
+            get { return _tourGuidance; }
+            set { _tourGuidance = value; UpdateGuideTarget(); }
+        }
+
         private GameController _controller;
         private readonly Dictionary<UnitId, UnitDefinition> _defs = new Dictionary<UnitId, UnitDefinition>();
 
@@ -221,6 +239,21 @@ namespace LunarDominion.UI
             crt.offsetMin = Vector2.zero;
             crt.offsetMax = Vector2.zero;
             _confirmButton.onClick.AddListener(ConfirmStaged);
+
+            // The tour guide chevron: a gold down-triangle that
+            // bobs over the control the player needs next. It
+            // never takes a tap (raycast off) and Update keeps
+            // it the last sibling, over cards and picker alike.
+            _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron.raycastTarget = false;
+            _guideChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var grt = _guideChevron.GetComponent<RectTransform>();
+            grt.anchorMin = new Vector2(0.5f, 0.5f);
+            grt.anchorMax = new Vector2(0.5f, 0.5f);
+            grt.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron.gameObject.SetActive(false);
         }
 
         private void BuildCardsScroll()
@@ -608,6 +641,61 @@ namespace LunarDominion.UI
                 _builtSignature = signature;
                 RebuildCards();
             }
+            UpdateGuideTarget();
+        }
+
+        // Picks the one control the tour chevron should point
+        // at, from the screen's EFFECTIVE (staged) state, so
+        // the arrow moves on the moment a stage lands — the
+        // player never has to guess the order.
+        private void UpdateGuideTarget()
+        {
+            _guideTarget = null;
+            if (_tourGuidance && _controller != null && State != null)
+            {
+                if (_pickerRoot != null && _pickerRoot.activeSelf)
+                {
+                    _guideTarget = _starterAssignRect;
+                }
+                else
+                {
+                    var effHero = EffectiveHero(_selectedArmy);
+                    bool starterIn = effHero != null && State.StarterHeroId != 0
+                        && (int)effHero.Id == State.StarterHeroId;
+                    if (!starterIn)
+                    {
+                        _guideTarget = _cmdrButton != null
+                            ? _cmdrButton.GetComponent<RectTransform>() : null;
+                    }
+                    else
+                    {
+                        int marines = 0;
+                        var eff = EffectiveRoster(_selectedArmy);
+                        if (eff != null)
+                            foreach (var u in eff)
+                                if (u != null && u.Id == UnitId.ScoutMarine) marines++;
+                        if (marines < 8) _guideTarget = _scoutPlusRect;
+                        else if (HasStagedChanges())
+                            _guideTarget = _confirmButton != null
+                                ? _confirmButton.GetComponent<RectTransform>() : null;
+                    }
+                }
+            }
+            if (_guideChevron != null)
+                _guideChevron.gameObject.SetActive(_guideTarget != null);
+        }
+
+        private void Update()
+        {
+            if (_guideChevron == null || !_guideChevron.gameObject.activeSelf || _guideTarget == null) return;
+            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            _guideChevron.transform.SetAsLastSibling();
+            var lp = parent.InverseTransformPoint(_guideTarget.position);
+            float yOff = _guideTarget.rect.height * 0.5f
+                * (_guideTarget.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y))
+                + 30f + Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
         }
 
         private void RefreshBanner(int army, bool editable)
@@ -678,6 +766,7 @@ namespace LunarDominion.UI
 
         private void RebuildCards()
         {
+            _scoutPlusRect = null;
             for (int i = _cardsContent.transform.childCount - 1; i >= 0; i--)
                 Destroy(_cardsContent.transform.GetChild(i).gameObject);
             var state = State;
@@ -857,6 +946,7 @@ namespace LunarDominion.UI
             prt.anchorMax = new Vector2(0.98f, 0.295f);
             prt.offsetMin = Vector2.zero;
             prt.offsetMax = Vector2.zero;
+            if (def.Id == UnitId.ScoutMarine) _scoutPlusRect = prt;
             bool canPlus = editable && effFree.Count > 0 && EffectiveCount() < State.ArmySlotCap;
             UIHelpers.SetButtonEnabled(plus, canPlus);
             if (canPlus) plus.onClick.AddListener(() => StageDelta(def, 1));
@@ -892,15 +982,18 @@ namespace LunarDominion.UI
             RebuildPickerRows();
             _pickerRoot.SetActive(true);
             _pickerRoot.transform.SetAsLastSibling();
+            UpdateGuideTarget();
         }
 
         private void ClosePicker()
         {
             if (_pickerRoot != null) _pickerRoot.SetActive(false);
+            UpdateGuideTarget();
         }
 
         private void RebuildPickerRows()
         {
+            _starterAssignRect = null;
             for (int i = _pickerRows.transform.childCount - 1; i >= 0; i--)
                 Destroy(_pickerRows.transform.GetChild(i).gameObject);
             var state = State;
@@ -988,6 +1081,7 @@ namespace LunarDominion.UI
                     brt.anchorMax = new Vector2(0.97f, 0.82f);
                     brt.offsetMin = Vector2.zero;
                     brt.offsetMax = Vector2.zero;
+                    if (state.StarterHeroId != 0 && (int)hero.Id == state.StarterHeroId) _starterAssignRect = brt;
                     UIHelpers.SetButtonEnabled(btn, !full);
                     if (!full)
                     {
