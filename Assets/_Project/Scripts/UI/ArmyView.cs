@@ -2,44 +2,84 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using LunarDominion.Core;
+using LunarDominion.Progression;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace LunarDominion.UI
 {
-    /// <summary>Army screen (2026-11-12 redesign, Patrick): build
-    /// the standing armies. Up to GameState.MaxArmies armies,
-    /// unlocked by Nexus level (gates in GameState.ArmyNexusGates);
-    /// each army is a hero pick plus assigned troops, capped at
-    /// GameState.ArmySlotCap (20/40/80/160 by Nexus, 2026-11-16)
-    /// including the hero. A unit or hero serves in only one army.
-    /// Rosters are the actual OwnedUnit instances in
-    /// GameState.ArmyRosters, saved by serial. While an army is
-    /// out (marching / fighting / farming) its roster is locked —
-    /// the Bootstrap supplies IsArmyOut for that. Injured troops
-    /// stay assigned but sit out until healed.</summary>
+    /// <summary>Army screen — the Option A formation builder
+    /// (Patrick's concept image, picked 2026-11-30): army tabs +
+    /// status badge + capacity across the top, a COMMANDER banner
+    /// (the army's hero, with a picker), unit-art cards in a
+    /// 2-column grid with −/+ steppers, and a footer with army
+    /// strength, the capacity bar, and CONFIRM ARMY.
+    ///
+    /// Steppers and the commander picker STAGE changes — nothing
+    /// is written to the roster until CONFIRM ARMY applies them
+    /// (assign takes the strongest free unit first, unassign
+    /// returns the weakest first — the same order the old live
+    /// screen used). Switching army tabs or leaving the screen
+    /// discards staged changes.
+    ///
+    /// The rules underneath are unchanged: up to
+    /// GameState.MaxArmies armies unlocked by Nexus level; each
+    /// army is a hero pick plus assigned troops, capped at
+    /// GameState.ArmySlotCap (20/40/80/160 by Nexus) INCLUDING
+    /// the hero; a unit or hero serves in only one army; rosters
+    /// are the actual OwnedUnit instances in
+    /// GameState.ArmyRosters, saved by serial; while an army is
+    /// out its roster is locked (Bootstrap supplies IsArmyOut);
+    /// injured troops stay assigned but sit out. Card art loads
+    /// from Resources/Textures/Units/{UnitId} and falls back to a
+    /// class-coloured tile when the art is not installed.</summary>
     public class ArmyView : MonoBehaviour
     {
         public Func<int, bool> IsArmyOut;
 
         private GameObject _root;
-        private GameObject _rowsContent;
+        private GameObject _cardsContent;
         private RectTransform _contentRt;
-        // Rows are rebuilt only when the roster STRUCTURE changes
-        // (selection, membership, levels, locks) — Refresh() runs
-        // on every state tick, and rebuilding every time left the
-        // old rows in the layout for a frame (Destroy is deferred),
-        // piling two sets on top of each other.
+        // Cards are rebuilt only when the STRUCTURE changes
+        // (selection, membership, levels, locks, staged edits) —
+        // Refresh() runs on every state tick, and rebuilding
+        // every time left the old cards in the layout for a frame
+        // (Destroy is deferred), piling two sets on top of each
+        // other.
         private string _builtSignature;
-        private float _rowCursorY;
         private Text _summaryText;
+        private Text _statusText;
+        private Text _capacityText;
         private readonly Button[] _armyTabs = new Button[GameState.MaxArmies];
         private readonly Text[] _armyTabLabels = new Text[GameState.MaxArmies];
         private int _selectedArmy;
-        // Which troop rows show their per-level breakdown (Patrick
-        // 2026-11-16): keys are "army:unitId". View state only —
-        // survives the fingerprint rebuilds, never saved.
-        private readonly HashSet<string> _expandedTroops = new HashSet<string>();
+
+        // Commander banner widgets.
+        private RawImage _cmdrPortrait;
+        private Text _cmdrPortraitInitial;
+        private Text _cmdrName;
+        private Text _cmdrSub;
+        private Text _cmdrState;
+        private Button _cmdrButton;
+        private Text _cmdrButtonLabel;
+
+        // Footer widgets.
+        private Text _strengthText;
+        private RectTransform _capBarFillRt;
+        private Text _capBarText;
+        private Button _confirmButton;
+
+        // Staged edits for the selected army (see class summary).
+        // _staged maps a unit type to its net count change;
+        // _stagedHeroSerial is 0 = no hero change, -1 = remove
+        // the current commander, >0 = assign that hero serial.
+        private readonly Dictionary<UnitId, int> _staged = new Dictionary<UnitId, int>();
+        private int _stagedHeroSerial;
+
+        // Commander picker overlay.
+        private GameObject _pickerRoot;
+        private GameObject _pickerRows;
+
         private GameController _controller;
         private readonly Dictionary<UnitId, UnitDefinition> _defs = new Dictionary<UnitId, UnitDefinition>();
 
@@ -58,45 +98,116 @@ namespace LunarDominion.UI
             var safe = SafeArea.Get(canvas);
             _root = UIHelpers.Panel(canvas.gameObject, "ArmyPanel", UIHelpers.Hex("#16202F"),
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
-            UIHelpers.LabelInRect(_root, "Title", "ARMIES", 36, Color.white,
-                new Rect(0.04f, 0.90f, 0.96f, 0.98f), TextAnchor.MiddleCenter);
 
+            // Header: army tabs left, status badge, capacity right.
             for (int i = 0; i < GameState.MaxArmies; i++)
             {
                 int army = i;
                 var btn = UIHelpers.Button(_root, "ArmyTab" + i, "Army " + (i + 1), 26,
                     UIHelpers.Hex("#1A2436"), Color.white);
                 var rt = btn.GetComponent<RectTransform>();
-                float x0 = 0.04f + i * 0.313f;
-                rt.anchorMin = new Vector2(x0, 0.845f);
-                rt.anchorMax = new Vector2(x0 + 0.293f, 0.895f);
+                float x0 = 0.03f + i * 0.195f;
+                rt.anchorMin = new Vector2(x0, 0.915f);
+                rt.anchorMax = new Vector2(x0 + 0.185f, 0.975f);
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
-                btn.onClick.AddListener(() => { _selectedArmy = army; Refresh(); });
+                btn.onClick.AddListener(() => { ClearStaging(); _selectedArmy = army; ClosePicker(); Refresh(); });
                 _armyTabs[i] = btn;
                 _armyTabLabels[i] = btn.GetComponentInChildren<Text>();
             }
+            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 24, UIHelpers.Hex("#7CE6A3"),
+                new Rect(0.635f, 0.915f, 0.815f, 0.975f), TextAnchor.MiddleLeft);
+            _statusText.verticalOverflow = VerticalWrapMode.Overflow;
+            _capacityText = UIHelpers.LabelInRect(_root, "Capacity", "", 24, Color.white,
+                new Rect(0.82f, 0.915f, 0.97f, 0.975f), TextAnchor.MiddleRight);
+            _capacityText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            _summaryText = UIHelpers.LabelInRect(_root, "Summary", "", 25, Color.white,
-                new Rect(0.04f, 0.775f, 0.96f, 0.835f), TextAnchor.MiddleCenter);
+            BuildCommanderBanner();
+            BuildFooter();
+
+            _summaryText = UIHelpers.LabelInRect(_root, "Summary", "", 22, UIHelpers.Hex("#C0C8D0"),
+                new Rect(0.03f, 0.725f, 0.97f, 0.768f), TextAnchor.MiddleCenter);
             _summaryText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            UIHelpers.LabelInRect(_root, "Footer",
-                "Tap a node or camp on the Map and choose which army to send. A unit can serve in only one army.",
-                22, UIHelpers.Hex("#C0C8D0"),
-                new Rect(0.04f, 0.01f, 0.96f, 0.06f), TextAnchor.MiddleCenter);
-
-            BuildRowsScroll();
+            BuildCardsScroll();
+            BuildPicker();
             _root.SetActive(false);
         }
 
-        private void BuildRowsScroll()
+        private void BuildCommanderBanner()
         {
-            var scrollGo = new GameObject("RowsScroll");
+            var banner = UIHelpers.Panel(_root, "CommanderBanner", UIHelpers.Hex("#0D2142"),
+                new Vector2(0.03f, 0.775f), new Vector2(0.97f, 0.905f), Vector2.zero, Vector2.zero);
+
+            var portraitHolder = UIHelpers.Panel(banner, "Portrait", UIHelpers.Hex("#12263F"),
+                new Vector2(0.015f, 0.08f), new Vector2(0.105f, 0.92f), Vector2.zero, Vector2.zero);
+            var portraitGo = new GameObject("PortraitImage", typeof(RectTransform));
+            portraitGo.transform.SetParent(portraitHolder.transform, false);
+            var portraitRt = portraitGo.GetComponent<RectTransform>();
+            portraitRt.anchorMin = Vector2.zero;
+            portraitRt.anchorMax = Vector2.one;
+            portraitRt.offsetMin = Vector2.zero;
+            portraitRt.offsetMax = Vector2.zero;
+            _cmdrPortrait = portraitGo.AddComponent<RawImage>();
+            _cmdrPortraitInitial = UIHelpers.LabelInRect(portraitHolder, "Initial", "", 44, Color.white,
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+
+            _cmdrName = UIHelpers.LabelInRect(banner, "Name", "", 30, Color.white,
+                new Rect(0.12f, 0.52f, 0.79f, 0.95f), TextAnchor.MiddleLeft);
+            _cmdrName.fontStyle = FontStyle.Bold;
+            _cmdrName.verticalOverflow = VerticalWrapMode.Overflow;
+            _cmdrSub = UIHelpers.LabelInRect(banner, "Sub", "", 23, UIHelpers.Hex("#8FA3BD"),
+                new Rect(0.12f, 0.12f, 0.79f, 0.50f), TextAnchor.MiddleLeft);
+            _cmdrSub.verticalOverflow = VerticalWrapMode.Overflow;
+            _cmdrState = UIHelpers.LabelInRect(banner, "State", "", 24, UIHelpers.Hex("#7CE6A3"),
+                new Rect(0.80f, 0.55f, 0.965f, 0.95f), TextAnchor.MiddleRight);
+            _cmdrState.verticalOverflow = VerticalWrapMode.Overflow;
+
+            _cmdrButton = UIHelpers.Button(banner, "CommanderButton", "CHOOSE", 24,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var brt = _cmdrButton.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.80f, 0.10f);
+            brt.anchorMax = new Vector2(0.965f, 0.48f);
+            brt.offsetMin = Vector2.zero;
+            brt.offsetMax = Vector2.zero;
+            _cmdrButtonLabel = _cmdrButton.GetComponentInChildren<Text>();
+            _cmdrButton.onClick.AddListener(OpenPicker);
+        }
+
+        private void BuildFooter()
+        {
+            _strengthText = UIHelpers.LabelInRect(_root, "Strength", "", 25, Color.white,
+                new Rect(0.03f, 0.03f, 0.315f, 0.12f), TextAnchor.MiddleLeft);
+            _strengthText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            UIHelpers.LabelInRect(_root, "CapBarLabel", "Troop capacity", 20, UIHelpers.Hex("#8FA3BD"),
+                new Rect(0.325f, 0.098f, 0.55f, 0.135f), TextAnchor.MiddleLeft);
+            _capBarText = UIHelpers.LabelInRect(_root, "CapBarText", "", 20, Color.white,
+                new Rect(0.55f, 0.098f, 0.685f, 0.135f), TextAnchor.MiddleRight);
+            _capBarText.verticalOverflow = VerticalWrapMode.Overflow;
+            var barBg = UIHelpers.Panel(_root, "CapBarBg", UIHelpers.Hex("#1A2436"),
+                new Vector2(0.325f, 0.055f), new Vector2(0.685f, 0.092f), Vector2.zero, Vector2.zero);
+            var fill = UIHelpers.Panel(barBg, "CapBarFill", UIHelpers.Hex("#22B8E6"),
+                new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+            _capBarFillRt = fill.GetComponent<RectTransform>();
+
+            _confirmButton = UIHelpers.Button(_root, "ConfirmArmy", "CONFIRM ARMY", 26,
+                UIHelpers.Hex("#111111"), Color.white);
+            var crt = _confirmButton.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.70f, 0.03f);
+            crt.anchorMax = new Vector2(0.97f, 0.12f);
+            crt.offsetMin = Vector2.zero;
+            crt.offsetMax = Vector2.zero;
+            _confirmButton.onClick.AddListener(ConfirmStaged);
+        }
+
+        private void BuildCardsScroll()
+        {
+            var scrollGo = new GameObject("CardsScroll");
             scrollGo.transform.SetParent(_root.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
-            scrollRt.anchorMin = new Vector2(0.02f, 0.075f);
-            scrollRt.anchorMax = new Vector2(0.98f, 0.765f);
+            scrollRt.anchorMin = new Vector2(0.02f, 0.145f);
+            scrollRt.anchorMax = new Vector2(0.98f, 0.715f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -119,25 +230,48 @@ namespace LunarDominion.UI
             mask.showMaskGraphic = false;
             scroll.viewport = viewportRt;
 
-            _rowsContent = new GameObject("Content");
-            _rowsContent.transform.SetParent(viewportGo.transform, false);
-            var contentRt = _rowsContent.AddComponent<RectTransform>();
+            _cardsContent = new GameObject("Content");
+            _cardsContent.transform.SetParent(viewportGo.transform, false);
+            var contentRt = _cardsContent.AddComponent<RectTransform>();
             _contentRt = contentRt;
             contentRt.anchorMin = new Vector2(0, 1);
             contentRt.anchorMax = new Vector2(1, 1);
             contentRt.pivot = new Vector2(0.5f, 1);
             contentRt.anchoredPosition = Vector2.zero;
             contentRt.sizeDelta = Vector2.zero;
-            // NOTE (2026-11-12): no VerticalLayoutGroup /
-            // ContentSizeFitter here. The rows are positioned
-            // explicitly in RebuildRows and the content height
-            // is set by hand — the layout-group version of this
-            // exact scroll setup (which works in HeroesView and
-            // the squad picker) positioned this view's rebuilt
-            // rows with near-zero heights, piling every row on
-            // top of the others (Patrick's screenshots). Explicit
-            // positions cannot drift.
+            // NOTE (kept from the 2026-11-12 rows version): no
+            // layout group / content size fitter here — cards are
+            // positioned explicitly in RebuildCards and the
+            // content height is set by hand. The layout-group
+            // version of this exact scroll setup positioned
+            // rebuilt rows with near-zero heights and piled them
+            // on top of each other (Patrick's screenshots).
+            // Explicit positions cannot drift.
             scroll.content = contentRt;
+        }
+
+        private void BuildPicker()
+        {
+            _pickerRoot = UIHelpers.Panel(_root, "CommanderPicker", new Color(0.01f, 0.03f, 0.08f, 0.97f),
+                new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.98f), Vector2.zero, Vector2.zero);
+            UIHelpers.LabelInRect(_pickerRoot, "Title", "CHOOSE COMMANDER", 30, Color.white,
+                new Rect(0.05f, 0.885f, 0.95f, 0.965f), TextAnchor.MiddleCenter);
+            _pickerRows = new GameObject("PickerRows", typeof(RectTransform));
+            _pickerRows.transform.SetParent(_pickerRoot.transform, false);
+            var rowsRt = _pickerRows.GetComponent<RectTransform>();
+            rowsRt.anchorMin = new Vector2(0.05f, 0.13f);
+            rowsRt.anchorMax = new Vector2(0.95f, 0.87f);
+            rowsRt.offsetMin = Vector2.zero;
+            rowsRt.offsetMax = Vector2.zero;
+            var close = UIHelpers.Button(_pickerRoot, "PickerClose", "CLOSE", 24,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var crt = close.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.40f, 0.03f);
+            crt.anchorMax = new Vector2(0.60f, 0.105f);
+            crt.offsetMin = Vector2.zero;
+            crt.offsetMax = Vector2.zero;
+            close.onClick.AddListener(ClosePicker);
+            _pickerRoot.SetActive(false);
         }
 
         public void Show()
@@ -146,14 +280,20 @@ namespace LunarDominion.UI
             Refresh();
         }
 
-        public void Hide() { _root.SetActive(false); }
+        public void Hide()
+        {
+            // Leaving the screen discards staged changes.
+            ClearStaging();
+            ClosePicker();
+            _root.SetActive(false);
+        }
 
         public void SetVisible(bool visible)
         {
             if (visible) Show(); else Hide();
         }
 
-        // ---- roster queries ----
+        // ---- roster queries (unchanged semantics) ----
 
         private int ArmyOfUnit(OwnedUnit unit)
         {
@@ -178,6 +318,15 @@ namespace LunarDominion.UI
             var roster = State != null ? State.GetRoster(army) : null;
             if (roster == null) return null;
             foreach (var unit in roster) if (IsHero(unit)) return unit;
+            return null;
+        }
+
+        private OwnedUnit FindHero(int serial)
+        {
+            var state = State;
+            if (state == null || state.Heroes == null) return null;
+            foreach (var hero in state.Heroes)
+                if (hero != null && hero.Serial == serial) return hero;
             return null;
         }
 
@@ -225,56 +374,261 @@ namespace LunarDominion.UI
             return _defs.TryGetValue(id, out var def) && def != null ? def.DisplayName : id.ToString();
         }
 
-        // ---- refresh / rows ----
+        // ---- staging ----
+
+        private void ClearStaging()
+        {
+            _staged.Clear();
+            _stagedHeroSerial = 0;
+        }
+
+        private bool HasStagedChanges()
+        {
+            return _staged.Count > 0 || _stagedHeroSerial != 0;
+        }
+
+        private int StagedDelta(UnitId id)
+        {
+            return _staged.TryGetValue(id, out var d) ? d : 0;
+        }
+
+        private void StageDelta(UnitDefinition def, int change)
+        {
+            int army = _selectedArmy;
+            if (!Editable(army)) return;
+            var assigned = AssignedOfType(army, def.Id);
+            var free = FreeUnitsOfType(def.Id);
+            int delta = StagedDelta(def.Id);
+            int assignedEff = assigned.Count + delta;
+            int freeEff = free.Count - delta;
+            if (change > 0)
+            {
+                if (freeEff <= 0) return;
+                if (EffectiveCount() >= State.ArmySlotCap) return;
+            }
+            else
+            {
+                if (assignedEff <= 0) return;
+            }
+            delta += change;
+            if (delta == 0) _staged.Remove(def.Id); else _staged[def.Id] = delta;
+            Refresh();
+        }
+
+        // The commander the screen currently shows: the staged
+        // pick when there is one, else the roster's hero.
+        private OwnedUnit EffectiveHero(int army)
+        {
+            if (_stagedHeroSerial == -1) return null;
+            if (_stagedHeroSerial > 0) return FindHero(_stagedHeroSerial);
+            return RosterHero(army);
+        }
+
+        private int EffectiveCount()
+        {
+            var state = State;
+            if (state == null) return 0;
+            int army = _selectedArmy;
+            var roster = state.GetRoster(army);
+            int count = roster != null ? roster.Count : 0;
+            foreach (var kv in _staged) count += kv.Value;
+            var liveHero = RosterHero(army);
+            var effHero = EffectiveHero(army);
+            if (liveHero != null && effHero == null) count -= 1;
+            else if (liveHero == null && effHero != null) count += 1;
+            return count;
+        }
+
+        // The roster as it will look after CONFIRM: live roster,
+        // staged hero swap applied, staged troop removals taken
+        // weakest-first, staged additions taken strongest-first.
+        private List<OwnedUnit> EffectiveRoster(int army)
+        {
+            var result = new List<OwnedUnit>();
+            var state = State;
+            if (state == null) return result;
+            var roster = state.GetRoster(army);
+            if (roster != null) result.AddRange(roster);
+            var liveHero = RosterHero(army);
+            var effHero = EffectiveHero(army);
+            if (liveHero != null && effHero != liveHero) result.Remove(liveHero);
+            if (effHero != null && !result.Contains(effHero)) result.Add(effHero);
+            foreach (var kv in _staged)
+            {
+                if (kv.Value < 0)
+                {
+                    var list = AssignedOfType(army, kv.Key);
+                    int n = Math.Min(-kv.Value, list.Count);
+                    for (int i = 0; i < n; i++) result.Remove(list[i]);
+                }
+                else if (kv.Value > 0)
+                {
+                    var pool = FreeUnitsOfType(kv.Key);
+                    int n = Math.Min(kv.Value, pool.Count);
+                    for (int i = 0; i < n; i++) result.Add(pool[i]);
+                }
+            }
+            return result;
+        }
+
+        private long UnitPower(OwnedUnit unit)
+        {
+            if (unit == null || !_defs.TryGetValue(unit.Id, out var def) || def == null) return 0;
+            int level = Math.Max(1, unit.Level);
+            long basePower = def.BaseHealth + 8L * def.BaseAttack + 4L * def.BaseDefense;
+            return (long)Math.Round(basePower * (1.0 + 0.08 * (level - 1)));
+        }
+
+        private void ConfirmStaged()
+        {
+            var state = State;
+            int army = _selectedArmy;
+            if (state == null || !Editable(army) || !HasStagedChanges()) return;
+            var roster = state.GetRoster(army);
+            if (roster == null) { ClearStaging(); Refresh(); return; }
+
+            // Removals first (weakest first) — they free capacity
+            // for the additions below.
+            foreach (var kv in _staged)
+            {
+                if (kv.Value >= 0) continue;
+                var list = AssignedOfType(army, kv.Key);
+                int n = Math.Min(-kv.Value, list.Count);
+                for (int i = 0; i < n; i++) roster.Remove(list[i]);
+            }
+            // Commander change.
+            if (_stagedHeroSerial == -1)
+            {
+                var hero = RosterHero(army);
+                if (hero != null) roster.Remove(hero);
+            }
+            else if (_stagedHeroSerial > 0)
+            {
+                var hero = FindHero(_stagedHeroSerial);
+                var current = RosterHero(army);
+                if (current != null && current != hero) roster.Remove(current);
+                if (hero != null && ArmyOfUnit(hero) < 0 && roster.Count < state.ArmySlotCap)
+                    roster.Add(hero);
+            }
+            // Additions (strongest free first), capacity-clamped.
+            foreach (var kv in _staged)
+            {
+                if (kv.Value <= 0) continue;
+                var pool = FreeUnitsOfType(kv.Key);
+                int n = Math.Min(kv.Value, Math.Min(pool.Count, state.ArmySlotCap - roster.Count));
+                for (int i = 0; i < n; i++) roster.Add(pool[i]);
+            }
+            ClearStaging();
+            ClosePicker();
+            AfterEdit();
+        }
+
+        private void AfterEdit()
+        {
+            _controller.SaveGame();
+            _controller.NotifyChanged();
+            Refresh();
+        }
+
+        // ---- refresh ----
 
         public void Refresh()
         {
-            if (_root == null || !_root.activeSelf || State == null) return;
             var state = State;
+            if (state == null || _root == null) return;
             int army = _selectedArmy;
+            bool unlocked = state.ArmyUnlocked(army);
+            bool outNow = ArmyOut(army);
+            bool editable = Editable(army);
+            int cap = state.ArmySlotCap;
+            int effCount = EffectiveCount();
 
             for (int i = 0; i < GameState.MaxArmies; i++)
             {
-                var roster = state.GetRoster(i);
-                int count = roster != null ? roster.Count : 0;
-                _armyTabLabels[i].text = state.ArmyUnlocked(i)
-                    ? $"Army {i + 1} ({count}/{state.ArmySlotCap})"
-                    : $"Army {i + 1} (Nexus {GameState.ArmyNexusGates[i]})";
                 var img = _armyTabs[i].GetComponent<Image>();
                 if (img != null) img.color = i == army ? UIHelpers.Hex("#2E5E8C") : UIHelpers.Hex("#1A2436");
             }
 
-            var myRoster = state.GetRoster(army);
-            int myCount = myRoster != null ? myRoster.Count : 0;
-            if (!state.ArmyUnlocked(army))
-            {
-                _summaryText.text = $"Army {army + 1} unlocks at Nexus {GameState.ArmyNexusGates[army]} (you are Nexus {state.NexusLevel}).";
-            }
-            else if (ArmyOut(army))
-            {
-                _summaryText.text = $"Army {army + 1} — {myCount}/{state.ArmySlotCap} — is out. Its roster is locked until it returns.";
-            }
+            if (!unlocked) { _statusText.text = "LOCKED"; _statusText.color = UIHelpers.Hex("#8FA3BD"); }
+            else if (outNow) { _statusText.text = "OUT — LOCKED"; _statusText.color = UIHelpers.Hex("#FFB27C"); }
+            else { _statusText.text = "READY"; _statusText.color = UIHelpers.Hex("#7CE6A3"); }
+            _capacityText.text = effCount + " / " + cap + " capacity";
+
+            RefreshBanner(army, editable);
+
+            if (!unlocked)
+                _summaryText.text = "Army " + (army + 1) + " unlocks at Nexus " + GameState.ArmyNexusGates[army]
+                    + " (you are Nexus " + state.NexusLevel + ").";
+            else if (outNow)
+                _summaryText.text = "Army " + (army + 1) + " is out — its roster is locked until it returns.";
+            else if (HasStagedChanges())
+                _summaryText.text = "Unconfirmed changes — CONFIRM ARMY applies them; switching tabs discards them.";
             else
-            {
-                _summaryText.text = $"Army {army + 1} — {myCount}/{state.ArmySlotCap} assigned. Tap + to assign, − to return a unit to the pool.";
-            }
+                _summaryText.text = "Stage changes with + / − and the commander picker, then CONFIRM ARMY.";
+
+            long strength = 0;
+            foreach (var unit in EffectiveRoster(army)) strength += UnitPower(unit);
+            _strengthText.text = "Army strength  <color=#7CE6A3>" + PowerService.FormatPower(strength) + "</color>";
+            _capBarText.text = effCount + " / " + cap;
+            if (_capBarFillRt != null)
+                _capBarFillRt.anchorMax = new Vector2(cap > 0 ? Mathf.Clamp01((float)effCount / cap) : 0f, 1f);
+
+            bool canConfirm = editable && HasStagedChanges();
+            UIHelpers.SetButtonEnabled(_confirmButton, canConfirm);
+            var confirmImg = _confirmButton.GetComponent<Image>();
+            if (confirmImg != null) confirmImg.color = canConfirm ? UIHelpers.Hex("#111111") : UIHelpers.Hex("#232B38");
 
             string signature = StructureSignature();
             if (signature != _builtSignature)
             {
                 _builtSignature = signature;
-                RebuildRows();
+                RebuildCards();
             }
         }
 
-        // Everything that changes what the rows show: the selected
-        // army, Nexus (gates), every roster's membership, the
-        // owned pool (type + level), heroes, the injured list,
-        // and whether the selected army is out (edit lock).
+        private void RefreshBanner(int army, bool editable)
+        {
+            var effHero = EffectiveHero(army);
+            if (effHero != null)
+            {
+                var tex = Resources.Load<Texture2D>(HeroPortraitPath(effHero.Id));
+                _cmdrPortrait.texture = tex;
+                _cmdrPortrait.enabled = tex != null;
+                string display = NameOf(effHero.Id);
+                _cmdrPortraitInitial.text = tex == null && display.Length > 0 ? display.Substring(0, 1) : "";
+                _cmdrName.text = display;
+                _cmdrSub.text = "Level " + effHero.Level + " · " + ClassOf(effHero.Id);
+                bool staged = _stagedHeroSerial != 0;
+                _cmdrState.text = staged ? "Staged" : "Assigned";
+                _cmdrState.color = staged ? UIHelpers.Hex("#FFD54A") : UIHelpers.Hex("#7CE6A3");
+            }
+            else
+            {
+                _cmdrPortrait.texture = null;
+                _cmdrPortrait.enabled = false;
+                _cmdrPortraitInitial.text = "";
+                _cmdrName.text = "No commander assigned";
+                _cmdrSub.text = "Choose a hero to lead this army.";
+                _cmdrState.text = "";
+            }
+            _cmdrButtonLabel.text = effHero != null ? "CHANGE" : "CHOOSE";
+            UIHelpers.SetButtonEnabled(_cmdrButton, editable);
+        }
+
+        // Everything that changes what the cards show: the
+        // selected army, Nexus (gates), every roster's
+        // membership, the owned pool (type + level), heroes, the
+        // injured list, whether the selected army is out, and the
+        // staged edits.
         private string StructureSignature()
         {
             var state = State;
             var sb = new StringBuilder();
+            // The content width is in the signature: card widths
+            // are pixels, and the rect is not laid out yet on the
+            // very first Refresh — when it settles, the next tick
+            // rebuilds the cards at the true width.
+            sb.Append(Mathf.RoundToInt(_contentRt != null ? _contentRt.rect.width : 0f)).Append('|');
             sb.Append(_selectedArmy).Append('|').Append(state.NexusLevel).Append('|');
             for (int a = 0; a < GameState.MaxArmies; a++)
             {
@@ -285,238 +639,365 @@ namespace LunarDominion.UI
             sb.Append('|');
             if (state.Army != null) foreach (var u in state.Army) if (u != null) sb.Append((int)u.Id).Append(':').Append(u.Level).Append(',');
             sb.Append('|');
-            if (state.Heroes != null) foreach (var u in state.Heroes) if (u != null) sb.Append(u.Serial).Append(',');
+            if (state.Heroes != null) foreach (var u in state.Heroes) if (u != null) sb.Append(u.Serial).Append(':').Append(u.Level).Append(',');
             sb.Append('|');
             if (state.Injured != null) foreach (var u in state.Injured) if (u != null) sb.Append(u.Serial).Append(',');
             sb.Append('|').Append(ArmyOut(_selectedArmy) ? '1' : '0');
-            // The level-breakdown expansion is view state, but it
-            // changes what the rows show, so it belongs in the
-            // signature — without it, tapping the arrow changed the
-            // set but Refresh saw the same signature and never
-            // rebuilt (the breakdown only appeared later, when an
-            // unrelated state change forced a rebuild).
-            sb.Append('|');
-            var expandedKeys = new List<string>(_expandedTroops);
-            expandedKeys.Sort(StringComparer.Ordinal);
-            foreach (var key in expandedKeys) sb.Append(key).Append(',');
+            sb.Append("|H").Append(_stagedHeroSerial);
+            var keys = new List<UnitId>(_staged.Keys);
+            keys.Sort((a, b) => ((int)a).CompareTo((int)b));
+            foreach (var key in keys) sb.Append('|').Append((int)key).Append('=').Append(_staged[key]);
             return sb.ToString();
         }
 
-        private void RebuildRows()
+        // ---- cards ----
+
+        private void RebuildCards()
         {
-            for (int i = _rowsContent.transform.childCount - 1; i >= 0; i--)
-            {
-                Destroy(_rowsContent.transform.GetChild(i).gameObject);
-            }
+            for (int i = _cardsContent.transform.childCount - 1; i >= 0; i--)
+                Destroy(_cardsContent.transform.GetChild(i).gameObject);
             var state = State;
             int army = _selectedArmy;
-            bool unlocked = state.ArmyUnlocked(army);
-            bool editable = Editable(army);
-            _rowCursorY = 10f;
+            float contentW = _contentRt != null ? _contentRt.rect.width : 0f;
+            if (contentW < 100f) contentW = 1600f;
+            float cardW = (contentW - 30f) / 2f;
 
-            AddHeaderRow("HERO — one per army");
-            if (state.Heroes == null || state.Heroes.Count == 0)
+            if (!state.ArmyUnlocked(army))
             {
-                AddTextRow("No heroes recruited yet. Recruit heroes at the Marine Foundry, then assign one here.");
+                AddTextRow("Army " + (army + 1) + " unlocks at Nexus " + GameState.ArmyNexusGates[army] + ".", contentW);
+                if (_contentRt != null) _contentRt.sizeDelta = new Vector2(0f, 84f);
+                return;
             }
-            else
+
+            bool editable = Editable(army);
+            int index = 0;
+            if (_controller != null && _controller.UnitDefinitions != null)
             {
-                foreach (var hero in state.Heroes)
+                foreach (var def in _controller.UnitDefinitions)
                 {
-                    if (hero != null) AddHeroRow(hero, army, editable);
+                    if (def == null || def.IsHero) continue;
+                    var assigned = AssignedOfType(army, def.Id);
+                    var free = FreeUnitsOfType(def.Id);
+                    if (assigned.Count == 0 && free.Count == 0) continue;
+                    AddCard(def, army, assigned, free, editable, index, cardW);
+                    index++;
                 }
             }
-
-            AddHeaderRow("TROOPS");
-            bool anyTroopRow = false;
-            foreach (var def in _defs.Values)
+            if (index == 0)
             {
-                if (def == null || def.IsHero) continue;
-                var assigned = AssignedOfType(army, def.Id);
-                var free = FreeUnitsOfType(def.Id);
-                if (assigned.Count == 0 && free.Count == 0) continue;
-                anyTroopRow = true;
-                AddTroopRow(def, army, assigned, free, editable && unlocked);
+                AddTextRow("No troops available. Recruit units at the barracks buildings, then assign them here.", contentW);
+                if (_contentRt != null) _contentRt.sizeDelta = new Vector2(0f, 84f);
+                return;
             }
-            if (!anyTroopRow)
-            {
-                AddTextRow("No troops available. Recruit units at the barracks buildings, then assign them here.");
-            }
-            // The ScrollRect scrolls the content by its height:
-            // rows + spacing + top/bottom padding.
-            if (_contentRt != null) _contentRt.sizeDelta = new Vector2(0f, _rowCursorY + 10f);
+            int rows = (index + 1) / 2;
+            if (_contentRt != null) _contentRt.sizeDelta = new Vector2(0f, rows * 310f + 10f);
         }
 
-        private GameObject MakeRow(float height)
+        private void AddTextRow(string text, float contentW)
         {
-            // Top-anchored, full width, at the running cursor —
-            // no layout group involved (see BuildRowsScroll).
-            var row = UIHelpers.Panel(_rowsContent, "Row", UIHelpers.Hex("#1A2436"),
-                new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(10f, -_rowCursorY - height), new Vector2(-10f, -_rowCursorY));
-            var rt = row.GetComponent<RectTransform>();
-            rt.pivot = new Vector2(0.5f, 1f);
-            _rowCursorY += height + 10f;
-            return row;
-        }
-
-        private void AddHeaderRow(string text)
-        {
-            var row = MakeRow(52);
-            var label = UIHelpers.LabelInRect(row, "Header", text, 24, UIHelpers.Hex("#90CAF9"),
-                new Rect(0.02f, 0.1f, 0.98f, 0.9f), TextAnchor.MiddleLeft);
-            label.verticalOverflow = VerticalWrapMode.Overflow;
-        }
-
-        private void AddTextRow(string text)
-        {
-            var row = MakeRow(64);
+            var row = UIHelpers.Panel(_cardsContent, "TextRow", UIHelpers.Hex("#1A2436"),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -74f), new Vector2(contentW - 10f, -10f));
+            row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
             var label = UIHelpers.LabelInRect(row, "Text", text, 23, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.02f, 0.05f, 0.98f, 0.95f), TextAnchor.MiddleLeft);
             label.verticalOverflow = VerticalWrapMode.Overflow;
         }
 
-        private void AddHeroRow(OwnedUnit hero, int army, bool editable)
+        private void AddCard(UnitDefinition def, int army, List<OwnedUnit> assigned, List<OwnedUnit> free,
+            bool editable, int index, float cardW)
         {
-            var row = MakeRow(92);
-            int home = ArmyOfUnit(hero);
-            string detail = $"{NameOf(hero.Id)} — Lv {hero.Level}";
-            var label = UIHelpers.LabelInRect(row, "Name", detail, 26, Color.white,
-                new Rect(0.02f, 0.08f, 0.64f, 0.92f), TextAnchor.MiddleLeft);
-            label.verticalOverflow = VerticalWrapMode.Overflow;
+            const float cardH = 300f;
+            const float artW = 300f;
+            int col = index % 2;
+            int rowIdx = index / 2;
+            float x = 10f + col * (cardW + 10f);
+            float y = 10f + rowIdx * (cardH + 10f);
 
-            if (home == army)
+            var card = UIHelpers.Panel(_cardsContent, "Card" + def.Id, UIHelpers.Hex("#0D2142"),
+                new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, -y - cardH), new Vector2(x + cardW, -y));
+            card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+
+            int delta = StagedDelta(def.Id);
+            // Effective membership for this type after staging:
+            // removals come off the weakest first (the head of
+            // AssignedOfType), additions are the strongest free.
+            var effAssigned = new List<OwnedUnit>(assigned);
+            var effFree = new List<OwnedUnit>(free);
+            if (delta < 0)
             {
-                var btn = AddRowButton(row, "Remove", 0.68f, 0.97f);
-                UIHelpers.SetButtonEnabled(btn, editable);
-                if (editable) btn.onClick.AddListener(() => { State.GetRoster(army).Remove(hero); AfterEdit(); });
+                int n = Math.Min(-delta, effAssigned.Count);
+                for (int i = 0; i < n; i++) { effFree.Add(effAssigned[0]); effAssigned.RemoveAt(0); }
             }
-            else if (home >= 0)
+            else if (delta > 0)
             {
-                var tag = UIHelpers.LabelInRect(row, "Tag", $"Army {home + 1}", 24, UIHelpers.Hex("#90CAF9"),
-                    new Rect(0.68f, 0.08f, 0.97f, 0.92f), TextAnchor.MiddleCenter);
-                tag.verticalOverflow = VerticalWrapMode.Overflow;
+                int n = Math.Min(delta, effFree.Count);
+                for (int i = 0; i < n; i++) { effAssigned.Add(effFree[0]); effFree.RemoveAt(0); }
+            }
+
+            // Art strip (left). Portrait art (1024x1536) is
+            // centre-band cropped by uvRect to the strip's aspect.
+            var art = UIHelpers.Panel(card, "Art", ClassColor(def.Class),
+                new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(artW, 0f));
+            var tex = Resources.Load<Texture2D>("Textures/Units/" + def.Id);
+            if (tex != null)
+            {
+                var artGo = new GameObject("ArtImage", typeof(RectTransform));
+                artGo.transform.SetParent(art.transform, false);
+                var artRt = artGo.GetComponent<RectTransform>();
+                artRt.anchorMin = Vector2.zero;
+                artRt.anchorMax = Vector2.one;
+                artRt.offsetMin = Vector2.zero;
+                artRt.offsetMax = Vector2.zero;
+                var raw = artGo.AddComponent<RawImage>();
+                raw.texture = tex;
+                float texAspect = tex.width / (float)tex.height;
+                float visH = Mathf.Clamp01(texAspect / (artW / cardH));
+                raw.uvRect = new Rect(0f, (1f - visH) * 0.60f, 1f, visH);
             }
             else
             {
-                // A dead "Assign" never said WHY (Patrick
-                // 2026-11-16: Army 3 was 8/8 troops and he
-                // couldn't tell why no hero would assign). The
-                // button now names the blocker: "Full" when the
-                // 8 slots are taken, "Has hero" when this army
-                // already fields one.
-                bool hasHero = RosterHero(army) != null;
-                bool full = State.GetRoster(army).Count >= State.ArmySlotCap;
-                string caption = hasHero ? "Has hero" : full ? "Full" : "Assign";
-                var btn = AddRowButton(row, caption, 0.68f, 0.97f);
-                bool canAssign = editable && !hasHero && !full;
-                UIHelpers.SetButtonEnabled(btn, canAssign);
-                if (canAssign) btn.onClick.AddListener(() => { State.GetRoster(army).Add(hero); AfterEdit(); });
+                var glyph = UIHelpers.LabelInRect(art, "Glyph", "T" + def.Tier, 64, Color.white,
+                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                glyph.fontStyle = FontStyle.Bold;
             }
-        }
+            var tierBadge = UIHelpers.Panel(art, "TierBadge", new Color(0.02f, 0.05f, 0.10f, 0.78f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(8f, -38f), new Vector2(64f, -8f));
+            var tierLabel = UIHelpers.LabelInRect(tierBadge, "Tier", "T" + def.Tier, 22, UIHelpers.Hex("#FFD54A"),
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            tierLabel.fontStyle = FontStyle.Bold;
+            var classChip = UIHelpers.Panel(art, "ClassChip", new Color(0.02f, 0.05f, 0.10f, 0.78f),
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-118f, 8f), new Vector2(-8f, 38f));
+            UIHelpers.LabelInRect(classChip, "Class", def.Class.ToString(), 18, UIHelpers.Hex("#AEBCCF"),
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
 
-        private void AddTroopRow(UnitDefinition def, int army, List<OwnedUnit> assigned, List<OwnedUnit> free, bool editable)
-        {
-            var row = MakeRow(92);
+            float rx = (artW + 14f) / cardW;
+            var name = UIHelpers.LabelInRect(card, "Name", def.DisplayName, 29, Color.white,
+                new Rect(rx, 0.79f, 0.985f, 0.97f), TextAnchor.MiddleLeft);
+            name.fontStyle = FontStyle.Bold;
+            name.verticalOverflow = VerticalWrapMode.Overflow;
+            UIHelpers.LabelInRect(card, "TierClass", "TIER " + def.Tier + " · " + def.Class.ToString().ToUpperInvariant(),
+                20, UIHelpers.Hex("#90CAF9"), new Rect(rx, 0.645f, 0.985f, 0.79f), TextAnchor.MiddleLeft);
+
+            var count = UIHelpers.LabelInRect(card, "Count", effAssigned.Count.ToString(), 46, Color.white,
+                new Rect(rx, 0.36f, rx + 0.20f, 0.64f), TextAnchor.MiddleLeft);
+            count.fontStyle = FontStyle.Bold;
+            count.verticalOverflow = VerticalWrapMode.Overflow;
+            if (delta != 0)
+            {
+                var chip = UIHelpers.LabelInRect(card, "Delta", (delta > 0 ? "+" : "−") + Math.Abs(delta), 30,
+                    UIHelpers.Hex("#FFD54A"), new Rect(rx + 0.20f, 0.36f, rx + 0.36f, 0.64f), TextAnchor.MiddleLeft);
+                chip.fontStyle = FontStyle.Bold;
+                chip.verticalOverflow = VerticalWrapMode.Overflow;
+            }
+            UIHelpers.LabelInRect(card, "Available", "Available: " + effFree.Count, 21, UIHelpers.Hex("#8FA3BD"),
+                new Rect(rx, 0.225f, 0.775f, 0.36f), TextAnchor.MiddleLeft);
+
+            // Level mix of the effective in-army set (highest
+            // first); when nothing is assigned, the pool's mix.
+            string levelLine = LevelMixLine(effAssigned.Count > 0 ? effAssigned : effFree, effAssigned.Count == 0);
             int injured = 0;
-            foreach (var unit in assigned)
+            if (State.Injured != null)
+                foreach (var unit in effAssigned) if (State.Injured.Contains(unit)) injured++;
+            if (injured > 0)
+                levelLine += (levelLine.Length > 0 ? " · " : "") + "<color=#FFB27C>" + injured + " injured</color>";
+            var levelLabel = UIHelpers.LabelInRect(card, "Levels", levelLine, 20, UIHelpers.Hex("#7FD8F7"),
+                new Rect(rx, 0.06f, 0.775f, 0.215f), TextAnchor.MiddleLeft);
+            levelLabel.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var minus = UIHelpers.Button(card, "Minus", "−", 30, UIHelpers.Hex("#1A2436"), Color.white);
+            var mrt = minus.GetComponent<RectTransform>();
+            mrt.anchorMin = new Vector2(0.80f, 0.05f);
+            mrt.anchorMax = new Vector2(0.885f, 0.295f);
+            mrt.offsetMin = Vector2.zero;
+            mrt.offsetMax = Vector2.zero;
+            bool canMinus = editable && effAssigned.Count > 0;
+            UIHelpers.SetButtonEnabled(minus, canMinus);
+            if (canMinus) minus.onClick.AddListener(() => StageDelta(def, -1));
+
+            var plus = UIHelpers.Button(card, "Plus", "+", 30, UIHelpers.Hex("#111111"), Color.white);
+            var prt = plus.GetComponent<RectTransform>();
+            prt.anchorMin = new Vector2(0.895f, 0.05f);
+            prt.anchorMax = new Vector2(0.98f, 0.295f);
+            prt.offsetMin = Vector2.zero;
+            prt.offsetMax = Vector2.zero;
+            bool canPlus = editable && effFree.Count > 0 && EffectiveCount() < State.ArmySlotCap;
+            UIHelpers.SetButtonEnabled(plus, canPlus);
+            if (canPlus) plus.onClick.AddListener(() => StageDelta(def, 1));
+        }
+
+        private string LevelMixLine(List<OwnedUnit> units, bool pool)
+        {
+            if (units == null || units.Count == 0) return "";
+            var byLevel = new Dictionary<int, int>();
+            foreach (var unit in units)
             {
-                if (State.Injured != null && State.Injured.Contains(unit)) injured++;
+                if (unit == null) continue;
+                byLevel.TryGetValue(unit.Level, out var n);
+                byLevel[unit.Level] = n + 1;
             }
-            string line1 = $"{def.DisplayName} — {assigned.Count} in army · {free.Count} free";
-            // No per-unit level list (Patrick 2026-11-16): at 80-man
-            // armies it was a wall of numbers. The second line only
-            // carries state that changes what the army can do.
-            string line2 = assigned.Count == 0 ? "Not assigned yet"
-                : injured > 0 ? $"{injured} injured (sits out)" : "";
-            var label = UIHelpers.LabelInRect(row, "Info", line1 + "\n" + line2, 24, Color.white,
-                new Rect(0.02f, 0.06f, 0.50f, 0.94f), TextAnchor.MiddleLeft);
-            label.verticalOverflow = VerticalWrapMode.Overflow;
-
-            // Level breakdown toggle (Patrick 2026-11-16): a down
-            // arrow that expands a per-level list under this row —
-            // one row per level, highest first — flipping to an up
-            // arrow to collapse it. Only shown when the type actually
-            // has units in this army (Patrick: no arrow on empty rows).
-            string expandKey = army + ":" + def.Id;
-            bool expanded = assigned.Count > 0 && _expandedTroops.Contains(expandKey);
-            if (assigned.Count > 0)
+            var levels = new List<int>(byLevel.Keys);
+            levels.Sort((a, b) => b.CompareTo(a));
+            var sb = new StringBuilder();
+            if (pool) sb.Append("In pool: ");
+            for (int i = 0; i < levels.Count; i++)
             {
-                var toggle = AddRowButton(row, expanded ? "▲" : "▼", 0.52f, 0.665f);
-                toggle.onClick.AddListener(() =>
-                {
-                    if (_expandedTroops.Contains(expandKey)) _expandedTroops.Remove(expandKey);
-                    else _expandedTroops.Add(expandKey);
-                    Refresh();
-                });
+                if (i > 0) sb.Append(" · ");
+                sb.Append("Lv ").Append(levels[i]).Append(" ×").Append(byLevel[levels[i]]);
+            }
+            return sb.ToString();
+        }
+
+        // ---- commander picker ----
+
+        private void OpenPicker()
+        {
+            if (!Editable(_selectedArmy)) return;
+            RebuildPickerRows();
+            _pickerRoot.SetActive(true);
+            _pickerRoot.transform.SetAsLastSibling();
+        }
+
+        private void ClosePicker()
+        {
+            if (_pickerRoot != null) _pickerRoot.SetActive(false);
+        }
+
+        private void RebuildPickerRows()
+        {
+            for (int i = _pickerRows.transform.childCount - 1; i >= 0; i--)
+                Destroy(_pickerRows.transform.GetChild(i).gameObject);
+            var state = State;
+            int army = _selectedArmy;
+            float cursorY = 6f;
+
+            if (state.Heroes == null || state.Heroes.Count == 0)
+            {
+                var row = UIHelpers.Panel(_pickerRows, "EmptyRow", UIHelpers.Hex("#0D2142"),
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -70f), new Vector2(0f, -6f));
+                row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+                var label = UIHelpers.LabelInRect(row, "Text", "No heroes recruited yet — recruit one in the Heroes tab first.",
+                    24, UIHelpers.Hex("#C0C8D0"), new Rect(0.02f, 0.05f, 0.98f, 0.95f), TextAnchor.MiddleLeft);
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                return;
             }
 
-            var minus = AddRowButton(row, "−", 0.69f, 0.815f);
-            bool canRemove = editable && assigned.Count > 0;
-            UIHelpers.SetButtonEnabled(minus, canRemove);
-            if (canRemove) minus.onClick.AddListener(() =>
+            var effHero = EffectiveHero(army);
+            foreach (var hero in state.Heroes)
             {
-                var list = AssignedOfType(army, def.Id);
-                if (list.Count > 0) State.GetRoster(army).Remove(list[0]);
-                AfterEdit();
-            });
+                if (hero == null) continue;
+                var row = UIHelpers.Panel(_pickerRows, "HeroRow" + hero.Serial, UIHelpers.Hex("#0D2142"),
+                    new Vector2(0f, 1f), new Vector2(1f, 1f),
+                    new Vector2(0f, -cursorY - 96f), new Vector2(0f, -cursorY));
+                row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+                cursorY += 106f;
 
-            var plus = AddRowButton(row, "+", 0.845f, 0.97f);
-            bool canAdd = editable && free.Count > 0 && State.GetRoster(army).Count < State.ArmySlotCap;
-            UIHelpers.SetButtonEnabled(plus, canAdd);
-            if (canAdd) plus.onClick.AddListener(() =>
-            {
-                var pool = FreeUnitsOfType(def.Id);
-                if (pool.Count > 0) State.GetRoster(army).Add(pool[0]);
-                AfterEdit();
-            });
+                var holder = UIHelpers.Panel(row, "Portrait", UIHelpers.Hex("#12263F"),
+                    new Vector2(0.01f, 0.08f), new Vector2(0.085f, 0.92f), Vector2.zero, Vector2.zero);
+                var tex = Resources.Load<Texture2D>(HeroPortraitPath(hero.Id));
+                if (tex != null)
+                {
+                    var imgGo = new GameObject("PortraitImage", typeof(RectTransform));
+                    imgGo.transform.SetParent(holder.transform, false);
+                    var imgRt = imgGo.GetComponent<RectTransform>();
+                    imgRt.anchorMin = Vector2.zero;
+                    imgRt.anchorMax = Vector2.one;
+                    imgRt.offsetMin = Vector2.zero;
+                    imgRt.offsetMax = Vector2.zero;
+                    imgGo.AddComponent<RawImage>().texture = tex;
+                }
+                else
+                {
+                    string display = NameOf(hero.Id);
+                    UIHelpers.LabelInRect(holder, "Initial", display.Length > 0 ? display.Substring(0, 1) : "?",
+                        36, Color.white, new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                }
 
-            // The breakdown itself: one slim row per level present,
-            // highest level first, counts split in-army vs free.
-            if (expanded)
-            {
-                var byLevel = new Dictionary<int, int[]>();
-                foreach (var unit in assigned)
+                var nameLabel = UIHelpers.LabelInRect(row, "Name",
+                    NameOf(hero.Id) + " — Lv " + hero.Level + " · " + ClassOf(hero.Id),
+                    26, Color.white, new Rect(0.10f, 0.08f, 0.66f, 0.92f), TextAnchor.MiddleLeft);
+                nameLabel.verticalOverflow = VerticalWrapMode.Overflow;
+
+                int home = ArmyOfUnit(hero);
+                if (effHero == hero)
                 {
-                    if (!byLevel.TryGetValue(unit.Level, out var counts)) byLevel[unit.Level] = counts = new int[2];
-                    counts[0]++;
+                    var btn = UIHelpers.Button(row, "Remove", "REMOVE", 24, UIHelpers.Hex("#1A2436"), Color.white);
+                    var brt = btn.GetComponent<RectTransform>();
+                    brt.anchorMin = new Vector2(0.68f, 0.18f);
+                    brt.anchorMax = new Vector2(0.97f, 0.82f);
+                    brt.offsetMin = Vector2.zero;
+                    brt.offsetMax = Vector2.zero;
+                    int serial = hero.Serial;
+                    btn.onClick.AddListener(() =>
+                    {
+                        // Removing a staged-in pick just cancels
+                        // the staging; removing the live
+                        // commander stages the removal.
+                        _stagedHeroSerial = _stagedHeroSerial == serial ? 0 : -1;
+                        ClosePicker();
+                        Refresh();
+                    });
                 }
-                foreach (var unit in free)
+                else if (home >= 0)
                 {
-                    if (!byLevel.TryGetValue(unit.Level, out var counts)) byLevel[unit.Level] = counts = new int[2];
-                    counts[1]++;
+                    var tag = UIHelpers.LabelInRect(row, "Tag", "Army " + (home + 1), 24, UIHelpers.Hex("#90CAF9"),
+                        new Rect(0.68f, 0.08f, 0.97f, 0.92f), TextAnchor.MiddleCenter);
+                    tag.verticalOverflow = VerticalWrapMode.Overflow;
                 }
-                var ordered = new List<int>(byLevel.Keys);
-                ordered.Sort((a, b) => b.CompareTo(a));
-                foreach (int level in ordered)
+                else
                 {
-                    var counts = byLevel[level];
-                    var sub = MakeRow(48);
-                    string text = $"Lv {level} — {counts[0]} in army";
-                    if (counts[1] > 0) text += $" · {counts[1]} free";
-                    var subLabel = UIHelpers.LabelInRect(sub, "LevelInfo", text, 22, Color.white,
-                        new Rect(0.06f, 0.06f, 0.90f, 0.94f), TextAnchor.MiddleLeft);
-                    subLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                    bool full = RosterHero(army) == null && EffectiveCount() >= state.ArmySlotCap;
+                    var btn = UIHelpers.Button(row, "Assign", full ? "Full" : "ASSIGN", 24,
+                        UIHelpers.Hex("#1A2436"), Color.white);
+                    var brt = btn.GetComponent<RectTransform>();
+                    brt.anchorMin = new Vector2(0.68f, 0.18f);
+                    brt.anchorMax = new Vector2(0.97f, 0.82f);
+                    brt.offsetMin = Vector2.zero;
+                    brt.offsetMax = Vector2.zero;
+                    UIHelpers.SetButtonEnabled(btn, !full);
+                    if (!full)
+                    {
+                        int serial = hero.Serial;
+                        btn.onClick.AddListener(() =>
+                        {
+                            _stagedHeroSerial = serial;
+                            ClosePicker();
+                            Refresh();
+                        });
+                    }
                 }
             }
         }
 
-        private Button AddRowButton(GameObject row, string text, float x0, float x1)
+        // ---- shared helpers ----
+
+        private string ClassOf(UnitId id)
         {
-            var btn = UIHelpers.Button(row, "Btn" + text, text, 28, UIHelpers.Hex("#2E7D32"), Color.white);
-            var rt = btn.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(x0, 0.18f);
-            rt.anchorMax = new Vector2(x1, 0.82f);
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-            return btn;
+            return _defs.TryGetValue(id, out var def) && def != null ? def.Class.ToString() : "";
         }
 
-        private void AfterEdit()
+        private static string HeroPortraitPath(UnitId id)
         {
-            _controller.SaveGame();
-            _controller.NotifyChanged();
-            Refresh();
+            switch (id)
+            {
+                case UnitId.HeroReyes: return "Textures/HeroIcon_Reyes";
+                case UnitId.HeroVega: return "Textures/HeroIcon_Vega";
+                case UnitId.HeroOkafor: return "Textures/HeroIcon_Okafor";
+                case UnitId.HeroWard: return "Textures/HeroIcon_Ward";
+                default: return null;
+            }
+        }
+
+        private static Color ClassColor(UnitClass unitClass)
+        {
+            switch (unitClass)
+            {
+                case UnitClass.Infantry: return UIHelpers.Hex("#14532D");
+                case UnitClass.Ranged: return UIHelpers.Hex("#155E75");
+                case UnitClass.Mechanized: return UIHelpers.Hex("#7C2D12");
+                case UnitClass.Support: return UIHelpers.Hex("#4A2D6B");
+                default: return UIHelpers.Hex("#1A2436");
+            }
         }
     }
 }

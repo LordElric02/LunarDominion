@@ -472,7 +472,8 @@ namespace LunarDominion.UI
                         {
                             "Open the MENU, then Army. One thing the Foundry doesn't tell you: recruits report to a pool.",
                             "A Marine in the pool is a Marine on leave. They only march once you assign them.",
-                            "Army 1 — your first, and for now your only. Add all eight Marines — and your officer beside them. One hero per army, and an army is stronger for one."
+                            "Army 1 — your first, and for now your only. Add all eight Marines — and your officer beside them. One hero per army, and an army is stronger for one.",
+                            "Then hit CONFIRM ARMY, bottom right. On this screen nothing is real until you confirm it."
                         },
                         AfterLines = new[]
                         {
@@ -637,7 +638,7 @@ namespace LunarDominion.UI
                             if (state.StarterHeroId != 0 && (int)unit.Id == state.StarterHeroId) hero = true;
                         }
                     }
-                    return "▸ Army 1 roster — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.");
+                    return "▸ Army 1 roster — Marines: " + marines + " / 8 · Officer: " + (hero ? "assigned." : "not assigned yet.") + " Then tap CONFIRM ARMY.";
                 case 8:
                     if (_tourCampLost)
                         return "▸ That camp held. Heal up at the Hospital if anyone's hurt, then send Army 1 at a tier-1 camp again.";
