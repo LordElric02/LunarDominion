@@ -733,6 +733,12 @@ namespace LunarDominion.UI
                     {
                         if (def.AfterLines != null && def.AfterLines.Length > 0)
                         {
+                            // The objective is done and Mbenga is
+                            // moving on — close the building popup
+                            // the objective used (Patrick
+                            // 2026-11-30: the Hospital panel stayed
+                            // up through its AfterLines).
+                            if (CloseBuildingPanel != null) CloseBuildingPanel();
                             _phase = Phase.After;
                             _lineIndex = 0;
                             ApplyBoxLayout();
