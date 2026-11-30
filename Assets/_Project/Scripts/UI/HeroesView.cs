@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using LunarDominion.Boss;
 using LunarDominion.Core;
@@ -8,102 +9,93 @@ using UnityEngine.UI;
 
 namespace LunarDominion.UI
 {
-    /// <summary>Heroes screen (2026-11-10 redesign). Heroes ONLY —
-    /// no regular army units (those are recruited from their barracks
-    /// building panel now). Display only: it asks RecruitmentService
-    /// for status/cost/reason and shows the answer. A single scrollable
-    /// list, so it scales as more heroes become available over time
-    /// (Patrick 2026-11-10) — no class tabs, since heroes span classes
-    /// and the roster will grow. Each hero is unique (one of each);
-    /// the cap is RecruitmentService.MaxHeroes (4 since the Medic,
-    /// 2026-11-15 — raise it when new heroes are added). Heroes fight the War Robot
-    /// in the lair and level up from boss-fight XP.</summary>
+    /// <summary>Heroes screen — STAGE CAROUSEL (2026-11-30 redesign,
+    /// Patrick picked Option A from the mockups): one hero large on
+    /// stage with their full portrait, arrows and name dots to move
+    /// through the roster, and all the details in a band below —
+    /// stat tiles, XP bar, skill chips, and either the gear line +
+    /// GEAR button (recruited) or the cost + RECRUIT button (not
+    /// recruited, gate reason included). Heroes ONLY — no regular
+    /// army units. Display only: it asks RecruitmentService for
+    /// status/cost/reason and shows the answer. The roster is read
+    /// from UnitDefinitions at build, so new heroes join the
+    /// carousel automatically (their portrait comes from
+    /// Resources/Textures/HeroIcon_&lt;Name&gt; when installed).
+    /// Each hero is unique (one of each); the cap is
+    /// RecruitmentService.MaxHeroes. Like the Army screen, the
+    /// bottom chrome is suppressed while this screen is up and a
+    /// BACK button returns to Base. Heroes fight Morbius 3 in the
+    /// lair and level up from boss-fight XP.</summary>
     public class HeroesView : MonoBehaviour
     {
-        private class Row
-        {
-            public GameObject Root;
-            public UnitDefinition Def;
-            public Image Bg;
-            public Text StatsText;
-            public Text CostText;
-            public Button RecruitButton;
-            public GameObject XpBar;
-            public RectTransform XpFill;
-            public Image XpFillImg;
-            public Text XpLabel;
-        }
-
         private GameObject _root;
-        private GameObject _rowsContent;
         private Text _summaryText;
-        private Text _footerText;
+        private List<UnitDefinition> _heroes = new List<UnitDefinition>();
+        private int _selectedIndex;
         private UnitDefinition _selectedDef;
-        private Text _detailTitle;
-        private Text _detailStats;
-        private Text _detailSkills;
+
+        // Stage
+        private RawImage _portraitImg;
+        private Text _portraitFallback;
+        private Text _chipText;
+        private Text _nameText;
+        private Text _classText;
+
+        // Details
+        private Text[] _statValues = new Text[4];
+        private GameObject _xpRow;
+        private RectTransform _xpFill;
+        private Image _xpFillImg;
+        private Text _xpLabel;
+        private Text _statusLine;
+        private GameObject _skillsContent;
+        private Text _actionLeftText;
         private Button _gearButton;
+        private Button _recruitButton;
+
+        // Dots nav
+        private GameObject _dotsContent;
+        private List<Image> _dotSquares = new List<Image>();
+        private List<Text> _dotNames = new List<Text>();
+
         private GearPanelView _gearPanel;
-        private List<Row> _rows = new List<Row>();
         private GameController _controller;
+
+        // Wired by Bootstrap: the bottom nav (suppressed while
+        // this screen is up, the Army/Map pattern) and the way
+        // back to the Base tab while that chrome is hidden.
+        public BottomNavView Nav { get; set; }
+        public event Action OnBackToBaseClicked;
 
         public void Build(Canvas canvas, GameController controller)
         {
             _controller = controller;
             var safe = SafeArea.Get(canvas);
-            // Same panel geometry as the old ArmyView (full-width panel
-            // above the bottom nav), so the layout the player knows
-            // stays put — only the content changes.
+            // Full-height panel: the bottom chrome is suppressed
+            // while the screen is up (see Show), so the panel
+            // runs to near the screen's bottom edge, like Army.
             _root = UIHelpers.Panel(canvas.gameObject, "HeroesPanel", UIHelpers.Hex("#16202F"),
-                new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
-            UIHelpers.LabelInRect(_root, "Title", "HEROES", 36, Color.white,
-                new Rect(0.04f, 0.90f, 0.96f, 0.98f), TextAnchor.MiddleCenter);
-            _summaryText = UIHelpers.LabelInRect(_root, "Summary", "", 26, Color.white,
-                new Rect(0.04f, 0.83f, 0.96f, 0.90f), TextAnchor.MiddleCenter);
+                new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 24 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
 
-            _footerText = UIHelpers.LabelInRect(_root, "Footer",
-                $"Heroes fight {LunarDominion.Expeditions.EncounterCatalog.BossName} in the lair. One of each — each hero can only be recruited once. Heroes level up from boss-fight XP.",
-                22, UIHelpers.Hex("#C0C8D0"),
-                new Rect(0.04f, 0.01f, 0.96f, 0.06f), TextAnchor.MiddleCenter);
+            // Header: title, roster count, BACK.
+            UIHelpers.LabelInRect(_root, "Title", "HEROES", 34, Color.white,
+                new Rect(0.03f, 0.925f, 0.30f, 0.985f), TextAnchor.MiddleLeft);
+            _summaryText = UIHelpers.LabelInRect(_root, "Summary", "", 24, Color.white,
+                new Rect(0.40f, 0.925f, 0.865f, 0.985f), TextAnchor.MiddleRight);
+            _summaryText.verticalOverflow = VerticalWrapMode.Overflow;
+            var backBtn = UIHelpers.Button(_root, "BackToBase", "BACK", 24,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var backRt = backBtn.GetComponent<RectTransform>();
+            backRt.anchorMin = new Vector2(0.875f, 0.925f);
+            backRt.anchorMax = new Vector2(0.97f, 0.985f);
+            backRt.offsetMin = Vector2.zero;
+            backRt.offsetMax = Vector2.zero;
+            backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
 
-            // Hero detail panel (Patrick 2026-11-11): tapping a
-            // hero row selects it and the hero's full information
-            // — level-scaled HP/ATK/DEF/SPD, XP, and skills — is
-            // displayed here. This is where the information from
-            // the removed fight-HUD chips lives now.
-            var detail = UIHelpers.Panel(_root, "HeroDetail", UIHelpers.Hex("#101826"),
-                new Vector2(0.04f, 0.075f), new Vector2(0.96f, 0.295f), Vector2.zero, Vector2.zero);
-            _detailTitle = UIHelpers.LabelInRect(detail, "DetailName", "Tap a hero to see their details", 26, Color.white,
-                new Rect(0.03f, 0.64f, 0.70f, 0.97f));
-            _detailStats = UIHelpers.LabelInRect(detail, "DetailStats", "", 24, UIHelpers.Hex("#C0C8D0"),
-                new Rect(0.03f, 0.34f, 0.97f, 0.64f));
-            // The stats line can carry a second "Gear:" line
-            // (2026-11-28) — opt out of Legacy Text culling so
-            // a two-line value can never vanish whole (the
-            // 2026-11-12 row lesson).
-            _detailStats.verticalOverflow = VerticalWrapMode.Overflow;
-            _detailSkills = UIHelpers.LabelInRect(detail, "DetailSkills", "", 22, UIHelpers.Hex("#90CAF9"),
-                new Rect(0.03f, 0.04f, 0.97f, 0.34f));
-
-            // Gear (2026-11-28): opens the gear overlay for the
-            // selected hero. Shown only for recruited heroes
-            // (Refresh drives it); the label carries the
-            // equipped count.
-            _gearButton = UIHelpers.Button(detail, "GearButton", "GEAR", 22,
-                UIHelpers.Hex("#1D3A5F"), UIHelpers.Hex("#BFE0FF"));
-            var gearRt = _gearButton.GetComponent<RectTransform>();
-            gearRt.anchorMin = new Vector2(0.72f, 0.68f);
-            gearRt.anchorMax = new Vector2(0.97f, 0.93f);
-            gearRt.offsetMin = Vector2.zero;
-            gearRt.offsetMax = Vector2.zero;
-            _gearButton.onClick.AddListener(() =>
-            {
-                if (_selectedDef != null && _gearPanel != null) _gearPanel.Open(_selectedDef);
-            });
-            _gearButton.gameObject.SetActive(false);
-
-            BuildRowsScroll();
-            BuildRows();
+            BuildStage();
+            BuildDetails();
+            BuildDots();
+            CollectHeroes();
 
             // The gear overlay parents to the canvas (above
             // this panel) and is closed by Hide().
@@ -112,68 +104,208 @@ namespace LunarDominion.UI
             _root.SetActive(false);
         }
 
-        // Single vertical ScrollRect (same pattern as the old ArmyView's
-        // rows), so the list fits and scrolls as the hero roster grows.
-        private void BuildRowsScroll()
+        private void BuildStage()
         {
-            var scrollGo = new GameObject("RowsScroll");
-            scrollGo.transform.SetParent(_root.transform, false);
-            var scrollRt = scrollGo.AddComponent<RectTransform>();
-            scrollRt.anchorMin = new Vector2(0.02f, 0.31f);
-            scrollRt.anchorMax = new Vector2(0.98f, 0.80f);
-            scrollRt.offsetMin = Vector2.zero;
-            scrollRt.offsetMax = Vector2.zero;
-            var scrollBg = scrollGo.AddComponent<Image>();
-            scrollBg.color = UIHelpers.Hex("#0F1724");
-            var scroll = scrollGo.AddComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
+            var stage = UIHelpers.Panel(_root, "Stage", UIHelpers.Hex("#050D20"),
+                new Vector2(0.02f, 0.475f), new Vector2(0.98f, 0.915f), Vector2.zero, Vector2.zero);
 
-            var viewportGo = new GameObject("Viewport");
-            viewportGo.transform.SetParent(scrollGo.transform, false);
-            var viewportRt = viewportGo.AddComponent<RectTransform>();
-            viewportRt.anchorMin = Vector2.zero;
-            viewportRt.anchorMax = Vector2.one;
-            viewportRt.offsetMin = Vector2.zero;
-            viewportRt.offsetMax = Vector2.zero;
-            var viewportImg = viewportGo.AddComponent<Image>();
-            viewportImg.color = UIHelpers.Hex("#0F1724");
-            var mask = viewportGo.AddComponent<Mask>();
-            mask.showMaskGraphic = false;
-            scroll.viewport = viewportRt;
+            // Portrait: a cyan-framed square centred on the stage.
+            var frame = UIHelpers.Panel(stage, "PortraitFrame", UIHelpers.Hex("#2E7CC4"),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-186, -186), new Vector2(186, 186));
+            var imgGo = new GameObject("Portrait", typeof(RectTransform));
+            imgGo.transform.SetParent(frame.transform, false);
+            _portraitImg = imgGo.AddComponent<RawImage>();
+            _portraitImg.raycastTarget = false;
+            var irt = imgGo.GetComponent<RectTransform>();
+            irt.anchorMin = Vector2.zero;
+            irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(3, 3);
+            irt.offsetMax = new Vector2(-3, -3);
+            _portraitFallback = UIHelpers.LabelInRect(frame, "PortraitFallback", "", 130,
+                UIHelpers.Hex("#37C8F0"), new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _portraitFallback.raycastTarget = false;
 
-            _rowsContent = new GameObject("Content");
-            _rowsContent.transform.SetParent(viewportGo.transform, false);
-            var contentRt = _rowsContent.AddComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0, 1);
-            contentRt.anchorMax = new Vector2(1, 1);
-            contentRt.pivot = new Vector2(0.5f, 1);
-            contentRt.anchoredPosition = Vector2.zero;
-            contentRt.sizeDelta = Vector2.zero;
-            var layout = _rowsContent.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 10;
-            layout.padding = new RectOffset(10, 10, 10, 10);
-            layout.childAlignment = TextAnchor.UpperCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            var fitter = _rowsContent.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            scroll.content = contentRt;
+            // Level / status chip, top-left of the portrait.
+            var chip = UIHelpers.Panel(frame, "Chip", new Color(0.01f, 0.03f, 0.07f, 0.88f),
+                new Vector2(0.03f, 0.885f), new Vector2(0.44f, 0.975f), Vector2.zero, Vector2.zero);
+            _chipText = UIHelpers.LabelInRect(chip, "ChipText", "", 21, UIHelpers.Hex("#FFD54A"),
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _chipText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // Nameplate across the portrait's bottom edge.
+            var plate = UIHelpers.Panel(frame, "Nameplate", new Color(0.01f, 0.03f, 0.07f, 0.86f),
+                new Vector2(0f, 0f), new Vector2(1f, 0.235f), Vector2.zero, Vector2.zero);
+            _nameText = UIHelpers.LabelInRect(plate, "Name", "", 27, Color.white,
+                new Rect(0.045f, 0.36f, 0.97f, 0.97f), TextAnchor.MiddleLeft);
+            _nameText.verticalOverflow = VerticalWrapMode.Overflow;
+            _classText = UIHelpers.LabelInRect(plate, "Class", "", 19, UIHelpers.Hex("#37C8F0"),
+                new Rect(0.045f, 0.03f, 0.97f, 0.38f), TextAnchor.MiddleLeft);
+            _classText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // Arrows: cycle the roster with wraparound.
+            var prevBtn = UIHelpers.Button(stage, "PrevHero", "‹", 46,
+                UIHelpers.Hex("#1A2436"), UIHelpers.Hex("#37C8F0"));
+            var prevRt = prevBtn.GetComponent<RectTransform>();
+            prevRt.anchorMin = new Vector2(0.045f, 0.5f);
+            prevRt.anchorMax = new Vector2(0.045f, 0.5f);
+            prevRt.offsetMin = new Vector2(-31, -56);
+            prevRt.offsetMax = new Vector2(31, 56);
+            prevBtn.onClick.AddListener(() => StepHero(-1));
+            var nextBtn = UIHelpers.Button(stage, "NextHero", "›", 46,
+                UIHelpers.Hex("#1A2436"), UIHelpers.Hex("#37C8F0"));
+            var nextRt = nextBtn.GetComponent<RectTransform>();
+            nextRt.anchorMin = new Vector2(0.955f, 0.5f);
+            nextRt.anchorMax = new Vector2(0.955f, 0.5f);
+            nextRt.offsetMin = new Vector2(-31, -56);
+            nextRt.offsetMax = new Vector2(31, 56);
+            nextBtn.onClick.AddListener(() => StepHero(1));
+        }
+
+        private void BuildDetails()
+        {
+            var details = UIHelpers.Panel(_root, "HeroDetails", UIHelpers.Hex("#0D2142"),
+                new Vector2(0.02f, 0.115f), new Vector2(0.98f, 0.465f), Vector2.zero, Vector2.zero);
+
+            // Stat tiles: HP / ATK / DEF / SPD.
+            string[] keys = { "HP", "ATK", "DEF", "SPD" };
+            for (int i = 0; i < 4; i++)
+            {
+                float x0 = 0.03f + i * 0.2425f;
+                var tile = UIHelpers.Panel(details, "Stat" + keys[i], UIHelpers.Hex("#091933"),
+                    new Vector2(x0, 0.70f), new Vector2(x0 + 0.2275f, 0.97f), Vector2.zero, Vector2.zero);
+                _statValues[i] = UIHelpers.LabelInRect(tile, "Value", "", 30, Color.white,
+                    new Rect(0f, 0.30f, 1f, 0.97f), TextAnchor.MiddleCenter);
+                _statValues[i].verticalOverflow = VerticalWrapMode.Overflow;
+                var key = UIHelpers.LabelInRect(tile, "Key", keys[i], 15, UIHelpers.Hex("#8FA3B8"),
+                    new Rect(0f, 0.03f, 1f, 0.32f), TextAnchor.MiddleCenter);
+                key.verticalOverflow = VerticalWrapMode.Overflow;
+            }
+
+            // XP row (recruited): bar + label. The unrecruited
+            // status line takes the same slot.
+            _xpRow = UIHelpers.Panel(details, "XpRow", UIHelpers.Hex("#091933"),
+                new Vector2(0.03f, 0.545f), new Vector2(0.79f, 0.665f), Vector2.zero, Vector2.zero);
+            var fillGo = new GameObject("XpFill");
+            fillGo.transform.SetParent(_xpRow.transform, false);
+            _xpFillImg = fillGo.AddComponent<Image>();
+            _xpFillImg.color = UIHelpers.Hex("#1E88E5");
+            _xpFillImg.raycastTarget = false;
+            _xpFill = fillGo.GetComponent<RectTransform>();
+            _xpFill.anchorMin = Vector2.zero;
+            _xpFill.anchorMax = new Vector2(0f, 1f);
+            _xpFill.offsetMin = Vector2.zero;
+            _xpFill.offsetMax = Vector2.zero;
+            _xpLabel = UIHelpers.LabelInRect(details, "XpLabel", "", 21, Color.white,
+                new Rect(0.805f, 0.545f, 0.97f, 0.665f), TextAnchor.MiddleLeft);
+            _xpLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            _statusLine = UIHelpers.LabelInRect(details, "StatusLine", "", 21, UIHelpers.Hex("#FFB74D"),
+                new Rect(0.03f, 0.545f, 0.97f, 0.665f), TextAnchor.MiddleLeft);
+            _statusLine.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // Skills: caption + a content strip the chips are
+            // rebuilt into per hero.
+            var skillsCap = UIHelpers.LabelInRect(details, "SkillsCap", "SKILLS", 16, UIHelpers.Hex("#8FA3B8"),
+                new Rect(0.03f, 0.375f, 0.095f, 0.50f), TextAnchor.MiddleLeft);
+            skillsCap.verticalOverflow = VerticalWrapMode.Overflow;
+            _skillsContent = UIHelpers.Panel(details, "SkillsContent", UIHelpers.Hex("#0D2142"),
+                new Vector2(0.105f, 0.36f), new Vector2(0.97f, 0.515f), Vector2.zero, Vector2.zero);
+
+            // Action row: left text (gear summary when recruited,
+            // cost when not) + the GEAR or RECRUIT button.
+            _actionLeftText = UIHelpers.LabelInRect(details, "ActionLeft", "", 21, UIHelpers.Hex("#C0C8D0"),
+                new Rect(0.03f, 0.05f, 0.70f, 0.31f), TextAnchor.MiddleLeft);
+            _actionLeftText.verticalOverflow = VerticalWrapMode.Overflow;
+            _gearButton = UIHelpers.Button(details, "GearButton", "GEAR", 22,
+                UIHelpers.Hex("#1D4E79"), Color.white);
+            var gearRt = _gearButton.GetComponent<RectTransform>();
+            gearRt.anchorMin = new Vector2(0.72f, 0.05f);
+            gearRt.anchorMax = new Vector2(0.97f, 0.31f);
+            gearRt.offsetMin = Vector2.zero;
+            gearRt.offsetMax = Vector2.zero;
+            _gearButton.onClick.AddListener(() =>
+            {
+                if (_selectedDef != null && _gearPanel != null) _gearPanel.Open(_selectedDef);
+            });
+            _recruitButton = UIHelpers.Button(details, "RecruitButton", "RECRUIT", 22,
+                UIHelpers.Hex("#2E7D32"), Color.white);
+            var recRt = _recruitButton.GetComponent<RectTransform>();
+            recRt.anchorMin = new Vector2(0.72f, 0.05f);
+            recRt.anchorMax = new Vector2(0.97f, 0.31f);
+            recRt.offsetMin = Vector2.zero;
+            recRt.offsetMax = Vector2.zero;
+            _recruitButton.onClick.AddListener(() =>
+            {
+                if (_selectedDef != null) OnRecruitClicked(_selectedDef);
+            });
+        }
+
+        private void BuildDots()
+        {
+            _dotsContent = UIHelpers.Panel(_root, "DotsNav", UIHelpers.Hex("#16202F"),
+                new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.10f), Vector2.zero, Vector2.zero);
+        }
+
+        // The roster: heroes only (IsHero), sorted by class then
+        // name (the old list's order). Dots are built to match.
+        private void CollectHeroes()
+        {
+            _heroes.Clear();
+            foreach (var def in _controller.UnitDefinitions)
+            {
+                if (def != null && def.IsHero) _heroes.Add(def);
+            }
+            _heroes.Sort((a, b) =>
+            {
+                int c = a.Class.CompareTo(b.Class);
+                return c != 0 ? c : string.Compare(a.DisplayName, b.DisplayName, System.StringComparison.Ordinal);
+            });
+            _selectedIndex = 0;
+            _selectedDef = _heroes.Count > 0 ? _heroes[0] : null;
+
+            for (int i = _dotsContent.transform.childCount - 1; i >= 0; i--)
+                Destroy(_dotsContent.transform.GetChild(i).gameObject);
+            _dotSquares.Clear();
+            _dotNames.Clear();
+            const float entryW = 168f;
+            float totalW = _heroes.Count * entryW;
+            for (int i = 0; i < _heroes.Count; i++)
+            {
+                int idx = i;
+                var entry = UIHelpers.Button(_dotsContent, "Dot" + _heroes[i].Id, "", 20,
+                    UIHelpers.Hex("#16202F"), Color.white);
+                var ert = entry.GetComponent<RectTransform>();
+                ert.anchorMin = new Vector2(0.5f, 0.5f);
+                ert.anchorMax = new Vector2(0.5f, 0.5f);
+                ert.offsetMin = new Vector2(-totalW / 2f + idx * entryW + 8f, -26f);
+                ert.offsetMax = new Vector2(-totalW / 2f + (idx + 1) * entryW - 8f, 26f);
+                // Strip the button's own label; the entry carries
+                // a dot square + the hero's short name instead.
+                var btnLabel = entry.GetComponentInChildren<Text>();
+                if (btnLabel != null) btnLabel.text = "";
+                var dot = UIHelpers.Panel(entry.gameObject, "DotSquare", UIHelpers.Hex("#2E4A6B"),
+                    new Vector2(0.06f, 0.5f), new Vector2(0.06f, 0.5f),
+                    new Vector2(-8, -8), new Vector2(8, 8));
+                _dotSquares.Add(dot.GetComponent<Image>());
+                var nm = UIHelpers.LabelInRect(entry.gameObject, "DotName", ShortName(_heroes[i]), 21,
+                    UIHelpers.Hex("#8FA3B8"), new Rect(0.16f, 0f, 0.97f, 1f), TextAnchor.MiddleLeft);
+                nm.verticalOverflow = VerticalWrapMode.Overflow;
+                nm.raycastTarget = false;
+                entry.onClick.AddListener(() => SelectHero(idx));
+            }
         }
 
         public void Show()
         {
             _root.SetActive(true);
+            if (Nav != null) Nav.SetSuppressed(true);
             Refresh();
         }
 
         public void Hide()
         {
             if (_gearPanel != null && _gearPanel.IsOpen) _gearPanel.Close();
+            if (Nav != null) Nav.SetSuppressed(false);
             _root.SetActive(false);
         }
 
@@ -182,129 +314,130 @@ namespace LunarDominion.UI
             if (visible) Show(); else Hide();
         }
 
+        private void StepHero(int dir)
+        {
+            if (_heroes.Count == 0) return;
+            SelectHero((_selectedIndex + dir + _heroes.Count) % _heroes.Count);
+        }
+
+        private void SelectHero(int index)
+        {
+            if (index < 0 || index >= _heroes.Count) return;
+            _selectedIndex = index;
+            _selectedDef = _heroes[index];
+            Refresh();
+        }
+
         public void Refresh()
         {
             if (_root == null || !_root.activeSelf) return;
             int recruited = _controller.Recruitment != null ? _controller.Recruitment.CountHeroes() : 0;
             _summaryText.text = $"Heroes: {recruited} / {RecruitmentService.MaxHeroes} recruited";
 
-            foreach (var row in _rows)
-            {
-                int owned = _controller.Recruitment.CountOwned(row.Def.Id);
-                string levelText = "";
-                int heroLevel = 1;
-                if (owned > 0)
-                {
-                    var ownedUnit = _controller.State.Heroes != null
-                        ? _controller.State.Heroes.Find(u => u.Id == row.Def.Id)
-                        : null;
-                    if (ownedUnit != null)
-                    {
-                        levelText = $"  •  Lv {ownedUnit.Level}";
-                        heroLevel = ownedUnit.Level;
-                    }
-                }
-                if (row.Bg != null)
-                    row.Bg.color = row.Def == _selectedDef ? UIHelpers.Hex("#24466B") : UIHelpers.Hex("#1A2436");
-                // Real level-scaled stats including SPD — the
-                // numbers the fight HUD chips used to show
-                // (Patrick 2026-11-11: the chips were removed
-                // from the fight and this info lives here now).
-                // Unrecruited heroes preview at level 1.
-                DisplayStats(row.Def, heroLevel, owned > 0, out int rowHp, out int rowAtk, out int rowDef, out int rowSpd, out _);
-                row.StatsText.text = $"HP {rowHp}  ATK {rowAtk}  DEF {rowDef}  SPD {rowSpd}{levelText}";
-                var status = _controller.Recruitment.CheckRecruit(row.Def, out var cost, out var reason);
-                string costText = CostText(cost);
-                row.CostText.text = status == RecruitStatus.CanRecruit
-                    ? $"Cost: {costText}"
-                    : $"{reason}  Cost: {costText}";
-                UIHelpers.SetButtonEnabled(row.RecruitButton, status == RecruitStatus.CanRecruit);
+            var def = _selectedDef;
+            if (def == null) return;
+            var ownedUnit = _controller.State.Heroes != null
+                ? _controller.State.Heroes.Find(u => u.Id == def.Id)
+                : null;
+            bool owned = ownedUnit != null;
+            int lvl = owned ? ownedUnit.Level : 1;
 
-                // XP bar state: hidden for unrecruited heroes;
-                // otherwise the fraction of XP toward the next
-                // level, full and gold at the level cap.
-                if (row.XpBar != null)
+            // Stage: portrait (dimmed until recruited), chip,
+            // nameplate.
+            var tex = HeroIconTexture(def.Id);
+            _portraitImg.texture = tex;
+            _portraitImg.color = owned ? Color.white : new Color(0.42f, 0.42f, 0.48f, 1f);
+            _portraitFallback.gameObject.SetActive(tex == null);
+            if (tex == null) _portraitFallback.text = ShortName(def).Substring(0, 1);
+            _chipText.text = owned ? $"Lv {lvl}" : "NOT RECRUITED";
+            _chipText.color = owned ? UIHelpers.Hex("#FFD54A") : UIHelpers.Hex("#FFB74D");
+            _nameText.text = def.DisplayName;
+            _classText.text = def.Class.ToString().ToUpperInvariant() + " ★ HERO";
+
+            // Details: geared, level-scaled stats (the same
+            // numbers the fights use; unrecruited preview Lv 1).
+            DisplayStats(def, lvl, owned, out int hp, out int atk, out int dfn, out int spd, out var bonuses);
+            _statValues[0].text = hp.ToString();
+            _statValues[1].text = atk.ToString();
+            _statValues[2].text = dfn.ToString();
+            _statValues[3].text = spd.ToString();
+
+            var recruitStatus = _controller.Recruitment.CheckRecruit(def, out var cost, out var reason);
+            if (owned)
+            {
+                _xpRow.SetActive(true);
+                _xpLabel.gameObject.SetActive(true);
+                _statusLine.gameObject.SetActive(false);
+                bool maxed = lvl >= 20;
+                int need = UnitStats.XpToNextLevel(lvl);
+                float frac = maxed ? 1f : Mathf.Clamp01(ownedUnit.XP / (float)need);
+                _xpFill.anchorMax = new Vector2(Mathf.Max(frac, 0.003f), 1f);
+                _xpFillImg.color = maxed ? UIHelpers.Hex("#C49000") : UIHelpers.Hex("#1E88E5");
+                _xpLabel.text = maxed ? "MAX LEVEL" : $"XP {ownedUnit.XP} / {need}";
+                _xpLabel.color = maxed ? UIHelpers.Hex("#FFD54A") : Color.white;
+
+                _gearButton.gameObject.SetActive(true);
+                _recruitButton.gameObject.SetActive(false);
+                int equipped = 0;
+                if (_controller.State.GearInventory != null)
                 {
-                    var unit = _controller.State.Heroes != null
-                        ? _controller.State.Heroes.Find(u => u.Id == row.Def.Id)
-                        : null;
-                    if (unit == null)
-                    {
-                        row.XpBar.SetActive(false);
-                    }
-                    else
-                    {
-                        row.XpBar.SetActive(true);
-                        bool maxed = unit.Level >= 20;
-                        int need = UnitStats.XpToNextLevel(unit.Level);
-                        float frac = maxed ? 1f : Mathf.Clamp01(unit.XP / (float)need);
-                        row.XpFill.anchorMax = new Vector2(Mathf.Max(frac, 0.003f), 1f);
-                        if (row.XpFillImg != null)
-                            row.XpFillImg.color = maxed ? UIHelpers.Hex("#C49000") : UIHelpers.Hex("#1E88E5");
-                        if (row.XpLabel != null)
-                            row.XpLabel.text = maxed ? "MAX LEVEL" : $"XP {unit.XP} / {need}";
-                    }
+                    foreach (var p in _controller.State.GearInventory)
+                        if (p != null && p.EquippedHero == (int)def.Id) equipped++;
                 }
+                var gearLabel = _gearButton.GetComponentInChildren<Text>();
+                if (gearLabel != null) gearLabel.text = $"GEAR ({equipped}/6)";
+                _actionLeftText.text = bonuses.IsEmpty
+                    ? "Gear: none equipped"
+                    : "Gear: " + GearSummary(bonuses);
+                _actionLeftText.color = UIHelpers.Hex("#C0C8D0");
+            }
+            else
+            {
+                _xpRow.SetActive(false);
+                _xpLabel.gameObject.SetActive(false);
+                _statusLine.gameObject.SetActive(true);
+                _statusLine.text = recruitStatus == RecruitStatus.CanRecruit
+                    ? "Ready to recruit — Lv 1 stats shown"
+                    : reason;
+                _gearButton.gameObject.SetActive(false);
+                _recruitButton.gameObject.SetActive(true);
+                UIHelpers.SetButtonEnabled(_recruitButton, recruitStatus == RecruitStatus.CanRecruit);
+                _actionLeftText.text = "Cost: " + CostText(cost);
+                _actionLeftText.color = UIHelpers.Hex("#FFD166");
             }
 
-            // Selected hero's detail panel.
-            if (_detailTitle != null)
+            RebuildSkillChips(def);
+
+            // Dots highlight.
+            for (int i = 0; i < _dotSquares.Count; i++)
             {
-                if (_selectedDef == null)
-                {
-                    _detailTitle.text = "Tap a hero to see their details";
-                    if (_detailStats != null) _detailStats.text = "";
-                    if (_detailSkills != null) _detailSkills.text = "";
-                }
-                else
-                {
-                    var def = _selectedDef;
-                    var ownedUnit = _controller.State.Heroes != null
-                        ? _controller.State.Heroes.Find(u => u.Id == def.Id)
-                        : null;
-                    int lvl = ownedUnit != null ? ownedUnit.Level : 1;
-                    _detailTitle.text = ownedUnit != null
-                        ? $"{def.DisplayName} — {def.Class} ★ HERO  •  Lv {lvl}"
-                        : $"{def.DisplayName} — {def.Class} ★ HERO  •  Not recruited";
-                    DisplayStats(def, lvl, ownedUnit != null, out int dHp, out int dAtk, out int dDef, out int dSpd, out var dBonuses);
-                    string statsLine = $"HP {dHp}  ATK {dAtk}  DEF {dDef}  SPD {dSpd}";
-                    if (ownedUnit != null)
-                        statsLine += lvl >= 20 ? "  •  MAX LEVEL" : $"  •  XP {ownedUnit.XP} / {UnitStats.XpToNextLevel(lvl)}";
-                    else
-                        statsLine += "  •  Lv 1 stats";
-                    if (ownedUnit != null && !dBonuses.IsEmpty)
-                        statsLine += $"\nGear: {GearSummary(dBonuses)}";
-                    if (_detailStats != null) _detailStats.text = statsLine;
-                    if (_gearButton != null)
-                    {
-                        _gearButton.gameObject.SetActive(ownedUnit != null);
-                        if (ownedUnit != null && _controller.Gear != null)
-                        {
-                            int equipped = 0;
-                            foreach (var p in _controller.State.GearInventory)
-                                if (p != null && p.EquippedHero == (int)def.Id) equipped++;
-                            var gearLabel = _gearButton.GetComponentInChildren<Text>();
-                            if (gearLabel != null) gearLabel.text = $"GEAR ({equipped}/6)";
-                        }
-                    }
-                    if (_detailSkills != null)
-                    {
-                        var names = new List<string>();
-                        var skills = SkillCatalog.ForHero(def.Id);
-                        if (skills != null)
-                        {
-                            foreach (var s in skills) names.Add(s.Name);
-                        }
-                        _detailSkills.text = names.Count > 0 ? "Skills: " + string.Join("  •  ", names) : "";
-                    }
-                }
+                bool on = i == _selectedIndex;
+                _dotSquares[i].color = on ? UIHelpers.Hex("#37C8F0") : UIHelpers.Hex("#2E4A6B");
+                _dotNames[i].color = on ? Color.white : UIHelpers.Hex("#8FA3B8");
             }
         }
 
-        private void SelectHero(UnitDefinition def)
+        private void RebuildSkillChips(UnitDefinition def)
         {
-            _selectedDef = def;
-            Refresh();
+            for (int i = _skillsContent.transform.childCount - 1; i >= 0; i--)
+                Destroy(_skillsContent.transform.GetChild(i).gameObject);
+            var skills = SkillCatalog.ForHero(def.Id);
+            if (skills == null) return;
+            float x = 0f;
+            foreach (var s in skills)
+            {
+                float w = 44f + s.Name.Length * 12.5f;
+                var chip = UIHelpers.Panel(_skillsContent, "Skill" + s.Name, UIHelpers.Hex("#12263F"),
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(x, -24f), new Vector2(x + w, 24f));
+                // Cyan edge: a slightly larger frame behind is
+                // overkill for a chip; the fill + label carry it.
+                var label = UIHelpers.LabelInRect(chip, "Text", s.Name, 20, UIHelpers.Hex("#90CAF9"),
+                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                label.raycastTarget = false;
+                x += w + 12f;
+            }
         }
 
         // The stats the menus show (2026-11-28): level-scaled,
@@ -353,124 +486,19 @@ namespace LunarDominion.UI
             return parts.Count > 0 ? string.Join(", ", parts) : "Free";
         }
 
-        private void BuildRows()
+        private static string ShortName(UnitDefinition def)
         {
-            foreach (var row in _rows)
+            switch (def.Id)
             {
-                if (row.Root != null) Destroy(row.Root);
+                case UnitId.HeroReyes: return "Reyes";
+                case UnitId.HeroVega: return "Vega";
+                case UnitId.HeroOkafor: return "Okafor";
+                case UnitId.HeroWard: return "Ward";
             }
-            _rows.Clear();
-            if (_root == null || _rowsContent == null) return;
-
-            // Heroes only (IsHero), sorted by class then name. The list
-            // grows as new heroes are added — no class tabs, it scrolls.
-            var heroes = new List<UnitDefinition>();
-            foreach (var def in _controller.UnitDefinitions)
-            {
-                if (def != null && def.IsHero) heroes.Add(def);
-            }
-            heroes.Sort((a, b) =>
-            {
-                int c = a.Class.CompareTo(b.Class);
-                return c != 0 ? c : string.Compare(a.DisplayName, b.DisplayName, System.StringComparison.Ordinal);
-            });
-
-            for (int i = 0; i < heroes.Count; i++)
-            {
-                var def = heroes[i];
-                var rowGo = new GameObject(def.DisplayName + "Row");
-                rowGo.transform.SetParent(_rowsContent.transform, false);
-                var rowImg = rowGo.AddComponent<Image>();
-                rowImg.color = UIHelpers.Hex("#1A2436");
-                var layout = rowGo.AddComponent<LayoutElement>();
-                layout.preferredHeight = 140;
-                var rowRt = rowGo.GetComponent<RectTransform>();
-                rowRt.anchorMin = Vector2.zero;
-                rowRt.anchorMax = Vector2.one;
-                // Hero portrait (rendered by the hero's Blender
-                // build script) when installed; without one the
-                // text spans from the left edge as before.
-                float textLeft = 0.03f;
-                var iconTex = HeroIconTexture(def.Id);
-                if (iconTex != null)
-                {
-                    var iconGo = new GameObject("Icon");
-                    iconGo.transform.SetParent(rowGo.transform, false);
-                    var raw = iconGo.AddComponent<RawImage>();
-                    raw.texture = iconTex;
-                    raw.raycastTarget = false;
-                    var irt = iconGo.GetComponent<RectTransform>();
-                    irt.anchorMin = new Vector2(0.015f, 0.08f);
-                    irt.anchorMax = new Vector2(0.135f, 0.92f);
-                    irt.offsetMin = Vector2.zero;
-                    irt.offsetMax = Vector2.zero;
-                    textLeft = 0.15f;
-                }
-                var nameLabel = UIHelpers.LabelInRect(rowGo, "Name", $"{def.DisplayName}  ★ HERO  •  {def.Class}", 28, Color.white,
-                    new Rect(textLeft, 0.70f, 0.72f, 0.99f));
-                nameLabel.verticalOverflow = VerticalWrapMode.Overflow;
-                // NOTE (2026-11-12): UIHelpers.Label sets
-                // verticalOverflow = Truncate, and a Legacy Text
-                // whose single line is taller than its rect is
-                // culled whole — that is why the stats/cost lines
-                // vanished when the row bands were tightened for
-                // the XP bar. These row texts opt into Overflow
-                // so they can never be culled by band height.
-                var stats = UIHelpers.LabelInRect(rowGo, "Stats", "", 24, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(textLeft, 0.30f, 0.72f, 0.525f));
-                stats.verticalOverflow = VerticalWrapMode.Overflow;
-                var cost = UIHelpers.LabelInRect(rowGo, "Cost", "", 24, UIHelpers.Hex("#FFD166"),
-                    new Rect(textLeft, 0.05f, 0.72f, 0.275f));
-                cost.verticalOverflow = VerticalWrapMode.Overflow;
-                // XP-to-next-level bar (Patrick 2026-11-12): a
-                // thin horizontal bar under the name line, with
-                // the stats and cost lines below it, so each
-                // hero's progress to the next level is visible at
-                // a glance. The fill is driven by anchor (a
-                // sprite-less Filled image does not clip in this
-                // Unity version — same lesson as the boss bar).
-                // Hidden until the hero is recruited.
-                var barGo = new GameObject("XpBar");
-                barGo.transform.SetParent(rowGo.transform, false);
-                var barBg = barGo.AddComponent<Image>();
-                barBg.color = UIHelpers.Hex("#0A0F16");
-                barBg.raycastTarget = false;
-                var barRt = barGo.GetComponent<RectTransform>();
-                barRt.anchorMin = new Vector2(textLeft, 0.55f);
-                barRt.anchorMax = new Vector2(0.72f, 0.675f);
-                barRt.offsetMin = Vector2.zero;
-                barRt.offsetMax = Vector2.zero;
-                var fillGo = new GameObject("XpFill");
-                fillGo.transform.SetParent(barGo.transform, false);
-                var fillImg = fillGo.AddComponent<Image>();
-                fillImg.color = UIHelpers.Hex("#1E88E5");
-                fillImg.raycastTarget = false;
-                var fillRt = fillGo.GetComponent<RectTransform>();
-                fillRt.anchorMin = Vector2.zero;
-                fillRt.anchorMax = new Vector2(0f, 1f);
-                fillRt.offsetMin = Vector2.zero;
-                fillRt.offsetMax = Vector2.zero;
-                var barLabel = UIHelpers.LabelInRect(barGo, "XpText", "", 16, Color.white,
-                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
-                barLabel.raycastTarget = false;
-                barLabel.verticalOverflow = VerticalWrapMode.Overflow;
-                var btn = UIHelpers.Button(rowGo, "RecruitBtn", "Recruit", 26,
-                    UIHelpers.Hex("#2E7D32"), Color.white);
-                var rt = btn.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0.74f, 0.15f);
-                rt.anchorMax = new Vector2(0.97f, 0.85f);
-                rt.offsetMin = Vector2.zero;
-                rt.offsetMax = Vector2.zero;
-                var heroDef = def;
-                btn.onClick.AddListener(() => OnRecruitClicked(heroDef));
-                // Tapping the row (anywhere but the Recruit
-                // button) selects the hero for the detail panel.
-                var rowBtn = rowGo.AddComponent<Button>();
-                rowBtn.targetGraphic = rowImg;
-                rowBtn.onClick.AddListener(() => SelectHero(heroDef));
-                _rows.Add(new Row { Root = rowGo, Def = def, Bg = rowImg, StatsText = stats, CostText = cost, RecruitButton = btn, XpBar = barGo, XpFill = fillRt, XpFillImg = fillImg, XpLabel = barLabel });
-            }
-            if (_selectedDef == null && heroes.Count > 0) _selectedDef = heroes[0];
+            // Future heroes: the last word of the display name.
+            var name = def.DisplayName ?? "";
+            int sp = name.LastIndexOf(' ');
+            return sp >= 0 && sp < name.Length - 1 ? name.Substring(sp + 1) : name;
         }
 
         // The hero's menu portrait (rendered by BuildHero<Name>.py

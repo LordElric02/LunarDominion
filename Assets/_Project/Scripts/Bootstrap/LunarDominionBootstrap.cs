@@ -157,6 +157,7 @@ namespace LunarDominion.Bootstrap
 
             _heroesView = new GameObject("HeroesView").AddComponent<HeroesView>();
             _heroesView.Build(canvas, _controller);
+            _heroesView.OnBackToBaseClicked += () => OnTabSelected(NavTab.Base);
 
             _researchView = new GameObject("ResearchView").AddComponent<ResearchView>();
             _researchView.Build(canvas, _controller);
@@ -184,6 +185,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.Nav = _bottomNav;
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _armyView.Nav = _bottomNav;
+            _heroesView.Nav = _bottomNav;
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches
