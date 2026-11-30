@@ -100,6 +100,7 @@ namespace LunarDominion.UI
         private RectTransform _scoutPlusRect;
         private RectTransform _starterAssignRect;
         private RectTransform _backRect;
+        private bool _guideFlipped;
 
         public bool TourGuidanceActive
         {
@@ -724,9 +725,22 @@ namespace LunarDominion.UI
             if (parent == null) return;
             _guideChevron.transform.SetAsLastSibling();
             var lp = parent.InverseTransformPoint(_guideTarget.position);
-            float yOff = _guideTarget.rect.height * 0.5f
-                * (_guideTarget.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y))
-                + 30f + Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            float halfH = _guideTarget.rect.height * 0.5f
+                * (_guideTarget.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            // BACK sits in the panel's top strip, hard under
+            // the tour's own top bar: an above-target chevron
+            // there lands behind the bar and is never seen
+            // (Patrick 2026-11-30 — no cue on BACK after the
+            // army was set up). For BACK the cue hangs BELOW
+            // the button and points up instead.
+            bool flip = _guideTarget == _backRect;
+            if (flip != _guideFlipped)
+            {
+                _guideFlipped = flip;
+                _guideChevron.text = flip ? "▲" : "▼";
+            }
+            float yOff = flip ? -(halfH + 26f + bob) : (halfH + 30f + bob);
             _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
         }
 
