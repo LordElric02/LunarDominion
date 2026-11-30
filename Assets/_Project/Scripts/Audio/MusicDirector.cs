@@ -25,6 +25,8 @@ namespace LunarDominion.Audio
     {
         private const float FadeSeconds = 1.4f;
         private const float MasterVolume = 0.85f;
+        private const float DuckLevel = 0.3f;
+        private const float DuckSeconds = 0.4f;
 
         private AudioSource _a;
         private AudioSource _b;
@@ -38,6 +40,8 @@ namespace LunarDominion.Audio
         private AudioClip _lairClip;
         private MusicTrack _current = MusicTrack.None;
         private bool _warnedMissing;
+        private float _duck = 1f;
+        private float _duckTarget = 1f;
 
         private void Awake()
         {
@@ -81,6 +85,16 @@ namespace LunarDominion.Audio
                     + ".ogg files are installed there.");
             }
             return clip;
+        }
+
+        /// <summary>Duck the music under dialogue (the tour's
+        /// voice-over, 2026-11-30): the gain multiplier eases
+        /// to DuckLevel while ducked and back to full when
+        /// released, on top of the normal crossfade targets —
+        /// so area changes mid-line stay ducked too.</summary>
+        public void SetDucked(bool ducked)
+        {
+            _duckTarget = ducked ? DuckLevel : 1f;
         }
 
         public void PlayBase() => Play(MusicTrack.Base);
@@ -135,8 +149,9 @@ namespace LunarDominion.Audio
 
         private void Update()
         {
-            Ramp(_front, _frontTarget);
-            Ramp(_back, _backTarget);
+            _duck = Mathf.MoveTowards(_duck, _duckTarget, Time.deltaTime / DuckSeconds);
+            Ramp(_front, _frontTarget * _duck);
+            Ramp(_back, _backTarget * _duck);
         }
 
         private void Ramp(AudioSource src, float target)

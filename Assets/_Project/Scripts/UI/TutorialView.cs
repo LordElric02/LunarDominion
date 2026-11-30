@@ -95,6 +95,7 @@ namespace LunarDominion.UI
         // Tier 1 → the camp → Send Army 1 → the tracker
         // row); every other step turns it off.
         public System.Action<int> SetMapGuidance { get; set; }
+        public System.Action<bool> SetMusicDucked { get; set; }
 
         // Wired by Bootstrap to the ExteriorView: step 9
         // turns on its BASE return cue (Army 1 home from
@@ -112,6 +113,7 @@ namespace LunarDominion.UI
         private Text _nameText;
         private Text _lineText;
         private AudioSource _voice;
+        private bool _voiceDucked;
         private Text _tapHint;
         private Button _skipButton;
         private GameObject _chooser;
@@ -806,6 +808,14 @@ namespace LunarDominion.UI
             if (step != _shownStep) EnterStep(step);
             UpdatePointer(step);
             UpdateNavCue(step);
+            // A line that finishes on its own releases the
+            // music duck — the player may sit on the text
+            // long after Mbenga stops talking.
+            if (_voiceDucked && _voice != null && !_voice.isPlaying)
+            {
+                _voiceDucked = false;
+                if (SetMusicDucked != null) SetMusicDucked(false);
+            }
 
             bool visible = step >= 0 && step <= LastBuiltStep;
             _dialogue.SetActive(visible);
@@ -1037,11 +1047,21 @@ namespace LunarDominion.UI
             if (clip == null) { StopVoice(); return; }
             _voice.clip = clip;
             _voice.Play();
+            if (!_voiceDucked)
+            {
+                _voiceDucked = true;
+                if (SetMusicDucked != null) SetMusicDucked(true);
+            }
         }
 
         private void StopVoice()
         {
             if (_voice != null && _voice.isPlaying) _voice.Stop();
+            if (_voiceDucked)
+            {
+                _voiceDucked = false;
+                if (SetMusicDucked != null) SetMusicDucked(false);
+            }
         }
 
         private void OnAdvance()

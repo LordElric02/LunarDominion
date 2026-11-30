@@ -188,6 +188,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = active => { if (_heroesView != null) _heroesView.TourGuidanceActive = active; };
             _tutorialView.SetMapGuidance = mode => { if (_exteriorView != null) _exteriorView.TourGuideMode = mode; };
+            _tutorialView.SetMusicDucked = ducked => { if (_music != null) _music.SetDucked(ducked); };
             _tutorialView.SetMapReturnCue = active => { if (_exteriorView != null) _exteriorView.TourReturnCueActive = active; };
             _tutorialView.IsArmyOpen = () => _armyView != null && _armyView.IsShown;
             _tutorialView.IsHeroesOpen = () => _heroesView != null && _heroesView.IsShown;
