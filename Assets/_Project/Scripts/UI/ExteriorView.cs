@@ -2248,8 +2248,73 @@ namespace LunarDominion.UI
             }
         }
 
+        // Tour guidance (step 8): pick the chevron's one
+        // target from the live Map state, in flow order —
+        // the marching tracker row outranks everything once
+        // Army 1 is on its way (until the follow is armed),
+        // then the info panel's send button, the tier menu,
+        // the found camp (a world position, projected), the
+        // CAMP chip, and finally the FIND button itself.
+        private void UpdateGuide()
+        {
+            _guideTarget = null;
+            _guideAtSite = false;
+            if (_tourGuidance && _visible)
+            {
+                if (_marching != null && _marching.Length > 0 && _marching[0] && _followSlot != 0)
+                {
+                    for (int r = 0; r < _marchRows.Length; r++)
+                    {
+                        if (_marchRows[r] != null && _marchRows[r].gameObject.activeInHierarchy
+                            && _marchRowSlots[r] == 0 && !_marchRowFarm[r])
+                        {
+                            _guideTarget = _marchRows[r].GetComponent<RectTransform>();
+                            break;
+                        }
+                    }
+                }
+                if (_guideTarget == null && SendButtonProvider != null)
+                    _guideTarget = SendButtonProvider();
+                if (_guideTarget == null)
+                {
+                    if (_campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
+                    else if (_searchCategory == SearchCategory.Camp && _searchIndex >= 0
+                        && _searchIndex < _searchMatches.Count) _guideAtSite = true;
+                    else if (_findBarOpen) _guideTarget = _campChipRect;
+                    else _guideTarget = _findBtnRect;
+                }
+            }
+            if (_guideChevron == null) return;
+            bool show = _guideTarget != null || _guideAtSite;
+            _guideChevron.gameObject.SetActive(show);
+            if (!show) return;
+            _guideChevron.transform.SetAsLastSibling();
+            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            if (_guideAtSite)
+            {
+                var cam = Camera.main;
+                if (cam == null) { _guideChevron.gameObject.SetActive(false); return; }
+                var sp = cam.WorldToScreenPoint(_searchMatches[_searchIndex] + new Vector3(0f, 6f, 0f));
+                if (sp.z < 0f) { _guideChevron.gameObject.SetActive(false); return; }
+                Vector2 lp;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, sp, null, out lp))
+                    _guideChevron.rectTransform.anchoredPosition = lp + new Vector2(0f, 44f + bob);
+            }
+            else
+            {
+                var lp = parent.InverseTransformPoint(_guideTarget.position);
+                float yOff = _guideTarget.rect.height * 0.5f
+                    * (_guideTarget.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y))
+                    + 30f + bob;
+                _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
+            }
+        }
+
         private void Update()
         {
+            UpdateGuide();
             // Marches run in real time even while the Map is hidden
             // (Patrick 2026-11-15): the army keeps walking while the
             // player manages the base, arrivals resolve through the
@@ -4073,6 +4138,31 @@ namespace LunarDominion.UI
         // the army arriving.
         private int _followSlot = -1;
         private float _searchTime;
+
+        // Tour guidance (step 8, Patrick 2026-11-30): a gold
+        // chevron walks the whole send-out — FIND, the CAMP
+        // chip, Tier 1, the camp itself, the info panel's
+        // Army 1 button, then Army 1's tracker row (the
+        // follow link) once it is marching. The TutorialView
+        // switches it on for that step only.
+        private bool _tourGuidance;
+        private Text _guideChevron;
+        private RectTransform _guideTarget;
+        private bool _guideAtSite;
+        private RectTransform _findBtnRect;
+        private RectTransform _campChipRect;
+        private RectTransform _campTier1Rect;
+
+        /// <summary>The info panel's Army 1 send button,
+        /// supplied by the Bootstrap (MapInfoView lives
+        /// outside this view).</summary>
+        public System.Func<RectTransform> SendButtonProvider;
+
+        public bool TourGuidanceActive
+        {
+            get { return _tourGuidance; }
+            set { _tourGuidance = value; }
+        }
         private readonly bool[] _nodeOccupied = new bool[18];
         private readonly bool[] _nodeHidden = new bool[18];
 
@@ -4150,6 +4240,7 @@ namespace LunarDominion.UI
             frt.offsetMin = Vector2.zero;
             frt.offsetMax = Vector2.zero;
             findBtn.onClick.AddListener(() => SetFindBarOpen(true));
+            _findBtnRect = frt;
 
             // BASE sits with FIND (Patrick 2026-11-13): with the
             // TopBar/BottomNav hidden on the Map, this button is
@@ -4191,6 +4282,7 @@ namespace LunarDominion.UI
                 var chip = UIHelpers.Button(_findBar, "FindChip" + i, chipLabels[i], 26,
                     UIHelpers.Hex("#1A2436"), Color.white);
                 var rt = chip.GetComponent<RectTransform>();
+                if (isCamp) _campChipRect = rt;
                 rt.anchorMin = new Vector2(0.012f + i * 0.1648f, 0.07f);
                 rt.anchorMax = new Vector2(0.012f + i * 0.1648f + 0.152f, 0.47f);
                 rt.offsetMin = Vector2.zero;
@@ -4286,6 +4378,21 @@ namespace LunarDominion.UI
             _findRoot.SetActive(false);
             _baseBtnRoot.SetActive(false);
             UpdateSearchStatus();
+
+            // Tour guide chevron (step 8): a gold down-triangle
+            // that bobs over whatever the player needs next.
+            // Never takes a tap (raycast off); UpdateGuide
+            // keeps it the last sibling, over every Map panel.
+            _guideChevron = UIHelpers.LabelInRect(canvas.gameObject, "MapGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron.raycastTarget = false;
+            _guideChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var grt = _guideChevron.GetComponent<RectTransform>();
+            grt.anchorMin = new Vector2(0.5f, 0.5f);
+            grt.anchorMax = new Vector2(0.5f, 0.5f);
+            grt.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron.gameObject.SetActive(false);
         }
 
         private void SetFindBarOpen(bool open)
@@ -4349,6 +4456,7 @@ namespace LunarDominion.UI
                 rt.anchorMax = Vector2.zero;
                 rt.offsetMin = new Vector2(4f, 6f + (t - 1) * 54f);
                 rt.offsetMax = new Vector2(196f, 6f + (t - 1) * 54f + 50f);
+                if (t == 1) _campTier1Rect = rt;
                 row.onClick.AddListener(() => { SetCampMenuOpen(false); OnSearchChip(TierCategory(tier)); });
             }
         }

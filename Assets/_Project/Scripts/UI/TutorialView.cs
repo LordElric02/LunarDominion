@@ -82,6 +82,12 @@ namespace LunarDominion.UI
         // CONFIRM); every other step turns it off.
         public System.Action<bool> SetArmyGuidance { get; set; }
 
+        // Wired by Bootstrap to the ExteriorView: step 8
+        // turns on its gold guide chevron (FIND → CAMP →
+        // Tier 1 → the camp → Send Army 1 → the tracker
+        // row); every other step turns it off.
+        public System.Action<bool> SetMapGuidance { get; set; }
+
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
         private bool _tourCampWon;
@@ -657,8 +663,8 @@ namespace LunarDominion.UI
                     if (!MapOpen())
                         return "▸ Open the Map: MENU, then Map.";
                     if (MarchKind(0) == (int)MapPointKind.Camp)
-                        return "▸ Army 1 is on the march — the fight is automatic. Watch it play out.";
-                    return "▸ Tap a tier-1 camp — the skull-marked sites — then send Army 1.";
+                        return "▸ Army 1 is on the march — tap its row on the right to ride along. The fight is automatic.";
+                    return "▸ Follow the gold arrow: tap a tier-1 camp — the skull-marked sites — then send Army 1.";
                 case 9:
                     var starterDef = state.StarterHeroId != 0
                         ? _controller.UnitDefinitions.Find(d => d.Id == (UnitId)state.StarterHeroId) : null;
@@ -781,6 +787,7 @@ namespace LunarDominion.UI
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
+                if (SetMapGuidance != null) SetMapGuidance(false);
                 return;
             }
             // While the tour runs the INBOX stays shut; the
@@ -790,6 +797,7 @@ namespace LunarDominion.UI
             // last job is pointing at BACK until the player
             // leaves the Army screen.
             if (SetArmyGuidance != null) SetArmyGuidance(step == 7 || step == 8);
+            if (SetMapGuidance != null) SetMapGuidance(step == 8);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);

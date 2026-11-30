@@ -172,6 +172,17 @@ namespace LunarDominion.UI
             UIHelpers.SetButtonEnabled(btn, enabled);
         }
 
+        /// <summary>Tour step 8: the Army 1 send button's
+        /// rect while it is on screen and tappable, else
+        /// null. The ExteriorView's guide chevron reads it
+        /// through the Bootstrap.</summary>
+        public RectTransform TourSendAnchor()
+        {
+            var btn = _armyButtons[0];
+            if (btn == null || !btn.gameObject.activeInHierarchy || !btn.interactable) return null;
+            return btn.GetComponent<RectTransform>();
+        }
+
         private void HideArmyButtons()
         {
             foreach (var btn in _armyButtons)
