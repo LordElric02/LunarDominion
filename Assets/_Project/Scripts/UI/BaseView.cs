@@ -4891,8 +4891,14 @@ namespace LunarDominion.UI
             // down at the extractor tower, which is where the tour
             // camera went on "First, the Command Nexus" (Patrick's
             // video, 2026-11-30).
+            // MESH renderers only: the Nexus kit also carries
+            // effect renderers (its hologram particles), whose
+            // bounds sprawl well past the building and dragged
+            // this centre up toward the Foundry (Patrick's video,
+            // 2026-11-30). The loaders' own bounds are mesh-based;
+            // the aim must be too.
             var p = root.transform.position;
-            var rends = root.GetComponentsInChildren<Renderer>();
+            var rends = root.GetComponentsInChildren<MeshRenderer>();
             if (rends.Length > 0)
             {
                 var b = rends[0].bounds;
@@ -4937,7 +4943,7 @@ namespace LunarDominion.UI
         {
             top = Vector3.zero;
             if (!_buildingObjects.TryGetValue(id, out var root) || root == null) return false;
-            var rends = root.GetComponentsInChildren<Renderer>();
+            var rends = root.GetComponentsInChildren<MeshRenderer>();
             if (rends.Length == 0) { top = root.transform.position; return true; }
             var b = rends[0].bounds;
             for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
