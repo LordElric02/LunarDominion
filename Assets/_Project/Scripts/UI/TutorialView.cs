@@ -754,7 +754,12 @@ namespace LunarDominion.UI
         private void UpdateNavCue(int step)
         {
             RectTransform target = null;
-            if (Nav != null)
+            // No cue in the After phase: the step's work is
+            // done and the lines are wrap-up. Without this,
+            // closing the Army screen after building the
+            // roster re-lit the Army tab cue (Patrick
+            // 2026-11-30).
+            if (Nav != null && _phase != Phase.After)
             {
                 NavTab? want = null;
                 if (step == 7 && (IsArmyOpen == null || !IsArmyOpen())) want = NavTab.Army;
