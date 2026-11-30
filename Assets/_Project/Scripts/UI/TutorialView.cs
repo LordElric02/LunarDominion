@@ -635,10 +635,13 @@ namespace LunarDominion.UI
                         if (_controller.Gear.EquippedPiece(state.StarterHeroId, (GearSlot)s) != null) return true;
                     return false;
                 case 10:
-                    if (state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
-                        && state.OccupiedNodeIndex[0] >= 0) return true;
-                    int kind = MarchKind(0);
-                    return kind >= 0 && kind <= 2;
+                    // Arrival only (Patrick 2026-11-30): the
+                    // guide rides with the army to the node
+                    // and ends when the occupation starts. It
+                    // does not end at the send — and it never
+                    // waits out the farming.
+                    return state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
+                        && state.OccupiedNodeIndex[0] >= 0;
                 default:
                     return false;
             }
@@ -884,13 +887,12 @@ namespace LunarDominion.UI
             // until the player leaves it (the Army pattern).
             if (SetHeroesGuidance != null) SetHeroesGuidance(step == 9 || step == 10);
             // Map guidance modes: 1 = step 8's camp chain,
-            // 2 = step 10's farming chain. Mode 2 rides
-            // into step 11: the farming step completes the
-            // moment the march starts, and the tracker-row
-            // auto-navigate cue must survive the send
-            // (Patrick 2026-11-30).
+            // 2 = step 10's farming chain (which now runs
+            // until the army reaches the node — the step
+            // completes on arrival, so the tracker-row
+            // auto-navigate cue lives inside step 10).
             if (SetMapGuidance != null)
-                SetMapGuidance(step == 8 ? 1 : (step == 10 || step == 11) ? 2 : 0);
+                SetMapGuidance(step == 8 ? 1 : step == 10 ? 2 : 0);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
