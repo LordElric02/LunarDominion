@@ -740,7 +740,10 @@ namespace LunarDominion.UI
             var card = UIHelpers.Panel(_cardsContent, "Card" + def.Id, UIHelpers.Hex("#0D2142"),
                 new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(x, -y - cardH), new Vector2(x + cardW, -y));
-            card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            // No pivot change here: Panel assigned the offsets
+            // under the default pivot, and changing the pivot
+            // afterwards shifts the rendered rect by half the
+            // card height (the 2026-11-30 gap above the cards).
 
             int delta = StagedDelta(def.Id);
             // Effective membership for this type after staging:
@@ -899,7 +902,6 @@ namespace LunarDominion.UI
             {
                 var row = UIHelpers.Panel(_pickerRows, "EmptyRow", UIHelpers.Hex("#0D2142"),
                     new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -70f), new Vector2(0f, -6f));
-                row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
                 var label = UIHelpers.LabelInRect(row, "Text", "No heroes recruited yet — recruit one in the Heroes tab first.",
                     24, UIHelpers.Hex("#C0C8D0"), new Rect(0.02f, 0.05f, 0.98f, 0.95f), TextAnchor.MiddleLeft);
                 label.verticalOverflow = VerticalWrapMode.Overflow;
@@ -913,7 +915,6 @@ namespace LunarDominion.UI
                 var row = UIHelpers.Panel(_pickerRows, "HeroRow" + hero.Serial, UIHelpers.Hex("#0D2142"),
                     new Vector2(0f, 1f), new Vector2(1f, 1f),
                     new Vector2(0f, -cursorY - 96f), new Vector2(0f, -cursorY));
-                row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
                 cursorY += 106f;
 
                 var holder = UIHelpers.Panel(row, "Portrait", UIHelpers.Hex("#12263F"),
