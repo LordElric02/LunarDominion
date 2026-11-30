@@ -71,6 +71,12 @@ namespace LunarDominion.UI
         /// (2026-11-29, Patrick).</summary>
         public BottomNavView Nav { get; set; }
 
+        // Wired by Bootstrap to the TopBar: while the tour
+        // runs, the INBOX button is disabled (Patrick
+        // 2026-11-30 — it opened over the tour and stayed up
+        // across steps). EnterStep drives it.
+        public System.Action<bool> SetInboxEnabled { get; set; }
+
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
         private bool _tourCampWon;
@@ -758,10 +764,15 @@ namespace LunarDominion.UI
             if (!visible)
             {
                 // Tour over (or not started): release the camera
-                // focus so the zoom eases back to the full base.
+                // focus so the zoom eases back to the full base,
+                // and the INBOX button is live again.
                 if (BaseView != null) BaseView.ClearFocus();
+                if (SetInboxEnabled != null) SetInboxEnabled(true);
                 return;
             }
+            // While the tour runs the INBOX stays shut; the
+            // sign-off step (11) frees it, like the nav tabs.
+            if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);

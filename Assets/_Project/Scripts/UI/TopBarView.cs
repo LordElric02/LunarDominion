@@ -39,6 +39,23 @@ namespace LunarDominion.UI
             if (_inboxButton != null) _inboxButton.gameObject.SetActive(visible);
         }
 
+        /// <summary>Tour lock (Patrick 2026-11-30): while the
+        /// onboarding tour runs, the INBOX button is disabled —
+        /// in his test it opened over the tour and stayed up
+        /// across steps. The TutorialView drives this through
+        /// the Bootstrap; separate from SetInboxVisible (the
+        /// Base-tab visibility), and styled like the bottom
+        /// nav's per-step tab locks.</summary>
+        public void SetInboxEnabled(bool enabled)
+        {
+            if (_inboxButton == null) return;
+            _inboxButton.interactable = enabled;
+            var img = _inboxButton.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#2A3B52") : UIHelpers.Hex("#12161D");
+            var label = _inboxButton.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+        }
+
         // Account panel (2026-11-25): the Bootstrap hands over
         // its AccountManager after Build; the panel itself is
         // built lazily on first open from the name editor's
