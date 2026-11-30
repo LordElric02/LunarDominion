@@ -362,7 +362,14 @@ namespace LunarDominion.UI
                 case 0:
                     return new StepDef
                     {
-                        Kind = StepKind.Tap,
+                        // Action, not Tap (2026-11-30, Patrick): the
+                        // intro's last line asks for a name, and the
+                        // tour now WAITS for one — the step completes
+                        // only once the player has renamed themselves
+                        // off the default "Commander" (the same test
+                        // the account-binding name gate uses, so a
+                        // tour player never meets that gate cold).
+                        Kind = StepKind.Action,
                         Lines = new[]
                         {
                             "Welcome to Vesper, Commander. I'm Dr. Mbenga — I'll be your guide for this tour of Lunar Dominion.",
@@ -559,6 +566,8 @@ namespace LunarDominion.UI
             var state = _controller.State;
             switch (_shownStep)
             {
+                case 0:
+                    return state.EffectiveUsername != "Commander";
                 case 3:
                     return _controller.Recruitment.CountOwned(UnitId.ScoutMarine) >= 8;
                 case 5:
@@ -596,6 +605,8 @@ namespace LunarDominion.UI
             var state = _controller.State;
             switch (_shownStep)
             {
+                case 0:
+                    return "▸ Tap your name up top — where it says Commander — and make it your own.";
                 case 3:
                     int owned = _controller.Recruitment.CountOwned(UnitId.ScoutMarine);
                     return owned == 0
