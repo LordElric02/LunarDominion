@@ -2263,18 +2263,18 @@ namespace LunarDominion.UI
             {
                 bool marching0 = _marching != null && _marching.Length > 0 && _marching[0];
                 bool farming0 = _farmLabels != null && _farmLabels.Length > 0 && _farmLabels[0] != null;
-                if (marching0) _guideSent = true;
-                if (_guideSent && farming0) _guideWasFarm = true;
+                if (marching0) { _guideSent = true; _guideReturnedHome = false; }
                 // Army 1 home again, not farming and no
                 // arena fight running: the excursion is
-                // over — release the latch so a lost camp
-                // can be retried through the whole flow
-                // again. A farming detour instead spends
-                // the FIND prompt (see _guideFindSpent).
+                // over — release the latch and point home
+                // (BASE) until the player leaves the Map.
+                // Leaving and returning re-arms the FIND
+                // chain, so a lost camp can still be
+                // retried through the whole flow.
                 if (_guideSent && !marching0 && !_arenaCameraActive && !farming0)
                 {
                     _guideSent = false;
-                    if (_guideWasFarm) { _guideFindSpent = true; _guideWasFarm = false; }
+                    _guideReturnedHome = true;
                 }
                 if (marching0 && _followSlot != 0)
                 {
@@ -2302,7 +2302,8 @@ namespace LunarDominion.UI
                         else if (_searchCategory == SearchCategory.Tier1 && _searchIndex >= 0
                             && _searchIndex < _searchMatches.Count) _guideAtSite = true;
                         else if (_findBarOpen) _guideTarget = _campChipRect;
-                        else if (!_guideFindSpent) _guideTarget = _findBtnRect;
+                        else if (_guideReturnedHome) _guideTarget = _baseBtnRect;
+                        else _guideTarget = _findBtnRect;
                     }
                 }
             }
@@ -4196,7 +4197,7 @@ namespace LunarDominion.UI
         public bool TourGuidanceActive
         {
             get { return _tourGuidance; }
-            set { _tourGuidance = value; if (!value) { _guideSent = false; _guideWasFarm = false; _guideFindSpent = false; } }
+            set { _tourGuidance = value; if (!value) { _guideSent = false; _guideReturnedHome = false; } }
         }
 
         // Set once Army 1 has been sent: the FIND chain is
@@ -4204,13 +4205,13 @@ namespace LunarDominion.UI
         // is home again (see UpdateGuide).
         private bool _guideSent;
 
-        // A farming detour during step 8 spends the FIND
-        // prompt: when the army comes home from a node, the
-        // FIND cue stays off (Patrick 2026-11-30). The later
-        // stages still light if the player opens FIND
-        // themselves, and a lost camp re-arms the prompt.
-        private bool _guideWasFarm;
-        private bool _guideFindSpent;
+        // Set when an excursion ends with Army 1 back
+        // home: until the player leaves the Map (or sends
+        // the army out again), the fallback cue points at
+        // BASE, not FIND — the tour continues at base
+        // (Patrick 2026-11-30, twice: after the camp and
+        // after a farming return alike).
+        private bool _guideReturnedHome;
         private RectTransform _baseBtnRect;
 
         // Step 9's return cue (Patrick 2026-11-30): once
@@ -5316,6 +5317,10 @@ namespace LunarDominion.UI
         public void SetVisible(bool visible)
         {
             _visible = visible;
+            // Leaving the Map spends the returned-home cue:
+            // coming back re-arms the FIND chain (a lost
+            // camp's retry starts there).
+            if (!visible) _guideReturnedHome = false;
             if (_terrain != null) _terrain.SetActive(visible);
             if (_ambienceRoot != null) _ambienceRoot.SetActive(visible);
             if (_baseCastle != null) _baseCastle.SetActive(visible);
