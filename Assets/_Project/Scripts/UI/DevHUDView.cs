@@ -52,6 +52,14 @@ namespace LunarDominion.UI
         private void AddButton(string label, float yMin, System.Action action)
         {
             var btn = UIHelpers.Button(_root, label, label, 26, UIHelpers.Hex("#3A3A3A"), Color.white);
+            // Label fix (2026-11-29, Patrick's video): a button row
+            // is ~9% of the panel height, so in a small Game view
+            // (or a short screen) the 26px label is taller than its
+            // rect and legacy Text with vertical Truncate culls it
+            // entirely — the rows rendered as blank bars. Overflow
+            // lets the label draw regardless of the row height.
+            var txt = btn.GetComponentInChildren<Text>();
+            if (txt != null) txt.verticalOverflow = VerticalWrapMode.Overflow;
             var rt = btn.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.05f, yMin);
             rt.anchorMax = new Vector2(0.95f, yMin + 0.088f);
