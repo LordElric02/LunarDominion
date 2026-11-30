@@ -181,6 +181,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.BaseView = _baseView;
             _tutorialView.IsMapOpen = () => _exteriorView.IsVisible;
             _tutorialView.Nav = _bottomNav;
+            _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
 
             // Background music (2026-11-13): one director, three loops.
             // Starts on the Base theme under the splash; tab switches

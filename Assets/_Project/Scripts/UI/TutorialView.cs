@@ -57,6 +57,10 @@ namespace LunarDominion.UI
         /// building a step is about (set by Bootstrap).</summary>
         public BaseView BaseView { get; set; }
 
+        // Wired by Bootstrap: closes the building popup. Called
+        // on every step entry (see EnterStep).
+        public System.Action CloseBuildingPanel { get; set; }
+
         /// <summary>Whether the Map is on screen (set by
         /// Bootstrap; the Map steps word their objectives by
         /// it).</summary>
@@ -733,6 +737,11 @@ namespace LunarDominion.UI
         private void EnterStep(int step)
         {
             _shownStep = step;
+            // A new step means Mbenga has moved the player on —
+            // close any building popup the last step left open
+            // (Patrick, 2026-11-30: the Marine Foundry popup was
+            // still up behind the officer chooser).
+            if (CloseBuildingPanel != null) CloseBuildingPanel();
             _lineIndex = 0;
             _phase = Phase.Lines;
             _chooser.SetActive(false);
