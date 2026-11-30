@@ -4916,6 +4916,20 @@ namespace LunarDominion.UI
             _camDistTarget = CamDistDefault;
         }
 
+        // World position of the top centre of a building's
+        // rendered bounds — where the tour's tap pointer hovers.
+        public bool TryBuildingTop(BuildingId id, out Vector3 top)
+        {
+            top = Vector3.zero;
+            if (!_buildingObjects.TryGetValue(id, out var root) || root == null) return false;
+            var rends = root.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) { top = root.transform.position; return true; }
+            var b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+            top = new Vector3(b.center.x, b.max.y, b.center.z);
+            return true;
+        }
+
         // Pan glide easing, same shape as TickZoom.
         private void TickPanGlide(float dt)
         {

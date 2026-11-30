@@ -82,6 +82,11 @@ namespace LunarDominion.UI
         private GameObject _chooser;
         private readonly Dictionary<UnitId, Button> _pickButtons = new Dictionary<UnitId, Button>();
 
+        // World-space tap pointer (2026-11-30, Patrick): a big
+        // gold chevron bobbing over the building a tour step
+        // wants tapped, so a new player can find it.
+        private GameObject _pointer;
+
         private int _shownStep = int.MinValue;
         private int _lineIndex;
         private Phase _phase = Phase.Lines;
@@ -104,6 +109,7 @@ namespace LunarDominion.UI
 
             BuildDialogue();
             BuildChooser();
+            BuildPointer();
             _root.transform.SetAsLastSibling();
 
             ExpeditionService.OnCampFightResolved += OnCampFightResolved;
@@ -112,6 +118,71 @@ namespace LunarDominion.UI
         private void OnDestroy()
         {
             ExpeditionService.OnCampFightResolved -= OnCampFightResolved;
+            if (_pointer != null) Destroy(_pointer);
+        }
+
+        private void BuildPointer()
+        {
+            _pointer = new GameObject("TourPointer");
+            // Face the base camera (it sits on the (10,16,10)
+            // diagonal, so a 45-degree yaw fronts it).
+            _pointer.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
+            Material mat = null;
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader != null)
+            {
+                mat = new Material(shader);
+                var gold = new Color(1f, 0.78f, 0.08f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gold);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", gold);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.SetColor("_EmissionColor", new Color(0.85f, 0.55f, 0.02f));
+                    mat.EnableKeyword("_EMISSION");
+                }
+            }
+            // A chevron of two angled bars — reads as "tap here"
+            // from the base camera, no text needed. Colliders are
+            // removed so the pointer never eats a building tap.
+            for (int i = 0; i < 2; i++)
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bar.name = i == 0 ? "PointerL" : "PointerR";
+                var col = bar.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                bar.transform.SetParent(_pointer.transform, false);
+                bar.transform.localScale = new Vector3(3.4f, 0.8f, 0.8f);
+                bar.transform.localPosition = new Vector3(i == 0 ? -1.18f : 1.18f, 0f, 0f);
+                bar.transform.localRotation = Quaternion.Euler(0f, 0f, i == 0 ? -42f : 42f);
+                if (mat != null) bar.GetComponent<Renderer>().material = mat;
+            }
+            _pointer.SetActive(false);
+        }
+
+        private void UpdatePointer(int step)
+        {
+            if (_pointer == null) return;
+            BuildingId target;
+            bool show = step >= 0 && step <= LastBuiltStep;
+            if (show)
+            {
+                switch (step)
+                {
+                    case 1: target = BuildingId.CommandNexus; break;
+                    case 3: target = BuildingId.MarineFoundry; break;
+                    case 5: target = BuildingId.Hospital; break;
+                    default: show = false; target = default; break;
+                }
+            }
+            else target = default;
+            if (!show || BaseView == null || !BaseView.TryBuildingTop(target, out var top))
+            {
+                _pointer.SetActive(false);
+                return;
+            }
+            float bob = Mathf.Sin(Time.time * 2.6f) * 0.9f;
+            _pointer.transform.position = top + new Vector3(0f, 3.6f + bob, 0f);
+            _pointer.SetActive(true);
         }
 
         private void OnCampFightResolved(BattleResult result)
@@ -611,6 +682,7 @@ namespace LunarDominion.UI
             if (_controller == null || _controller.State == null) return;
             int step = _controller.State.TutorialStep;
             if (step != _shownStep) EnterStep(step);
+            UpdatePointer(step);
 
             bool visible = step >= 0 && step <= LastBuiltStep;
             _dialogue.SetActive(visible);
