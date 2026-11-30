@@ -962,7 +962,14 @@ namespace LunarDominion.UI
             // subject (Patrick 2026-11-30).
             if (step == 0 && line == 2) BaseView.FocusBuilding(BuildingId.HydroponicsDome);
             else if (step == 0 && line == 3) { BaseView.FocusOverview(); _pointerBuilding = -1; }
-            else if (step == 2 && line == 3) FocusAndPoint(BuildingId.AlloyExtractor);
+            else if (step == 2 && line == 2) FocusAndPoint(BuildingId.AlloyExtractor);
+            // Step 2 line 3 is the economy line ("those four
+            // numbers up top") — the subject is the TopBar,
+            // not a building, so the chevron clears. (The
+            // Extractor move used to fire on THIS line, one
+            // line after its discussion — Patrick
+            // 2026-11-30: it should move a bit earlier.)
+            else if (step == 2 && line == 3) _pointerBuilding = -1;
             else if (step == 6 && line == 3) FocusAndPoint(BuildingId.HeliumHarvester);
             else if (step == 6 && line == 4) FocusAndPoint(BuildingId.NovaArsenal);
             else if (step == 6 && line == 5) FocusAndPoint(BuildingId.AegisMotorPool);
