@@ -94,7 +94,7 @@ namespace LunarDominion.UI
         // turns on its gold guide chevron (FIND → CAMP →
         // Tier 1 → the camp → Send Army 1 → the tracker
         // row); every other step turns it off.
-        public System.Action<bool> SetMapGuidance { get; set; }
+        public System.Action<int> SetMapGuidance { get; set; }
 
         // Wired by Bootstrap to the ExteriorView: step 9
         // turns on its BASE return cue (Army 1 home from
@@ -689,9 +689,11 @@ namespace LunarDominion.UI
                     string officer = starterDef != null ? starterDef.DisplayName : "your officer";
                     return "▸ Open Heroes, tap " + officer + ", then GEAR — and equip the gear piece from the camp.";
                 case 10:
+                    if (MarchKind(0) != -99)
+                        return "▸ Army 1 is on its way — tap its row on the right to ride along.";
                     if (!MapOpen())
                         return "▸ Open the Map again: MENU, then Map.";
-                    return "▸ Tap a green Biomass spring and send Army 1 to occupy it.";
+                    return "▸ Follow the gold arrow: tap FIND, then BIO, pick a green spring, and send Army 1 to occupy it.";
                 default:
                     return "";
             }
@@ -865,7 +867,7 @@ namespace LunarDominion.UI
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetHeroesGuidance != null) SetHeroesGuidance(false);
-                if (SetMapGuidance != null) SetMapGuidance(false);
+                if (SetMapGuidance != null) SetMapGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
                 return;
             }
@@ -881,7 +883,14 @@ namespace LunarDominion.UI
             // is pointing at BACK on the Heroes screen
             // until the player leaves it (the Army pattern).
             if (SetHeroesGuidance != null) SetHeroesGuidance(step == 9 || step == 10);
-            if (SetMapGuidance != null) SetMapGuidance(step == 8);
+            // Map guidance modes: 1 = step 8's camp chain,
+            // 2 = step 10's farming chain. Mode 2 rides
+            // into step 11: the farming step completes the
+            // moment the march starts, and the tracker-row
+            // auto-navigate cue must survive the send
+            // (Patrick 2026-11-30).
+            if (SetMapGuidance != null)
+                SetMapGuidance(step == 8 ? 1 : (step == 10 || step == 11) ? 2 : 0);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.

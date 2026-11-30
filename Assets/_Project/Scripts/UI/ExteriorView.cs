@@ -2259,7 +2259,7 @@ namespace LunarDominion.UI
         {
             _guideTarget = null;
             _guideAtSite = false;
-            if (_tourGuidance && _visible)
+            if (_guideMode != 0 && _visible)
             {
                 bool marching0 = _marching != null && _marching.Length > 0 && _marching[0];
                 bool farming0 = _farmLabels != null && _farmLabels.Length > 0 && _farmLabels[0] != null;
@@ -2298,10 +2298,10 @@ namespace LunarDominion.UI
                         _guideTarget = SendButtonProvider();
                     if (_guideTarget == null)
                     {
-                        if (_campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
-                        else if (_searchCategory == SearchCategory.Tier1 && _searchIndex >= 0
-                            && _searchIndex < _searchMatches.Count) _guideAtSite = true;
-                        else if (_findBarOpen) _guideTarget = _campChipRect;
+                        if (_guideMode == 1 && _campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
+                        else if (_searchCategory == (_guideMode == 1 ? SearchCategory.Tier1 : SearchCategory.Biomass)
+                            && _searchIndex >= 0 && _searchIndex < _searchMatches.Count) _guideAtSite = true;
+                        else if (_findBarOpen) _guideTarget = _guideMode == 1 ? _campChipRect : _bioChipRect;
                         else if (_guideReturnedHome) _guideTarget = _baseBtnRect;
                         else _guideTarget = _findBtnRect;
                     }
@@ -4181,12 +4181,13 @@ namespace LunarDominion.UI
         // Army 1 button, then Army 1's tracker row (the
         // follow link) once it is marching. The TutorialView
         // switches it on for that step only.
-        private bool _tourGuidance;
+        private int _guideMode;
         private Text _guideChevron;
         private RectTransform _guideTarget;
         private bool _guideAtSite;
         private RectTransform _findBtnRect;
         private RectTransform _campChipRect;
+        private RectTransform _bioChipRect;
         private RectTransform _campTier1Rect;
 
         /// <summary>The info panel's Army 1 send button,
@@ -4194,10 +4195,16 @@ namespace LunarDominion.UI
         /// outside this view).</summary>
         public System.Func<RectTransform> SendButtonProvider;
 
-        public bool TourGuidanceActive
+        /// <summary>Tour guidance mode: 0 = off, 1 = the
+        /// step-8 camp chain (CAMP chip, Tier 1, the camp),
+        /// 2 = the step-10 farming chain (BIO chip, the
+        /// Biomass node). Both chains share the FIND start,
+        /// the send button, the tracker row (auto-navigate)
+        /// and the BASE return cue.</summary>
+        public int TourGuideMode
         {
-            get { return _tourGuidance; }
-            set { _tourGuidance = value; if (!value) { _guideSent = false; _guideReturnedHome = false; } }
+            get { return _guideMode; }
+            set { _guideMode = value; if (value == 0) { _guideSent = false; _guideReturnedHome = false; } }
         }
 
         // Set once Army 1 has been sent: the FIND chain is
@@ -4344,6 +4351,7 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#1A2436"), Color.white);
                 var rt = chip.GetComponent<RectTransform>();
                 if (isCamp) _campChipRect = rt;
+                if (i == 0) _bioChipRect = rt;
                 rt.anchorMin = new Vector2(0.012f + i * 0.1648f, 0.07f);
                 rt.anchorMax = new Vector2(0.012f + i * 0.1648f + 0.152f, 0.47f);
                 rt.offsetMin = Vector2.zero;
