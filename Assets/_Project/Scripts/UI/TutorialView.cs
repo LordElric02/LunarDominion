@@ -720,7 +720,13 @@ namespace LunarDominion.UI
             if (BaseView == null) return;
             switch (step)
             {
-                case 0:
+                // Step 0 (intro) holds the wide view — no entry
+                // focus. Focusing the Nexus at step 0 spent the
+                // move during the welcome lines, so by the time
+                // Mbenga actually named the Nexus (step 1) the
+                // camera was already sitting on it (Patrick,
+                // 2026-11-29: the Dome move reads, the Nexus one
+                // should move the same way, on the mention).
                 case 1: BaseView.FocusBuilding(BuildingId.CommandNexus); break;
                 case 2: BaseView.FocusBuilding(BuildingId.HydroponicsDome); break;
                 case 3: BaseView.FocusBuilding(BuildingId.MarineFoundry); break;
@@ -732,7 +738,13 @@ namespace LunarDominion.UI
         private void FocusForLine(int step, int line)
         {
             if (BaseView == null) return;
-            if (step == 2 && line == 3) BaseView.FocusBuilding(BuildingId.AlloyExtractor);
+            // Step 0 camera story: the "soil is rich" line looks
+            // at the Hydroponics Dome, "this is your base" pulls
+            // back wide — so step 1's move to the Nexus is a real
+            // cross-base glide, like the Dome move Patrick praised.
+            if (step == 0 && line == 2) BaseView.FocusBuilding(BuildingId.HydroponicsDome);
+            else if (step == 0 && line == 3) BaseView.FocusOverview();
+            else if (step == 2 && line == 3) BaseView.FocusBuilding(BuildingId.AlloyExtractor);
             else if (step == 6 && line == 3) BaseView.FocusBuilding(BuildingId.HeliumHarvester);
             else if (step == 6 && line == 4) BaseView.FocusBuilding(BuildingId.NovaArsenal);
             else if (step == 6 && line == 5) BaseView.FocusBuilding(BuildingId.AegisMotorPool);

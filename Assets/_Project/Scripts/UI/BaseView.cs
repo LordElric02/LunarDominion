@@ -4907,6 +4907,15 @@ namespace LunarDominion.UI
             _camDistTarget = CamDistDefault;
         }
 
+        // Glide back to the wide full-base framing (centre, the
+        // default distance) — the tour's "this is your base" beat.
+        public void FocusOverview()
+        {
+            _panTarget = Vector3.zero;
+            _panGliding = true;
+            _camDistTarget = CamDistDefault;
+        }
+
         // Pan glide easing, same shape as TickZoom.
         private void TickPanGlide(float dt)
         {
