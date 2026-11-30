@@ -503,8 +503,8 @@ namespace LunarDominion.UI
                         Top = true,
                         Lines = new[]
                         {
-                            "One more thing from that camp: your squad came back with more than a story. Check your Inbox later — there's a weapon in the spoils.",
-                            "Gear is half of what makes an officer dangerous. A rifle in a locker, though, helps nobody.",
+                            "One more thing from that camp: your squad came back with more than a story. Check your Inbox later — there's a piece of gear in the spoils.",
+                            "Gear is half of what makes an officer dangerous. Gear in a locker, though, helps nobody.",
                             "Put it on your officer. Heroes menu, their portrait, then GEAR — the rest will make sense when you see it.",
                         },
                         AfterLines = new[]
@@ -592,8 +592,15 @@ namespace LunarDominion.UI
                 case 8:
                     return _tourCampWon;
                 case 9:
-                    return state.StarterHeroId != 0 && _controller.Gear != null
-                        && _controller.Gear.EquippedPiece(state.StarterHeroId, GearSlot.Weapon) != null;
+                    // Any equipped piece counts (Patrick, 2026-11-30):
+                    // the camp's 25% trickle can beat the rigged
+                    // Weapon to the spoils and land as another slot
+                    // (his run dropped a Helmet) — the beat teaches
+                    // equipping, not the slot.
+                    if (state.StarterHeroId == 0 || _controller.Gear == null) return false;
+                    for (int s = 0; s < 6; s++)
+                        if (_controller.Gear.EquippedPiece(state.StarterHeroId, (GearSlot)s) != null) return true;
+                    return false;
                 case 10:
                     if (state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
                         && state.OccupiedNodeIndex[0] >= 0) return true;
@@ -643,7 +650,7 @@ namespace LunarDominion.UI
                     var starterDef = state.StarterHeroId != 0
                         ? _controller.UnitDefinitions.Find(d => d.Id == (UnitId)state.StarterHeroId) : null;
                     string officer = starterDef != null ? starterDef.DisplayName : "your officer";
-                    return "▸ Open Heroes, tap " + officer + ", then GEAR — and equip the 1-star Weapon from the camp.";
+                    return "▸ Open Heroes, tap " + officer + ", then GEAR — and equip the gear piece from the camp.";
                 case 10:
                     if (!MapOpen())
                         return "▸ Open the Map again: MENU, then Map.";
