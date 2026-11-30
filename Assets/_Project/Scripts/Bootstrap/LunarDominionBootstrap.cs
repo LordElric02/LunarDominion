@@ -37,6 +37,7 @@ namespace LunarDominion.Bootstrap
         private MapExcursionService _excursions;
         private InboxService _inbox;
         private InboxView _inboxView;
+        private ShopView _shopView;
         private MapPointData _selectedPoint;
         private BuildingPanelView _buildingPanel;
         private HeroesView _heroesView;
@@ -152,6 +153,13 @@ namespace LunarDominion.Bootstrap
             _topBar.OnInboxClicked += () => _inboxView?.Show();
             _inbox.EnsureWelcome();
 
+            // Shop (2026-11-30): the view builds its purchase
+            // service per use from the live controller, so there
+            // is no service field here to go stale on a reset.
+            _shopView = new GameObject("ShopView").AddComponent<ShopView>();
+            _shopView.Build(canvas, _controller);
+            _topBar.OnShopClicked += () => _shopView?.Show();
+
             _buildingPanel = new GameObject("BuildingPanelView").AddComponent<BuildingPanelView>();
             _buildingPanel.Build(canvas, _controller);
             _baseView.OnEmptyBaseTapped += OnEmptyBaseTapped;
@@ -186,6 +194,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.Nav = _bottomNav;
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _tutorialView.SetInboxEnabled = enabled => _topBar.SetInboxEnabled(enabled);
+            _tutorialView.SetShopEnabled = enabled => _topBar.SetShopEnabled(enabled);
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = active => { if (_heroesView != null) _heroesView.TourGuidanceActive = active; };
             _tutorialView.SetMapGuidance = mode => { if (_exteriorView != null) _exteriorView.TourGuideMode = mode; };
@@ -293,6 +302,7 @@ namespace LunarDominion.Bootstrap
             _selectedPoint = null;
             _exteriorView.SetVisible(false);
             _topBar.SetInboxVisible(false);
+            _topBar.SetShopVisible(false);
             _lairOpen = true;
             _lairView.Show();
             _music?.PlayLair();
@@ -526,6 +536,7 @@ namespace LunarDominion.Bootstrap
             _researchView.Hide();
             _leaderboardsView.Hide();
             _inboxView?.Hide();
+            _shopView?.Hide();
             switch (tab)
             {
                 case NavTab.Base:
@@ -577,6 +588,7 @@ namespace LunarDominion.Bootstrap
             // 2026-11-25); the lair-close path returns to the Map,
             // where it stays hidden until the Base tab is picked.
             _topBar.SetInboxVisible(tab == NavTab.Base);
+            _topBar.SetShopVisible(tab == NavTab.Base);
             // Music follows the area: the Map gets the Exterior theme;
             // every management tab keeps the Base theme. (Entering the
             // lair overrides this via OpenLairView.)

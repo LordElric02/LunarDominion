@@ -84,6 +84,11 @@ namespace LunarDominion.UI
         // across steps). EnterStep drives it.
         public System.Action<bool> SetInboxEnabled { get; set; }
 
+        // The SHOP button follows the INBOX lock exactly
+        // (2026-11-30): shut while the tour runs, freed at the
+        // sign-off step.
+        public System.Action<bool> SetShopEnabled { get; set; }
+
         // Wired by Bootstrap to the ArmyView: step 7 turns on
         // its gold guide chevron (CHOOSE → ASSIGN → + →
         // CONFIRM); every other step turns it off.
@@ -899,6 +904,7 @@ namespace LunarDominion.UI
                 StopVoice();
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
+                if (SetShopEnabled != null) SetShopEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetHeroesGuidance != null) SetHeroesGuidance(false);
                 if (SetMapGuidance != null) SetMapGuidance(0);
@@ -908,6 +914,7 @@ namespace LunarDominion.UI
             // While the tour runs the INBOX stays shut; the
             // sign-off step (11) frees it, like the nav tabs.
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
+            if (SetShopEnabled != null) SetShopEnabled(step == 11);
             // Step 8 keeps the guidance too: the chevron's
             // last job is pointing at BACK until the player
             // leaves the Army screen.

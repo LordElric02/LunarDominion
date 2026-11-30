@@ -20,6 +20,7 @@ namespace LunarDominion.UI
         private Text _heliumText;
         private Text _energyText;
         private Button _inboxButton;
+        private Button _shopButton;
         private GameController _controller;
 
         // Inbox (2026-11-15): the button sits right of the energy
@@ -28,6 +29,27 @@ namespace LunarDominion.UI
         // already runs on every state change).
         public event Action OnInboxClicked;
         public Func<int> UnreadCountProvider;
+
+        // Shop (2026-11-30): the SHOP button sits left of the
+        // INBOX button and follows the same rules — Base tab
+        // only, locked while the tour runs. The Bootstrap wires
+        // the click and drives both setters.
+        public event Action OnShopClicked;
+
+        public void SetShopVisible(bool visible)
+        {
+            if (_shopButton != null) _shopButton.gameObject.SetActive(visible);
+        }
+
+        public void SetShopEnabled(bool enabled)
+        {
+            if (_shopButton == null) return;
+            _shopButton.interactable = enabled;
+            var img = _shopButton.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#2A3B52") : UIHelpers.Hex("#12161D");
+            var label = _shopButton.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+        }
 
         /// <summary>Base view only (Patrick 2026-11-25): the
         /// INBOX button shows on the Base tab and nowhere else
@@ -111,14 +133,24 @@ namespace LunarDominion.UI
             _heliumText = UIHelpers.LabelInRect(bar, "Helium", "", 30,
                 UIHelpers.Hex("#5AD1E6"), new Rect(0.615f, 0.05f, 0.8025f, 0.95f), TextAnchor.MiddleCenter);
             _energyText = UIHelpers.LabelInRect(bar, "Energy", "", 30,
-                UIHelpers.Hex("#FFD166"), new Rect(0.8025f, 0.05f, 0.895f, 0.95f), TextAnchor.MiddleCenter);
-            // Inbox button, right of the energy chip (Patrick
+                UIHelpers.Hex("#FFD166"), new Rect(0.8025f, 0.05f, 0.845f, 0.95f), TextAnchor.MiddleCenter);
+            // Shop button, right of the energy chip (2026-11-30);
+            // the energy chip gave up its right edge for it.
+            _shopButton = UIHelpers.Button(bar, "Shop", "SHOP", 22,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var shopRt = _shopButton.GetComponent<RectTransform>();
+            shopRt.anchorMin = new Vector2(0.85f, 0.14f);
+            shopRt.anchorMax = new Vector2(0.9175f, 0.86f);
+            shopRt.offsetMin = Vector2.zero;
+            shopRt.offsetMax = Vector2.zero;
+            _shopButton.onClick.AddListener(() => OnShopClicked?.Invoke());
+            // Inbox button, right of the shop button (Patrick
             // 2026-11-15). The label carries the unread count when
             // there is one; Refresh keeps it current.
-            _inboxButton = UIHelpers.Button(bar, "Inbox", "INBOX", 26,
+            _inboxButton = UIHelpers.Button(bar, "Inbox", "INBOX", 22,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var inboxRt = _inboxButton.GetComponent<RectTransform>();
-            inboxRt.anchorMin = new Vector2(0.90f, 0.14f);
+            inboxRt.anchorMin = new Vector2(0.9225f, 0.14f);
             inboxRt.anchorMax = new Vector2(0.99f, 0.86f);
             inboxRt.offsetMin = Vector2.zero;
             inboxRt.offsetMax = Vector2.zero;

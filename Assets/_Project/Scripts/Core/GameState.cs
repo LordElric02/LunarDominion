@@ -251,6 +251,15 @@ namespace LunarDominion.Core
         // skipped. Same arming pattern as TutorialStep.
         public int IntroState = -1;
 
+        // Shop purchase limits (2026-11-30): the Starter
+        // Pack's once-per-account flag and the Daily Canister
+        // / War Chest stamps. Dates are local "yyyy-MM-dd"
+        // strings, the LastEnergyDate convention; "" = never
+        // bought. Old saves load the defaults = never bought.
+        public bool ShopStarterBought;
+        public string LastCanisterDate = "";
+        public string LastWarChestDate = "";
+
         /// <summary>The roster list for an army (created on first
         /// use). Null for an out-of-range army index.</summary>
         public List<OwnedUnit> GetRoster(int army)

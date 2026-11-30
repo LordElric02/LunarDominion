@@ -144,6 +144,9 @@ namespace LunarDominion.Save
         public int ResearchTourStep = -1;
         public int StarterHeroId;
         public int IntroState = -1;
+        public bool ShopStarterBought;
+        public string LastCanisterDate = "";
+        public string LastWarChestDate = "";
     }
 
     public class SaveService
@@ -289,7 +292,10 @@ namespace LunarDominion.Save
                 TutorialStep = state.TutorialStep,
                 ResearchTourStep = state.ResearchTourStep,
                 StarterHeroId = state.StarterHeroId,
-                IntroState = state.IntroState
+                IntroState = state.IntroState,
+                ShopStarterBought = state.ShopStarterBought,
+                LastCanisterDate = state.LastCanisterDate,
+                LastWarChestDate = state.LastWarChestDate
             };
             string json = JsonUtility.ToJson(data, true);
             string temp = SavePath + ".tmp";
@@ -349,7 +355,10 @@ namespace LunarDominion.Save
                     TutorialStep = data.TutorialStep,
                     ResearchTourStep = data.ResearchTourStep,
                     StarterHeroId = data.StarterHeroId,
-                    IntroState = data.IntroState
+                    IntroState = data.IntroState,
+                    ShopStarterBought = data.ShopStarterBought,
+                    LastCanisterDate = data.LastCanisterDate ?? "",
+                    LastWarChestDate = data.LastWarChestDate ?? ""
                 };
                 // Pre-ID saves adopt a lineage ID on first load;
                 // it persists with the next Save().
