@@ -410,6 +410,7 @@ namespace LunarDominion.UI
                             "And it never sleeps. It'll tick along even while you're away.",
                             "The Alloy Extractor pulls metal straight out of the ground.",
                             "Biomass, Alloy, Helium-3, Energy — those four numbers up top? That's your whole economy, Commander.",
+                            "See the INBOX button up top? Every report lands there — marches, fights, all of it. It's locked while we're on this walk; it'll be open once you're on your own.",
                             "Now, fair warning — these two are a trickle, not a river.",
                             "The real hauls are out on the surface. We'll get there."
                         }
