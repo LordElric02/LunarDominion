@@ -721,7 +721,6 @@ namespace LunarDominion.UI
         {
             var row = UIHelpers.Panel(_cardsContent, "TextRow", UIHelpers.Hex("#1A2436"),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -74f), new Vector2(contentW - 10f, -10f));
-            row.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
             var label = UIHelpers.LabelInRect(row, "Text", text, 23, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.02f, 0.05f, 0.98f, 0.95f), TextAnchor.MiddleLeft);
             label.verticalOverflow = VerticalWrapMode.Overflow;
