@@ -58,15 +58,15 @@ namespace LunarDominion.UI
             BuildFeatured(card);
             BuildSection(card, "ENERGY PACKS", 0.705f,
                 new[] { "energy_small", "energy_medium", "energy_large" },
-                0.615f);
-            BuildSection(card, "BUNDLES", 0.395f,
+                0.700f);
+            BuildSection(card, "BUNDLES", 0.402f,
                 new[] { "starter_pack", "expedition_bundle", "war_chest" },
-                0.305f);
+                0.397f);
 
             var footer = UIHelpers.LabelInRect(card, "Footer",
                 "Test build — purchases grant instantly while store checkout is being built. Energy lands in your reserve.",
                 16, new Color(0.62f, 0.70f, 0.80f),
-                new Rect(0.04f, 0.03f, 0.96f, 0.10f), TextAnchor.MiddleCenter);
+                new Rect(0.04f, 0.045f, 0.96f, 0.115f), TextAnchor.MiddleCenter);
             footer.verticalOverflow = VerticalWrapMode.Overflow;
 
             _root.SetActive(false);
@@ -115,8 +115,8 @@ namespace LunarDominion.UI
 
             for (int i = 0; i < productIds.Length; i++)
             {
-                float y1 = topRowY - i * 0.09f;
-                float y0 = y1 - 0.085f;
+                float y1 = topRowY - i * 0.088f;
+                float y0 = y1 - 0.082f;
                 var rowPanel = UIHelpers.Panel(card, "Row" + productIds[i],
                     UIHelpers.Hex("#0A1A30"),
                     new Vector2(0.04f, y0), new Vector2(0.96f, y1),
