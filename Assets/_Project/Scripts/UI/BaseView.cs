@@ -147,6 +147,7 @@ namespace LunarDominion.UI
         private const float CamDistDefault = 52f; // 2026-11-20, Patrick: pull the opening framing back until every building is in frame (was 40 from 2026-11-19, which still cropped the edge buildings; before that 21.35 = |(10,16,10)|, the tight Nexus framing)
         private const float CamDistMin = 7f;
         private const float CamDistMax = 64f;
+        private const float NexusFocusDist = 30f; // tour focus distance for the Nexus (2026-11-29): close enough to read as "move to the Nexus" against the 52 full-base default
         private float _camDist = CamDistDefault;
         private float _camDistTarget = CamDistDefault;
         private float _pinchPrevDist = -1f;
@@ -4887,6 +4888,23 @@ namespace LunarDominion.UI
                 Mathf.Clamp(p.x, -PanLimitX, PanLimitX), 0f,
                 Mathf.Clamp(p.z, -PanLimitZ, PanLimitZ));
             _panGliding = true;
+            // The Nexus sits at the base centre, where the camera
+            // already looks — a pan alone reads as no move at all
+            // (Patrick's tour video, 2026-11-29: "when Dr. Mbenga
+            // mentions the Nexus, move to the Nexus"). So a focus
+            // also sets the zoom: close on the Nexus, the full-base
+            // distance for every other building, which eases the
+            // camera back out as the tour moves on.
+            _camDistTarget = id == BuildingId.CommandNexus
+                ? NexusFocusDist : CamDistDefault;
+        }
+
+        // Tour focus released (tour finished or skipped): ease
+        // the zoom back to the full-base distance.
+        public void ClearFocus()
+        {
+            _panGliding = false;
+            _camDistTarget = CamDistDefault;
         }
 
         // Pan glide easing, same shape as TickZoom.

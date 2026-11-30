@@ -655,7 +655,13 @@ namespace LunarDominion.UI
             _chooser.SetActive(false);
             bool visible = step >= 0 && step <= LastBuiltStep;
             _dialogue.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                // Tour over (or not started): release the camera
+                // focus so the zoom eases back to the full base.
+                if (BaseView != null) BaseView.ClearFocus();
+                return;
+            }
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
