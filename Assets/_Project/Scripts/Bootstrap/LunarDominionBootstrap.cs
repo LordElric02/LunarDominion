@@ -186,6 +186,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _tutorialView.SetInboxEnabled = enabled => _topBar.SetInboxEnabled(enabled);
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
+            _tutorialView.SetHeroesGuidance = active => { if (_heroesView != null) _heroesView.TourGuidanceActive = active; };
             _tutorialView.SetMapGuidance = active => { if (_exteriorView != null) _exteriorView.TourGuidanceActive = active; };
             _tutorialView.SetMapReturnCue = active => { if (_exteriorView != null) _exteriorView.TourReturnCueActive = active; };
             _tutorialView.IsArmyOpen = () => _armyView != null && _armyView.IsShown;

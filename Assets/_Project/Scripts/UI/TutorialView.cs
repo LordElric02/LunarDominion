@@ -88,6 +88,7 @@ namespace LunarDominion.UI
         // its gold guide chevron (CHOOSE → ASSIGN → + →
         // CONFIRM); every other step turns it off.
         public System.Action<bool> SetArmyGuidance { get; set; }
+        public System.Action<bool> SetHeroesGuidance { get; set; }
 
         // Wired by Bootstrap to the ExteriorView: step 8
         // turns on its gold guide chevron (FIND → CAMP →
@@ -863,6 +864,7 @@ namespace LunarDominion.UI
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
+                if (SetHeroesGuidance != null) SetHeroesGuidance(false);
                 if (SetMapGuidance != null) SetMapGuidance(false);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
                 return;
@@ -874,6 +876,11 @@ namespace LunarDominion.UI
             // last job is pointing at BACK until the player
             // leaves the Army screen.
             if (SetArmyGuidance != null) SetArmyGuidance(step == 7 || step == 8);
+            // Step 10 keeps it too: step 9 ends the moment
+            // the piece is equipped, and the cue's last job
+            // is pointing at BACK on the Heroes screen
+            // until the player leaves it (the Army pattern).
+            if (SetHeroesGuidance != null) SetHeroesGuidance(step == 9 || step == 10);
             if (SetMapGuidance != null) SetMapGuidance(step == 8);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
             // The pick cannot be skipped — the grant is the

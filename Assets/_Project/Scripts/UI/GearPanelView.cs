@@ -153,6 +153,7 @@ namespace LunarDominion.UI
                 UIHelpers.Hex("#13294D"), UIHelpers.Hex("#BFE3F5"));
             Place(closeBtn, 0.87f, 0.915f, 0.97f, 0.985f);
             closeBtn.onClick.AddListener(Close);
+            _closeBtnRect = closeBtn.GetComponent<RectTransform>();
 
             // ---- Stage: slot columns + hero centre ----
             _slotsLeft = ColumnRoot("GearSlotsLeft", 0.035f, 0.115f);
@@ -268,6 +269,17 @@ namespace LunarDominion.UI
             scroll.viewport = listPanel.GetComponent<RectTransform>();
             scroll.content = _listContentRt;
 
+            _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron.raycastTarget = false;
+            _guideChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var ggrt = _guideChevron.GetComponent<RectTransform>();
+            ggrt.anchorMin = new Vector2(0.5f, 0.5f);
+            ggrt.anchorMax = new Vector2(0.5f, 0.5f);
+            ggrt.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron.gameObject.SetActive(false);
+
             _root.SetActive(false);
         }
 
@@ -362,6 +374,7 @@ namespace LunarDominion.UI
             BuildDetail(unit);
             SetButtonText(_scrapAll1, _scrapArmStar == 1 ? "TAP AGAIN TO CONFIRM" : "SCRAP ALL 1★");
             SetButtonText(_scrapAll2, _scrapArmStar == 2 ? "TAP AGAIN TO CONFIRM" : "SCRAP ALL ≤2★");
+            UpdateGuideTarget();
         }
 
         private void BuildHeroCentre(OwnedUnit unit)
@@ -491,6 +504,7 @@ namespace LunarDominion.UI
             for (int i = _listContent.transform.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(_listContent.transform.GetChild(i).gameObject);
             int heroId = (int)_hero.Id;
+            _firstFreeRowRect = null;
             var pieces = new List<GearPiece>();
             foreach (var p in Gear.Inventory)
             {
@@ -536,6 +550,7 @@ namespace LunarDominion.UI
                     piece.Id == _selectedPieceId ? UIHelpers.Hex("#1D3A5F") : UIHelpers.Hex("#122940"),
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
+                if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
                 rt.anchorMin = new Vector2(col == 0 ? 0f : 0.505f, 1f);
                 rt.anchorMax = new Vector2(col == 0 ? 0.495f : 1f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
@@ -704,6 +719,60 @@ namespace LunarDominion.UI
         }
 
         // ================= Actions =================
+
+        // ---- tour guidance (step 9) ----
+        // While the tour runs, a gold chevron points at the
+        // inventory piece to equip, then at EQUIP, and once
+        // the piece is worn, at CLOSE — the way out
+        // (Patrick 2026-11-30). The panel is not a
+        // MonoBehaviour: HeroesView calls TickGuide from
+        // its Update while the panel is open.
+        public bool TourGuidanceActive { get; set; }
+        private Text _guideChevron;
+        private RectTransform _guideAnchor;
+        private RectTransform _firstFreeRowRect;
+        private RectTransform _closeBtnRect;
+        private bool _guideFlipped;
+
+        private void UpdateGuideTarget()
+        {
+            _guideAnchor = null;
+            if (TourGuidanceActive && _root != null && _root.activeSelf && _hero != null && Gear != null)
+            {
+                var piece = _selectedPieceId > 0 ? Gear.Find(_selectedPieceId) : null;
+                if (piece != null && piece.EquippedHero == (int)_hero.Id)
+                    _guideAnchor = _closeBtnRect;
+                else if (piece != null && _equipBtn != null && _equipBtn.gameObject.activeSelf)
+                    _guideAnchor = _equipBtn.GetComponent<RectTransform>();
+                else if (piece == null)
+                    _guideAnchor = _firstFreeRowRect;
+            }
+            if (_guideChevron != null)
+                _guideChevron.gameObject.SetActive(_guideAnchor != null);
+        }
+
+        public void TickGuide()
+        {
+            if (_guideChevron == null || !_guideChevron.gameObject.activeSelf || _guideAnchor == null) return;
+            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            _guideChevron.transform.SetAsLastSibling();
+            var lp = parent.InverseTransformPoint(_guideAnchor.position);
+            float halfH = _guideAnchor.rect.height * 0.5f
+                * (_guideAnchor.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            // CLOSE sits in the panel's top strip, hard
+            // under the tour's top bar — the cue hangs
+            // below it and points up.
+            bool flip = _guideAnchor == _closeBtnRect;
+            if (flip != _guideFlipped)
+            {
+                _guideFlipped = flip;
+                _guideChevron.text = flip ? "▲" : "▼";
+            }
+            float yOff = flip ? -(halfH + 26f + bob) : (halfH + 30f + bob);
+            _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
+        }
 
         private void OnEquipClicked()
         {

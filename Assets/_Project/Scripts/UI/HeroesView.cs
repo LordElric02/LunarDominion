@@ -31,6 +31,80 @@ namespace LunarDominion.UI
         private GameObject _root;
 
         public bool IsShown { get { return _root != null && _root.activeSelf; } }
+
+        // ---- tour guidance (step 9: the gear equip beat) ----
+        // A gold chevron walks the player through it: the
+        // starter hero's name dot while another hero is on
+        // stage, then the GEAR button — and once the piece
+        // is equipped, BACK, the way out (Patrick
+        // 2026-11-30). Inside the gear panel the panel's
+        // own cue takes over (piece row, EQUIP, CLOSE).
+        private bool _tourGuidance;
+        private RectTransform _guideTarget;
+        private Text _guideChevron;
+        private RectTransform _starterDotRect;
+        private RectTransform _backRect;
+        private bool _guideFlipped;
+
+        public bool TourGuidanceActive
+        {
+            get { return _tourGuidance; }
+            set { _tourGuidance = value; UpdateGuideTarget(); }
+        }
+
+        private bool StarterEquipped()
+        {
+            var state = _controller != null ? _controller.State : null;
+            if (state == null || state.StarterHeroId == 0 || _controller.Gear == null) return false;
+            for (int s = 0; s < 6; s++)
+                if (_controller.Gear.EquippedPiece(state.StarterHeroId, (GearSlot)s) != null) return true;
+            return false;
+        }
+
+        private void UpdateGuideTarget()
+        {
+            _guideTarget = null;
+            if (_tourGuidance && _controller != null && _controller.State != null)
+            {
+                bool panelOpen = _gearPanel != null && _gearPanel.IsOpen;
+                if (!panelOpen)
+                {
+                    var state = _controller.State;
+                    if (StarterEquipped()) _guideTarget = _backRect;
+                    else if (_selectedDef == null || state.StarterHeroId == 0
+                        || (int)_selectedDef.Id != state.StarterHeroId)
+                        _guideTarget = _starterDotRect;
+                    else if (_gearButton != null && _gearButton.gameObject.activeSelf)
+                        _guideTarget = _gearButton.GetComponent<RectTransform>();
+                }
+            }
+            if (_guideChevron != null)
+                _guideChevron.gameObject.SetActive(_guideTarget != null);
+        }
+
+        private void Update()
+        {
+            if (_gearPanel != null && _gearPanel.IsOpen) _gearPanel.TickGuide();
+            if (_guideChevron == null || !_guideChevron.gameObject.activeSelf || _guideTarget == null) return;
+            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            _guideChevron.transform.SetAsLastSibling();
+            var lp = parent.InverseTransformPoint(_guideTarget.position);
+            float halfH = _guideTarget.rect.height * 0.5f
+                * (_guideTarget.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            // BACK sits in the panel's top strip, hard under
+            // the tour's top bar — the cue hangs below it
+            // and points up, same as the Army screen.
+            bool flip = _guideTarget == _backRect;
+            if (flip != _guideFlipped)
+            {
+                _guideFlipped = flip;
+                _guideChevron.text = flip ? "▲" : "▼";
+            }
+            float yOff = flip ? -(halfH + 26f + bob) : (halfH + 30f + bob);
+            _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
+        }
         private Text _summaryText;
         private List<UnitDefinition> _heroes = new List<UnitDefinition>();
         private int _selectedIndex;
@@ -93,6 +167,7 @@ namespace LunarDominion.UI
             backRt.offsetMin = Vector2.zero;
             backRt.offsetMax = Vector2.zero;
             backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
+            _backRect = backRt;
 
             BuildStage();
             BuildDetails();
@@ -103,6 +178,17 @@ namespace LunarDominion.UI
             // this panel) and is closed by Hide().
             _gearPanel = new GearPanelView();
             _gearPanel.Build(canvas.gameObject, _controller, Refresh);
+
+            _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron.raycastTarget = false;
+            _guideChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var grt = _guideChevron.GetComponent<RectTransform>();
+            grt.anchorMin = new Vector2(0.5f, 0.5f);
+            grt.anchorMax = new Vector2(0.5f, 0.5f);
+            grt.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron.gameObject.SetActive(false);
             _root.SetActive(false);
         }
 
@@ -227,7 +313,11 @@ namespace LunarDominion.UI
             gearRt.offsetMax = Vector2.zero;
             _gearButton.onClick.AddListener(() =>
             {
-                if (_selectedDef != null && _gearPanel != null) _gearPanel.Open(_selectedDef);
+                if (_selectedDef != null && _gearPanel != null)
+                {
+                    _gearPanel.TourGuidanceActive = _tourGuidance;
+                    _gearPanel.Open(_selectedDef);
+                }
             });
             _recruitButton = UIHelpers.Button(details, "RecruitButton", "RECRUIT", 22,
                 UIHelpers.Hex("#2E7D32"), Color.white);
@@ -269,6 +359,7 @@ namespace LunarDominion.UI
                 Destroy(_dotsContent.transform.GetChild(i).gameObject);
             _dotSquares.Clear();
             _dotNames.Clear();
+            _starterDotRect = null;
             const float entryW = 168f;
             float totalW = _heroes.Count * entryW;
             for (int i = 0; i < _heroes.Count; i++)
@@ -295,6 +386,10 @@ namespace LunarDominion.UI
                 nm.raycastTarget = false;
                 _dotNames.Add(nm);
                 entry.onClick.AddListener(() => SelectHero(idx));
+                if (_controller != null && _controller.State != null
+                    && _controller.State.StarterHeroId != 0
+                    && (int)_heroes[i].Id == _controller.State.StarterHeroId)
+                    _starterDotRect = ert;
             }
         }
 
@@ -418,6 +513,8 @@ namespace LunarDominion.UI
                 _dotSquares[i].color = on ? UIHelpers.Hex("#37C8F0") : UIHelpers.Hex("#2E4A6B");
                 _dotNames[i].color = on ? Color.white : UIHelpers.Hex("#8FA3B8");
             }
+
+            UpdateGuideTarget();
         }
 
         private void RebuildSkillChips(UnitDefinition def)
