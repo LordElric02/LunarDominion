@@ -111,6 +111,7 @@ namespace LunarDominion.UI
         private GameObject _portraitZone;
         private Text _nameText;
         private Text _lineText;
+        private AudioSource _voice;
         private Text _tapHint;
         private Button _skipButton;
         private GameObject _chooser;
@@ -286,6 +287,11 @@ namespace LunarDominion.UI
                 new Color(0.10f, 0.20f, 0.38f, 1f), Color.white);
             Place(_skipButton, 0.905f, 0.72f, 0.992f, 0.95f);
             _skipButton.onClick.AddListener(OnSkip);
+            // Mbenga's voice (Patrick 2026-11-30): one
+            // AudioSource for the whole tour; PlayLineVoice
+            // swaps the clip per displayed line.
+            _voice = gameObject.AddComponent<AudioSource>();
+            _voice.playOnAwake = false;
 
             _dialogue.SetActive(false);
         }
@@ -866,6 +872,7 @@ namespace LunarDominion.UI
                 // Tour over (or not started): release the camera
                 // focus so the zoom eases back to the full base,
                 // and the INBOX button is live again.
+                StopVoice();
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
@@ -1013,6 +1020,28 @@ namespace LunarDominion.UI
             _lineText.text = lines[_lineIndex];
             _tapHint.gameObject.SetActive(true);
             if (_phase == Phase.Lines) FocusForLine(_shownStep, _lineIndex);
+            PlayLineVoice();
+        }
+
+        // Voice clips live in Resources/Audio/Tour, named
+        // s{step}_{l|a}{index} for the Lines / AfterLines
+        // arrays (Patrick picked the voice 2026-11-30).
+        // A missing clip (e.g. the pack not installed)
+        // simply leaves the line unvoiced.
+        private void PlayLineVoice()
+        {
+            if (_voice == null) return;
+            string path = "Audio/Tour/s" + _shownStep.ToString("00")
+                + (_phase == Phase.After ? "_a" : "_l") + _lineIndex.ToString("00");
+            var clip = Resources.Load<AudioClip>(path);
+            if (clip == null) { StopVoice(); return; }
+            _voice.clip = clip;
+            _voice.Play();
+        }
+
+        private void StopVoice()
+        {
+            if (_voice != null && _voice.isPlaying) _voice.Stop();
         }
 
         private void OnAdvance()
@@ -1025,6 +1054,7 @@ namespace LunarDominion.UI
                 if (_lineIndex < def.Lines.Length) { ShowLine(); return; }
                 if (def.Kind == StepKind.Tap) { NextStep(); return; }
                 _phase = Phase.Objective;
+                StopVoice();
                 _tapHint.gameObject.SetActive(false);
                 if (def.Kind == StepKind.Action)
                 {
