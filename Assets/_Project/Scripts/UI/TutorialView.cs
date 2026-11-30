@@ -66,6 +66,13 @@ namespace LunarDominion.UI
         /// it).</summary>
         public System.Func<bool> IsMapOpen { get; set; }
 
+        // Screen-open probes for the bottom-menu cues
+        // (Bootstrap-wired, like IsMapOpen).
+        public System.Func<bool> IsArmyOpen { get; set; }
+        public System.Func<bool> IsHeroesOpen { get; set; }
+
+        private Text _navChevron;
+
         /// <summary>The bottom nav (set by Bootstrap); each
         /// step locks the tabs its lesson does not need
         /// (2026-11-29, Patrick).</summary>
@@ -87,6 +94,11 @@ namespace LunarDominion.UI
         // Tier 1 → the camp → Send Army 1 → the tracker
         // row); every other step turns it off.
         public System.Action<bool> SetMapGuidance { get; set; }
+
+        // Wired by Bootstrap to the ExteriorView: step 9
+        // turns on its BASE return cue (Army 1 home from
+        // the camp → head back to Base).
+        public System.Action<bool> SetMapReturnCue { get; set; }
 
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
@@ -666,6 +678,10 @@ namespace LunarDominion.UI
                         return "▸ Army 1 is on the march — tap its row on the right to ride along. The fight is automatic.";
                     return "▸ Follow the gold arrow: tap a tier-1 camp — the skull-marked sites — then send Army 1.";
                 case 9:
+                    if (MapOpen())
+                        return MarchKind(0) != -99
+                            ? "▸ Army 1 is on its way home — give it a moment."
+                            : "▸ Army 1 is back — tap BASE, bottom left, to head home.";
                     var starterDef = state.StarterHeroId != 0
                         ? _controller.UnitDefinitions.Find(d => d.Id == (UnitId)state.StarterHeroId) : null;
                     string officer = starterDef != null ? starterDef.DisplayName : "your officer";
@@ -718,12 +734,60 @@ namespace LunarDominion.UI
             }
         }
 
+        private void EnsureNavChevron()
+        {
+            if (_navChevron != null || _root == null) return;
+            _navChevron = UIHelpers.LabelInRect(_root, "NavGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _navChevron.raycastTarget = false;
+            _navChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _navChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var rt = _navChevron.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(70f, 50f);
+            _navChevron.gameObject.SetActive(false);
+        }
+
+        // Bottom-menu cues (Patrick 2026-11-30): when the
+        // script names a bottom-menu item, the gold chevron
+        // sits over it — the MENU pill while the bar is shut,
+        // the tab itself once it opens. It clears the moment
+        // the named screen is actually open.
+        private void UpdateNavCue(int step)
+        {
+            RectTransform target = null;
+            if (Nav != null)
+            {
+                NavTab? want = null;
+                if (step == 7 && (IsArmyOpen == null || !IsArmyOpen())) want = NavTab.Army;
+                else if ((step == 8 || step == 10) && !MapOpen()) want = NavTab.Map;
+                else if (step == 9 && (IsHeroesOpen == null || !IsHeroesOpen())) want = NavTab.Heroes;
+                if (want.HasValue)
+                    target = Nav.IsBarOpen ? Nav.TabRect(want.Value)
+                        : (Nav.IsPillVisible ? Nav.MenuPillRect : null);
+            }
+            EnsureNavChevron();
+            if (_navChevron == null) return;
+            _navChevron.gameObject.SetActive(target != null);
+            if (target == null) return;
+            _navChevron.transform.SetAsLastSibling();
+            var parent = _navChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            var lp = parent.InverseTransformPoint(target.position);
+            float yOff = target.rect.height * 0.5f
+                * (target.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y))
+                + 30f + Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            _navChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
+        }
+
         private void Update()
         {
             if (_controller == null || _controller.State == null) return;
             int step = _controller.State.TutorialStep;
             if (step != _shownStep) EnterStep(step);
             UpdatePointer(step);
+            UpdateNavCue(step);
 
             bool visible = step >= 0 && step <= LastBuiltStep;
             _dialogue.SetActive(visible);
@@ -788,6 +852,7 @@ namespace LunarDominion.UI
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetMapGuidance != null) SetMapGuidance(false);
+                if (SetMapReturnCue != null) SetMapReturnCue(false);
                 return;
             }
             // While the tour runs the INBOX stays shut; the
@@ -798,6 +863,7 @@ namespace LunarDominion.UI
             // leaves the Army screen.
             if (SetArmyGuidance != null) SetArmyGuidance(step == 7 || step == 8);
             if (SetMapGuidance != null) SetMapGuidance(step == 8);
+            if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);

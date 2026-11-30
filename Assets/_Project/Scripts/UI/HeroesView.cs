@@ -29,6 +29,8 @@ namespace LunarDominion.UI
     public class HeroesView : MonoBehaviour
     {
         private GameObject _root;
+
+        public bool IsShown { get { return _root != null && _root.activeSelf; } }
         private Text _summaryText;
         private List<UnitDefinition> _heroes = new List<UnitDefinition>();
         private int _selectedIndex;

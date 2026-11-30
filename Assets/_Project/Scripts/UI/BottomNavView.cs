@@ -55,6 +55,24 @@ namespace LunarDominion.UI
             if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
         }
 
+        // Tour cues (Patrick 2026-11-30): when the script
+        // names a bottom-menu item, the guide chevron sits
+        // over it — the tab itself while the bar is open,
+        // the MENU pill while it is shut.
+        public RectTransform TabRect(NavTab tab)
+        {
+            var btn = _tabButtons[(int)tab];
+            return btn != null ? btn.GetComponent<RectTransform>() : null;
+        }
+
+        public RectTransform MenuPillRect
+        {
+            get { return _toggleRoot != null ? _toggleRoot.GetComponent<RectTransform>() : null; }
+        }
+
+        public bool IsBarOpen { get { return _userOpen && !_suppressed; } }
+        public bool IsPillVisible { get { return !_suppressed; } }
+
         public void Build(Canvas canvas)
         {
             var safe = SafeArea.Get(canvas);

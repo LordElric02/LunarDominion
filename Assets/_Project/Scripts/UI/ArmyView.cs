@@ -107,6 +107,8 @@ namespace LunarDominion.UI
             set { _tourGuidance = value; UpdateGuideTarget(); }
         }
 
+        public bool IsShown { get { return _root != null && _root.activeSelf; } }
+
         private GameController _controller;
         private readonly Dictionary<UnitId, UnitDefinition> _defs = new Dictionary<UnitId, UnitDefinition>();
 

@@ -2261,7 +2261,14 @@ namespace LunarDominion.UI
             _guideAtSite = false;
             if (_tourGuidance && _visible)
             {
-                if (_marching != null && _marching.Length > 0 && _marching[0] && _followSlot != 0)
+                bool marching0 = _marching != null && _marching.Length > 0 && _marching[0];
+                if (marching0) _guideSent = true;
+                // Army 1 home again and no arena fight
+                // running: the excursion is over — release
+                // the latch so a lost camp can be retried
+                // through the whole flow again.
+                if (_guideSent && !marching0 && !_arenaCameraActive) _guideSent = false;
+                if (marching0 && _followSlot != 0)
                 {
                     for (int r = 0; r < _marchRows.Length; r++)
                     {
@@ -2273,15 +2280,35 @@ namespace LunarDominion.UI
                         }
                     }
                 }
-                if (_guideTarget == null && SendButtonProvider != null)
-                    _guideTarget = SendButtonProvider();
-                if (_guideTarget == null)
+                // After the send, the FIND chain is done
+                // (Patrick 2026-11-30: the FIND cue stayed
+                // up for the whole return march). While the
+                // latch holds, only the tracker row is cued.
+                if (!_guideSent)
                 {
-                    if (_campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
-                    else if (_searchCategory == SearchCategory.Tier1 && _searchIndex >= 0
-                        && _searchIndex < _searchMatches.Count) _guideAtSite = true;
-                    else if (_findBarOpen) _guideTarget = _campChipRect;
-                    else _guideTarget = _findBtnRect;
+                    if (_guideTarget == null && SendButtonProvider != null)
+                        _guideTarget = SendButtonProvider();
+                    if (_guideTarget == null)
+                    {
+                        if (_campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
+                        else if (_searchCategory == SearchCategory.Tier1 && _searchIndex >= 0
+                            && _searchIndex < _searchMatches.Count) _guideAtSite = true;
+                        else if (_findBarOpen) _guideTarget = _campChipRect;
+                        else _guideTarget = _findBtnRect;
+                    }
+                }
+            }
+            // Step 9's return cue: Army 1 is back from the
+            // camp — point at BASE so the player heads back
+            // for the gear beat (Patrick 2026-11-30).
+            if (_tourReturnCue && _visible)
+            {
+                bool out0 = _marching != null && _marching.Length > 0 && _marching[0];
+                bool farm0 = _farmLabels != null && _farmLabels.Length > 0 && _farmLabels[0] != null;
+                if (!out0 && !farm0)
+                {
+                    _guideTarget = _baseBtnRect;
+                    _guideAtSite = false;
                 }
             }
             if (_guideChevron == null) return;
@@ -4161,7 +4188,23 @@ namespace LunarDominion.UI
         public bool TourGuidanceActive
         {
             get { return _tourGuidance; }
-            set { _tourGuidance = value; }
+            set { _tourGuidance = value; if (!value) _guideSent = false; }
+        }
+
+        // Set once Army 1 has been sent: the FIND chain is
+        // done, only the tracker row is cued until the army
+        // is home again (see UpdateGuide).
+        private bool _guideSent;
+        private RectTransform _baseBtnRect;
+
+        // Step 9's return cue (Patrick 2026-11-30): once
+        // Army 1 is back from the camp, point at BASE.
+        private bool _tourReturnCue;
+
+        public bool TourReturnCueActive
+        {
+            get { return _tourReturnCue; }
+            set { _tourReturnCue = value; }
         }
         private readonly bool[] _nodeOccupied = new bool[18];
         private readonly bool[] _nodeHidden = new bool[18];
@@ -4259,6 +4302,7 @@ namespace LunarDominion.UI
             brt.offsetMin = Vector2.zero;
             brt.offsetMax = Vector2.zero;
             baseBtn.onClick.AddListener(() => OnBackToBaseClicked?.Invoke());
+            _baseBtnRect = brt;
 
             _findBar = UIHelpers.Panel(canvas.gameObject, "FindBar", barColor,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
