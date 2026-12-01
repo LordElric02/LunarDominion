@@ -281,6 +281,7 @@ namespace LunarDominion.UI
             public Text NameText;
             public Text SubText;
             public Button Button;
+            public Outline Frame;
         }
 
         // Hero figure colours (match the picker rows): Reyes cyan-blue,
@@ -1336,7 +1337,14 @@ namespace LunarDominion.UI
                 slotRt.offsetMin = Vector2.zero;
                 slotRt.offsetMax = Vector2.zero;
                 var bg = slotGo.AddComponent<Image>();
-                bg.color = UIHelpers.Hex("#0D1830");
+                // Translucent fill + a very thin border
+                // (Patrick 2026-11-30): the backdrop art
+                // shows through the slots; the outline
+                // keeps them defined against it.
+                bg.color = new Color(0.051f, 0.094f, 0.188f, 0.30f);
+                var frame = slotGo.AddComponent<Outline>();
+                frame.effectColor = new Color(0.18f, 0.35f, 0.52f, 0.85f);
+                frame.effectDistance = new Vector2(1.5f, 1.5f);
                 var btn = slotGo.AddComponent<Button>();
                 btn.targetGraphic = bg;
                 var portrait = AddRawImageInRect(slotGo, "Portrait", new Rect(0.28f, 0.46f, 0.72f, 0.94f));
@@ -1347,7 +1355,7 @@ namespace LunarDominion.UI
                 var subText = UIHelpers.LabelInRect(slotGo, "Sub", "", 16, UIHelpers.Hex("#9FB6CC"),
                     new Rect(0.02f, 0.02f, 0.98f, 0.22f), TextAnchor.MiddleCenter);
                 subText.raycastTarget = false;
-                var slot = new TeamSlot { Root = slotGo, BgImage = bg, Portrait = portrait, NameText = nameText, SubText = subText, Button = btn };
+                var slot = new TeamSlot { Root = slotGo, BgImage = bg, Portrait = portrait, NameText = nameText, SubText = subText, Button = btn, Frame = frame };
                 btn.onClick.AddListener(() => OnSlotClicked(slotIndex));
                 _teamSlots.Add(slot);
             }
@@ -1375,7 +1383,8 @@ namespace LunarDominion.UI
                 if (slot.Root == null) continue;
                 if (i >= cap)
                 {
-                    slot.BgImage.color = UIHelpers.Hex("#0A1322");
+                    slot.BgImage.color = new Color(0.039f, 0.075f, 0.133f, 0.30f);
+                    if (slot.Frame != null) slot.Frame.effectColor = new Color(0.14f, 0.20f, 0.29f, 0.8f);
                     slot.Portrait.texture = null;
                     slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
                     slot.NameText.text = "LOCKED";
@@ -1392,7 +1401,8 @@ namespace LunarDominion.UI
                     if (hero != null && def != null)
                     {
                         filled = true;
-                        slot.BgImage.color = UIHelpers.Hex("#12314A");
+                        slot.BgImage.color = new Color(0.070f, 0.192f, 0.290f, 0.38f);
+                        if (slot.Frame != null) slot.Frame.effectColor = new Color(0.216f, 0.784f, 0.851f, 0.95f);
                         var tex = HeroPortraitTexture(hero.Id);
                         slot.Portrait.texture = tex;
                         slot.Portrait.color = tex != null ? Color.white : HeroColorFor(hero.Id);
@@ -1402,7 +1412,8 @@ namespace LunarDominion.UI
                 }
                 if (!filled)
                 {
-                    slot.BgImage.color = UIHelpers.Hex("#0D1830");
+                    slot.BgImage.color = new Color(0.051f, 0.094f, 0.188f, 0.30f);
+                    if (slot.Frame != null) slot.Frame.effectColor = new Color(0.18f, 0.35f, 0.52f, 0.85f);
                     slot.Portrait.texture = null;
                     slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
                     slot.NameText.text = "EMPTY SLOT";
