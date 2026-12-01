@@ -56,6 +56,7 @@ namespace LunarDominion.UI
 
         private static Sprite _ringSprite;
         private static Sprite _discSprite;
+        private static Sprite _glowSprite;
 
         public bool IsOpen => _root != null && _root.activeSelf;
 
@@ -116,6 +117,49 @@ namespace LunarDominion.UI
             return _discSprite;
         }
 
+        // A soft radial glow (bright centre fading out) laid
+        // behind icons and the portrait so the dark gear art
+        // lifts off its plate — the reference screens Patrick
+        // likes all back their items with light. White here;
+        // the tint/alpha rides on the Image colour.
+        private static Sprite GlowSprite()
+        {
+            if (_glowSprite != null) return _glowSprite;
+            const int s = 128;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            var px = new Color[s * s];
+            float c = (s - 1) / 2f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                    float a = Mathf.Clamp01(1f - d);
+                    px[y * s + x] = new Color(1f, 1f, 1f, a * a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _glowSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            return _glowSprite;
+        }
+
+        // One glow layer filling (most of) a parent rect.
+        private static void AddGlow(GameObject parent, Rect anchors, Color color)
+        {
+            var go = new GameObject("Glow", typeof(RectTransform));
+            go.transform.SetParent(parent.transform, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = GlowSprite();
+            img.color = color;
+            img.raycastTarget = false;
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(anchors.x, anchors.y);
+            rt.anchorMax = new Vector2(anchors.width, anchors.height);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
         private static Texture2D HeroPortraitTexture(UnitId id)
         {
             string path;
@@ -158,6 +202,15 @@ namespace LunarDominion.UI
             // ---- Stage: slot columns + hero centre ----
             _slotsLeft = ColumnRoot("GearSlotsLeft", 0.035f, 0.115f);
             _slotsRight = ColumnRoot("GearSlotsRight", 0.495f, 0.575f);
+
+            // Stage light (2026-11-30): a halo behind the ring
+            // plus a flat lit "floor" ellipse under the portrait,
+            // the two light shapes the reference hero screens use
+            // to make the centre figure pop.
+            AddGlow(_root, new Rect(0.180f, 0.530f, 0.430f, 0.920f),
+                new Color(0.30f, 0.70f, 0.95f, 0.38f));
+            AddGlow(_root, new Rect(0.165f, 0.495f, 0.445f, 0.605f),
+                new Color(0.30f, 0.75f, 1.00f, 0.30f));
 
             var ringGo = new GameObject("HeroRing", typeof(RectTransform));
             ringGo.transform.SetParent(_root.transform, false);
@@ -427,7 +480,7 @@ namespace LunarDominion.UI
                 var slot = (GearSlot)s;
                 var piece = Gear.EquippedPiece(heroId, slot);
                 bool selected = piece != null && piece.Id == _selectedPieceId;
-                Color frame = piece == null ? UIHelpers.Hex("#2E7CC4")
+                Color frame = piece == null ? UIHelpers.Hex("#4A9BE0")
                     : selected ? UIHelpers.Hex("#FFD54A")
                     : UIHelpers.Hex("#37E0C8");
                 var btn = UIHelpers.Button(columnRoot, "Slot" + slot, "", 18, frame, UIHelpers.Hex("#E8F4FF"));
@@ -439,9 +492,16 @@ namespace LunarDominion.UI
                 rt.offsetMin = new Vector2(2f, 4f);
                 rt.offsetMax = new Vector2(-2f, -4f);
 
-                var plate = UIHelpers.Panel(btn.gameObject, "Plate", UIHelpers.Hex("#0D2142"),
+                var plate = UIHelpers.Panel(btn.gameObject, "Plate", UIHelpers.Hex("#1B3A5F"),
                     Vector2.zero, Vector2.one, new Vector2(3f, 3f), new Vector2(-3f, -3f));
                 plate.GetComponent<Image>().raycastTarget = false;
+
+                // Back the icon with light so the dark gear art
+                // reads at a glance (Patrick 2026-11-30).
+                AddGlow(plate, new Rect(0.02f, 0.08f, 0.98f, 0.99f),
+                    piece != null
+                        ? new Color(0.45f, 0.85f, 1.00f, 0.50f)
+                        : new Color(0.35f, 0.55f, 0.85f, 0.30f));
 
                 var tex = Resources.Load<Texture2D>($"Textures/Gear/{slot}");
                 if (tex != null)
@@ -451,7 +511,7 @@ namespace LunarDominion.UI
                     var raw = iconGo.AddComponent<RawImage>();
                     raw.texture = tex;
                     raw.raycastTarget = false;
-                    if (piece == null) raw.color = new Color(1f, 1f, 1f, 0.35f);
+                    if (piece == null) raw.color = new Color(1f, 1f, 1f, 0.65f);
                     var iconRt = iconGo.GetComponent<RectTransform>();
                     iconRt.anchorMin = new Vector2(0.16f, 0.24f);
                     iconRt.anchorMax = new Vector2(0.84f, 0.94f);
@@ -547,7 +607,7 @@ namespace LunarDominion.UI
                 int col = i % 2;
                 int row = i / 2;
                 var rowBtn = UIHelpers.Button(_listContent, "Piece" + piece.Id, "", 22,
-                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#1D3A5F") : UIHelpers.Hex("#122940"),
+                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#2A4E7A") : UIHelpers.Hex("#1A3450"),
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
                 if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
@@ -561,6 +621,8 @@ namespace LunarDominion.UI
                     ?? Resources.Load<Texture2D>($"Textures/Gear/{(GearSlot)piece.Slot}");
                 if (iconTex != null)
                 {
+                    AddGlow(rowBtn.gameObject, new Rect(0.0f, 0.02f, 0.145f, 0.98f),
+                        new Color(0.40f, 0.80f, 1.00f, 0.35f));
                     var iconGo = new GameObject("Icon", typeof(RectTransform));
                     iconGo.transform.SetParent(rowBtn.transform, false);
                     var raw = iconGo.AddComponent<RawImage>();
