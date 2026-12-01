@@ -262,6 +262,8 @@ namespace LunarDominion.UI
             public Transform Fill;
             public Material FillMaterial;
             public GameObject Shield;
+            public TextMesh StatusDebuff;
+            public TextMesh StatusBuff;
         }
 
         private class HeroRow
@@ -3103,6 +3105,12 @@ namespace LunarDominion.UI
             if (Camera.main != null)
                 lvGo.transform.rotation = Camera.main.transform.rotation;
 
+            // Status tags (Patrick 2026-11-30): two
+            // TextMesh lines under the bar — debuffs in
+            // red, buffs in teal — refreshed with the bar.
+            var statusDebuff = MakeBarTag(root, "BarStatusDebuff", -0.40f, UIHelpers.Hex("#FF8A80"));
+            var statusBuff = MakeBarTag(root, "BarStatusBuff", -0.76f, UIHelpers.Hex("#4FE3C1"));
+
             _turnBars.Add(new TurnHeroBar
             {
                 Root = root,
@@ -3110,7 +3118,35 @@ namespace LunarDominion.UI
                 Fill = fill.transform,
                 FillMaterial = fillRenderer.material,
                 Shield = shield,
+                StatusDebuff = statusDebuff,
+                StatusBuff = statusBuff,
             });
+        }
+
+        // One centred status line in the level tag's
+        // recipe; starts hidden, RefreshTurnBar fills it.
+        private static TextMesh MakeBarTag(GameObject parent, string name, float y, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = new Vector3(0f, y, -0.05f);
+            var t = go.AddComponent<TextMesh>();
+            t.text = "";
+            t.fontSize = 64;
+            t.characterSize = 0.09f;
+            t.anchor = TextAnchor.MiddleCenter;
+            t.alignment = TextAlignment.Center;
+            t.fontStyle = FontStyle.Bold;
+            t.color = color;
+            if (Camera.main != null)
+                go.transform.rotation = Camera.main.transform.rotation;
+            go.SetActive(false);
+            return t;
+        }
+
+        private static string JoinStatusTag(string line, string tag)
+        {
+            return line.Length == 0 ? tag : line + " · " + tag;
         }
 
         private void RefreshTurnBar(int index, TurnHeroState hero)
@@ -3136,6 +3172,34 @@ namespace LunarDominion.UI
                 float sw = 2.04f * Mathf.Clamp01((float)hero.Shield / hero.MaxHp);
                 bar.Shield.transform.localScale = new Vector3(Mathf.Max(0.001f, sw), 0.20f, 0.04f);
                 bar.Shield.transform.localPosition = new Vector3(-(2.04f - sw) / 2f, 0f, -0.07f);
+            }
+            // Status tags: debuffs red, buffs teal, each
+            // with its rounds remaining (Patrick
+            // 2026-11-30). The buff line rides directly
+            // under the bar when no debuff line shows.
+            if (bar.StatusDebuff != null)
+            {
+                string line = "";
+                if (hero.AtkDownRounds > 0) line = JoinStatusTag(line, "▼ATK " + hero.AtkDownRounds);
+                if (hero.DefDownRounds > 0) line = JoinStatusTag(line, "▼DEF " + hero.DefDownRounds);
+                if (hero.SpdDownRounds > 0) line = JoinStatusTag(line, "▼SPD " + hero.SpdDownRounds);
+                bar.StatusDebuff.text = line;
+                bar.StatusDebuff.gameObject.SetActive(line.Length > 0 && hero.Alive);
+            }
+            if (bar.StatusBuff != null)
+            {
+                string line = "";
+                if (hero.AtkBuffRounds > 0) line = JoinStatusTag(line, "▲ATK " + hero.AtkBuffRounds);
+                int defBuff = Mathf.Max(hero.DefBuffRounds, hero.WardDefBuffRounds);
+                if (defBuff > 0) line = JoinStatusTag(line, "▲DEF " + defBuff);
+                bar.StatusBuff.text = line;
+                bool show = line.Length > 0 && hero.Alive;
+                bar.StatusBuff.gameObject.SetActive(show);
+                if (show)
+                {
+                    bool debuffShown = bar.StatusDebuff != null && bar.StatusDebuff.gameObject.activeSelf;
+                    bar.StatusBuff.transform.localPosition = new Vector3(0f, debuffShown ? -0.76f : -0.40f, -0.05f);
+                }
             }
         }
 
