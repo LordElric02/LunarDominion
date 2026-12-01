@@ -1174,7 +1174,7 @@ namespace LunarDominion.UI
                 new Vector2(0, 0f), new Vector2(1, 0.45f), Vector2.zero, Vector2.zero);
             _bottomRt = _bottomGo.GetComponent<RectTransform>();
             _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 30, Color.white,
-                new Rect(0.04f, 0.66f, 0.96f, 0.98f), TextAnchor.UpperLeft);
+                new Rect(0.04f, 0.74f, 0.96f, 0.98f), TextAnchor.UpperLeft);
             // The full result (outcome + reward + XP pool + a
             // line per hero) runs ~10 lines — more than the
             // rect fits at full size, which clipped the XP
@@ -1214,7 +1214,7 @@ namespace LunarDominion.UI
             scrollGo.transform.SetParent(parent.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0.02f, 0.16f);
-            scrollRt.anchorMax = new Vector2(0.30f, 0.64f);
+            scrollRt.anchorMax = new Vector2(0.30f, 0.72f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -1277,7 +1277,7 @@ namespace LunarDominion.UI
             _teamSlotsGo.transform.SetParent(parent.transform, false);
             var rootRt = _teamSlotsGo.AddComponent<RectTransform>();
             rootRt.anchorMin = new Vector2(0.32f, 0.16f);
-            rootRt.anchorMax = new Vector2(0.98f, 0.64f);
+            rootRt.anchorMax = new Vector2(0.98f, 0.72f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
             var title = UIHelpers.LabelInRect(_teamSlotsGo, "TeamTitle", "FIGHT TEAM", 20, UIHelpers.Hex("#9FB6CC"),
@@ -4193,6 +4193,7 @@ namespace LunarDominion.UI
 
         private bool _decided;
         private bool _owned;
+        private bool _forwarding;
         private Vector2 _start;
         private GameObject _ghost;
         private RectTransform _ghostRt;
@@ -4202,11 +4203,21 @@ namespace LunarDominion.UI
         {
             _decided = false;
             _owned = false;
+            _forwarding = false;
             _start = eventData.position;
         }
 
         public void OnDrag(PointerEventData eventData)
         {
+            // This component sits on the card, so it wins
+            // the drag ahead of the roster's ScrollRect —
+            // vertical gestures are forwarded to the scroll
+            // by hand, or the list could never scroll.
+            if (_forwarding)
+            {
+                if (Scroll != null) Scroll.OnDrag(eventData);
+                return;
+            }
             if (!_decided)
             {
                 Vector2 d = eventData.position - _start;
@@ -4218,6 +4229,16 @@ namespace LunarDominion.UI
                     if (Scroll != null) Scroll.enabled = false;
                     MakeGhost(eventData);
                 }
+                else
+                {
+                    _forwarding = true;
+                    if (Scroll != null)
+                    {
+                        Scroll.OnBeginDrag(eventData);
+                        Scroll.OnDrag(eventData);
+                    }
+                }
+                return;
             }
             if (_owned && _ghostRt != null && _canvas != null)
             {
@@ -4231,6 +4252,12 @@ namespace LunarDominion.UI
 
         public void OnEndDrag(PointerEventData eventData)
         {
+            if (_forwarding)
+            {
+                _forwarding = false;
+                if (Scroll != null) Scroll.OnEndDrag(eventData);
+                return;
+            }
             bool wasOwned = _owned;
             if (wasOwned && DropAttempt != null)
                 DropAttempt(HeroIndex, eventData.position, eventData.pressEventCamera);
