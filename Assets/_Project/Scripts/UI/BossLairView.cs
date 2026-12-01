@@ -1470,7 +1470,7 @@ namespace LunarDominion.UI
                         slot.Portrait.texture = tex;
                         slot.Portrait.color = tex != null ? Color.white : HeroColorFor(hero.Id);
                         slot.NameText.text = def.DisplayName;
-                        slot.SubText.text = "";
+                        slot.SubText.text = "Lv " + hero.Level;
                     }
                 }
                 if (!filled)
@@ -1802,6 +1802,16 @@ namespace LunarDominion.UI
                 var portraitBase = tex != null ? Color.white : HeroColorFor(hero.Id);
                 if (tex != null) portrait.texture = tex;
                 portrait.color = portraitBase;
+                // Level chip on the portrait's top-left
+                // corner (Patrick 2026-11-30), matching
+                // the portrait medallion badge elsewhere.
+                var chip = UIHelpers.Panel(cardGo, "LevelChip", new Color(0.03f, 0.05f, 0.09f, 0.88f),
+                    new Vector2(0.345f, 0.755f), new Vector2(0.53f, 0.945f), Vector2.zero, Vector2.zero);
+                var chipImg = chip.GetComponent<Image>();
+                if (chipImg != null) chipImg.raycastTarget = false;
+                var chipText = UIHelpers.LabelInRect(chip, "Level", "Lv " + hero.Level, 14, Color.white,
+                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                chipText.raycastTarget = false;
                 var cardButton = cardGo.AddComponent<Button>();
                 cardButton.targetGraphic = cardImg;
                 var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = null, StatsText = null, ToggleButton = cardButton, RowImage = cardImg, Portrait = portrait, PortraitBase = portraitBase };
