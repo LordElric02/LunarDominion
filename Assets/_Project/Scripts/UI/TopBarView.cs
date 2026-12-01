@@ -396,7 +396,12 @@ namespace LunarDominion.UI
             if (_nameText != null)
             {
                 int level = _controller.PlayerLevel != null ? _controller.PlayerLevel.Level() : 0;
-                _nameText.text = $"{s.EffectiveUsername} ({level})";
+                // DEV kit code (Patrick 2026-11-30): while a
+                // lair test kit is active, the name carries
+                // its stage so it's visible at a glance.
+                _nameText.text = BossLairView.DevKitStage > 0
+                    ? $"{s.EffectiveUsername} ({level}) [DEV {BossLairView.DevKitStage}]"
+                    : $"{s.EffectiveUsername} ({level})";
             }
             if (_inboxButton != null)
             {

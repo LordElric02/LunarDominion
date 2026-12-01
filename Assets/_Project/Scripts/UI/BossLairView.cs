@@ -51,6 +51,11 @@ namespace LunarDominion.UI
         // BossLevelDefeated + 1, capped at 15). Defeating a level
         // unlocks the next; the boss never vanishes.
         private int _selectedBossLevel = 1;
+        // DEV test kit (Patrick 2026-11-30): the ladder
+        // stage a calibrated gear template is active for,
+        // 0 = off. Static so the TopBar can show the code
+        // next to the username; session-only, never saved.
+        public static int DevKitStage;
         private Button _prevLevelButton;
         private Button _nextLevelButton;
 
@@ -65,6 +70,7 @@ namespace LunarDominion.UI
         private Text _resultText;
         private Button _fightButton;
         private Button _closeButton;
+        private Button _devKitButton;
         private GameObject _heroRowsContent;
         private readonly List<HeroRow> _heroRows = new List<HeroRow>();
         private readonly List<int> _selectedHeroIndices = new List<int>();
@@ -1269,6 +1275,19 @@ namespace LunarDominion.UI
             closeRt.offsetMax = Vector2.zero;
             _closeButton.onClick.AddListener(() => OnCloseClicked?.Invoke());
 
+            // DEV kit toggle (Patrick 2026-11-30): equips
+            // the picked team with the calibrated template
+            // for the selected level (see DevKit). Sits in
+            // the free strip left of the FIGHT button.
+            _devKitButton = UIHelpers.Button(_bottomGo, "DevKitButton", "", 16,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var devKitRt = _devKitButton.GetComponent<RectTransform>();
+            devKitRt.anchorMin = new Vector2(0.02f, 0.02f);
+            devKitRt.anchorMax = new Vector2(0.20f, 0.14f);
+            devKitRt.offsetMin = Vector2.zero;
+            devKitRt.offsetMax = Vector2.zero;
+            _devKitButton.onClick.AddListener(OnDevKitClicked);
+
             BuildFightHud();
             BuildTurnUi();
         }
@@ -1668,8 +1687,30 @@ namespace LunarDominion.UI
             }
         }
 
+        // DEV kit toggle: equip the calibrated template
+        // for the currently selected level, or clear it.
+        // The TopBar name code updates via NotifyChanged.
+        private void OnDevKitClicked()
+        {
+            DevKitStage = DevKitStage > 0 ? 0 : _selectedBossLevel;
+            RefreshDevKitButton();
+            if (_controller != null) _controller.NotifyChanged();
+        }
+
+        private void RefreshDevKitButton()
+        {
+            if (_devKitButton == null) return;
+            bool on = DevKitStage > 0;
+            var label = _devKitButton.GetComponentInChildren<Text>();
+            if (label != null)
+                label.text = on ? $"DEV KIT {DevKitStage}: ON" : $"DEV KIT FOR LV {_selectedBossLevel}";
+            var img = _devKitButton.GetComponent<Image>();
+            if (img != null) img.color = on ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#1A2436");
+        }
+
         private void RefreshBossInfo()
         {
+            RefreshDevKitButton();
             var boss = BossEncounter();
             if (boss == null)
             {
@@ -3046,9 +3087,15 @@ namespace LunarDominion.UI
                 // camps and the Heroes menu use) — and Speed /
                 // ACC / RES ride along for the turn order and
                 // the escalation's debuff math.
-                var gearBonuses = _controller.Gear != null
-                    ? _controller.Gear.TotalBonuses((int)member.Definition.Id)
-                    : GearBonuses.None;
+                // DEV kit (Patrick 2026-11-30): while a kit
+                // is active its calibrated template REPLACES
+                // the hero's real gear bonuses for this
+                // fight — inventory and save untouched.
+                var gearBonuses = DevKitStage > 0
+                    ? DevKit.For(DevKitStage, member.Definition.Id)
+                    : _controller.Gear != null
+                        ? _controller.Gear.TotalBonuses((int)member.Definition.Id)
+                        : GearBonuses.None;
                 GearService.ApplyBonuses(gearBonuses, ref maxHp, ref atk, ref def);
                 heroes.Add(new TurnHeroState
                 {
