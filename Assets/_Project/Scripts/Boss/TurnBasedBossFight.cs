@@ -1458,7 +1458,14 @@ namespace LunarDominion.Boss
             AddLog($"ROCKET BARRAGE on {target.Name}!");
             SfxDirector.Play(SfxClip.Sweep);
             OnChanged?.Invoke();
-            if (Director != null) Director.PlayShot(BossShot.BossCharge);
+            // Wide shot, not the BossCharge close-up
+            // (Patrick 2026-12-01): the barrage is a bolt
+            // crossing the arena from the boss's pods to
+            // the marked hero — the close-up parked on the
+            // boss cropped the flight and the impact out.
+            // SkillWide keeps the boss and the whole team
+            // in frame for it.
+            if (Director != null) Director.PlayShot(BossShot.SkillWide);
             SetPose(0f, 0f, 30f);
             yield return new WaitForSeconds(0.35f);
             StartCoroutine(BoltRoutine(_bossRoot.position + Vector3.up * 9.5f,
