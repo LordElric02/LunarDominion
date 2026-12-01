@@ -399,9 +399,15 @@ namespace LunarDominion.UI
                 // DEV kit code (Patrick 2026-11-30): while a
                 // lair test kit is active, the name carries
                 // its stage so it's visible at a glance.
+                // Release-gated (2026-12-01): the [DEV n]
+                // form exists only in Editor / dev builds.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 _nameText.text = BossLairView.DevKitStage > 0
                     ? $"{s.EffectiveUsername} ({level}) [DEV {BossLairView.DevKitStage}]"
                     : $"{s.EffectiveUsername} ({level})";
+#else
+                _nameText.text = $"{s.EffectiveUsername} ({level})";
+#endif
             }
             if (_inboxButton != null)
             {

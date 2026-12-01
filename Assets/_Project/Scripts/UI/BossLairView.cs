@@ -55,7 +55,11 @@ namespace LunarDominion.UI
         // stage a calibrated gear template is active for,
         // 0 = off. Static so the TopBar can show the code
         // next to the username; session-only, never saved.
+        // Release-gated (Patrick 2026-12-01): the kit exists
+        // only in the Editor and development builds.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         public static int DevKitStage;
+#endif
         private Button _prevLevelButton;
         private Button _nextLevelButton;
 
@@ -70,7 +74,9 @@ namespace LunarDominion.UI
         private Text _resultText;
         private Button _fightButton;
         private Button _closeButton;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private Button _devKitButton;
+#endif
         private GameObject _heroRowsContent;
         private readonly List<HeroRow> _heroRows = new List<HeroRow>();
         private readonly List<int> _selectedHeroIndices = new List<int>();
@@ -1279,6 +1285,9 @@ namespace LunarDominion.UI
             // the picked team with the calibrated template
             // for the selected level (see DevKit). Sits in
             // the free strip left of the FIGHT button.
+            // Release-gated (2026-12-01): never built in a
+            // release build.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             _devKitButton = UIHelpers.Button(_bottomGo, "DevKitButton", "", 16,
                 UIHelpers.Hex("#1A2436"), Color.white);
             var devKitRt = _devKitButton.GetComponent<RectTransform>();
@@ -1287,6 +1296,7 @@ namespace LunarDominion.UI
             devKitRt.offsetMin = Vector2.zero;
             devKitRt.offsetMax = Vector2.zero;
             _devKitButton.onClick.AddListener(OnDevKitClicked);
+#endif
 
             BuildFightHud();
             BuildTurnUi();
@@ -1691,6 +1701,7 @@ namespace LunarDominion.UI
             }
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         // DEV kit toggle: equip the calibrated template
         // for the currently selected level, or clear it.
         // The TopBar name code updates via NotifyChanged.
@@ -1711,10 +1722,27 @@ namespace LunarDominion.UI
             var img = _devKitButton.GetComponent<Image>();
             if (img != null) img.color = on ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#1A2436");
         }
+#endif
+
+        // The gear bonuses a hero fights with in the turn
+        // fight: the real gear total, except while a DEV
+        // kit is active (Editor / development builds only),
+        // when the kit's calibrated template replaces it.
+        private GearBonuses BonusesForHero(UnitId id)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (DevKitStage > 0) return DevKit.For(DevKitStage, id);
+#endif
+            return _controller.Gear != null
+                ? _controller.Gear.TotalBonuses((int)id)
+                : GearBonuses.None;
+        }
 
         private void RefreshBossInfo()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             RefreshDevKitButton();
+#endif
             var boss = BossEncounter();
             if (boss == null)
             {
@@ -3095,11 +3123,8 @@ namespace LunarDominion.UI
                 // is active its calibrated template REPLACES
                 // the hero's real gear bonuses for this
                 // fight — inventory and save untouched.
-                var gearBonuses = DevKitStage > 0
-                    ? DevKit.For(DevKitStage, member.Definition.Id)
-                    : _controller.Gear != null
-                        ? _controller.Gear.TotalBonuses((int)member.Definition.Id)
-                        : GearBonuses.None;
+                // (BonusesForHero holds the gate.)
+                var gearBonuses = BonusesForHero(member.Definition.Id);
                 GearService.ApplyBonuses(gearBonuses, ref maxHp, ref atk, ref def);
                 heroes.Add(new TurnHeroState
                 {

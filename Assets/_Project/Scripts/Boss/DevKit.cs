@@ -1,3 +1,7 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+// DEV-only (release gating, Patrick 2026-12-01): this whole
+// file compiles out of release builds — no kit data ships
+// in a store binary.
 using System;
 using LunarDominion.Core;
 using LunarDominion.Gear;
@@ -108,3 +112,4 @@ namespace LunarDominion.Boss
         }
     }
 }
+#endif

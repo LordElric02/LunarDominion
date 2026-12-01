@@ -4,9 +4,11 @@ using UnityEngine.UI;
 
 namespace LunarDominion.UI
 {
-    /// <summary>Development HUD / test menu. Visible only when the DEV toggle
-    /// is tapped, and the toggle itself is only created in the Editor or a
-    /// development build — it never appears in a release build.</summary>
+    /// <summary>Development HUD / test menu. The whole HUD —
+    /// toggle and panel alike — is only built in the Editor or a
+    /// development build; a release build compiles Build() to a
+    /// no-op, so none of it ships (release gating, Patrick
+    /// 2026-12-01).</summary>
     public class DevHUDView : MonoBehaviour
     {
         private GameObject _root;
@@ -31,7 +33,6 @@ namespace LunarDominion.UI
             trt.offsetMin = new Vector2(10f + safe.Left, -(140f + safe.Top + 54f));
             trt.offsetMax = new Vector2(140f + safe.Left, -(140f + safe.Top + 6f));
             toggle.onClick.AddListener(() => _root.SetActive(!_root.activeSelf));
-#endif
             _root = UIHelpers.Panel(canvas.gameObject, "DevHUD", UIHelpers.Hex("#222222"),
                 new Vector2(0.05f, 0.55f), new Vector2(0.95f, 0.88f), Vector2.zero, Vector2.zero);
             var title = UIHelpers.LabelInRect(_root, "Title", "DEV — Test menu", 32, Color.white,
@@ -51,6 +52,7 @@ namespace LunarDominion.UI
             AddButton("Reset save (new game)", 0.147f, () => { _controller.ResetGame(); _controller.SaveGame(); });
             AddButton("Save now", 0.049f, () => _controller.SaveGame());
             _root.SetActive(false);
+#endif
         }
 
         private void AddButton(string label, float yMin, System.Action action)
