@@ -21,6 +21,10 @@ namespace LunarDominion.UI
         private Text _energyText;
         private Button _inboxButton;
         private Button _shopButton;
+        private GameObject _inboxBadge;
+        private Text _inboxBadgeText;
+        private bool _inboxHasIcon;
+        private static Sprite _discSprite;
         private GameController _controller;
 
         // Inbox (2026-11-15): the button sits right of the energy
@@ -144,6 +148,9 @@ namespace LunarDominion.UI
             shopRt.offsetMin = Vector2.zero;
             shopRt.offsetMax = Vector2.zero;
             _shopButton.onClick.AddListener(() => OnShopClicked?.Invoke());
+            // Storefront icon (Patrick's pick, 2026-11-30)
+            // replaces the SHOP text when installed.
+            AddButtonIcon(_shopButton, "Textures/ShopIcon");
             // Inbox button, right of the shop button (Patrick
             // 2026-11-15). The label carries the unread count when
             // there is one; Refresh keeps it current.
@@ -155,8 +162,78 @@ namespace LunarDominion.UI
             inboxRt.offsetMin = Vector2.zero;
             inboxRt.offsetMax = Vector2.zero;
             _inboxButton.onClick.AddListener(() => OnInboxClicked?.Invoke());
+            // Silver-envelope icon (Patrick's pick,
+            // 2026-11-30) replaces the INBOX text when
+            // installed; the unread count moves to a red
+            // disc badge on the button's top-right corner.
+            _inboxHasIcon = AddButtonIcon(_inboxButton, "Textures/InboxIcon");
+            if (_inboxHasIcon)
+            {
+                _inboxBadge = new GameObject("InboxBadge");
+                _inboxBadge.transform.SetParent(_inboxButton.transform, false);
+                var badgeRt = _inboxBadge.AddComponent<RectTransform>();
+                badgeRt.anchorMin = new Vector2(0.78f, 0.52f);
+                badgeRt.anchorMax = new Vector2(1.02f, 1.10f);
+                badgeRt.offsetMin = Vector2.zero;
+                badgeRt.offsetMax = Vector2.zero;
+                var badgeImg = _inboxBadge.AddComponent<Image>();
+                badgeImg.sprite = DiscSprite();
+                badgeImg.color = UIHelpers.Hex("#D32F2F");
+                badgeImg.raycastTarget = false;
+                _inboxBadgeText = UIHelpers.LabelInRect(_inboxBadge, "Count", "", 17, Color.white,
+                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                _inboxBadgeText.raycastTarget = false;
+                _inboxBadge.SetActive(false);
+            }
             BuildNameEditor(canvas);
             Refresh();
+        }
+
+        // Puts a square icon on a TopBar button and blanks
+        // its text label. Returns false when the texture
+        // is not installed — the button then keeps its
+        // text, so a code-only pull is always safe.
+        private static bool AddButtonIcon(Button button, string resourcePath)
+        {
+            var tex = Resources.Load<Texture2D>(resourcePath);
+            if (tex == null) return false;
+            var iconGo = new GameObject("Icon");
+            iconGo.transform.SetParent(button.transform, false);
+            var rt = iconGo.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.30f, 0.06f);
+            rt.anchorMax = new Vector2(0.70f, 0.94f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = iconGo.AddComponent<RawImage>();
+            img.texture = tex;
+            img.raycastTarget = false;
+            var label = button.GetComponentInChildren<Text>();
+            if (label != null) label.text = "";
+            return true;
+        }
+
+        // A soft-edged white disc sprite (tinted red for
+        // the unread badge), generated once.
+        private static Sprite DiscSprite()
+        {
+            if (_discSprite != null) return _discSprite;
+            int size = 48;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            float r = size * 0.5f - 1f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(r, r));
+                    byte a = (byte)Mathf.Clamp((r - d) * 255f, 0f, 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            _discSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _discSprite;
         }
 
         // The name editor: a centred card over a dim backdrop,
@@ -318,8 +395,21 @@ namespace LunarDominion.UI
             if (_inboxButton != null)
             {
                 int unread = UnreadCountProvider != null ? UnreadCountProvider() : 0;
-                var t = _inboxButton.GetComponentInChildren<Text>();
-                if (t != null) t.text = unread > 0 ? $"INBOX ({unread})" : "INBOX";
+                if (_inboxHasIcon)
+                {
+                    // Icon mode: the count rides the badge.
+                    if (_inboxBadge != null)
+                    {
+                        _inboxBadge.SetActive(unread > 0);
+                        if (_inboxBadgeText != null)
+                            _inboxBadgeText.text = unread > 0 ? unread.ToString() : "";
+                    }
+                }
+                else
+                {
+                    var t = _inboxButton.GetComponentInChildren<Text>();
+                    if (t != null) t.text = unread > 0 ? $"INBOX ({unread})" : "INBOX";
+                }
                 var img = _inboxButton.GetComponent<Image>();
                 if (img != null) img.color = unread > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#2A3B52");
             }
