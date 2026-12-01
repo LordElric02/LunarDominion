@@ -1578,10 +1578,10 @@ namespace LunarDominion.UI
             _selectedHeroIndices.Clear();
             _resultText.text = "";
             SetResultGear(null);
-            // Open on the highest unlocked level (the frontier) — the
-            // player can step back to an earlier level with < if they
-            // want to re-fight it.
-            _selectedBossLevel = HighestUnlockedBossLevel();
+            // Open on the last victory stage (Patrick
+            // 2026-11-30) — the player steps forward to
+            // the frontier with > when they're ready.
+            _selectedBossLevel = LastVictoryBossLevel();
             _root.SetActive(true);
             SuppressNav(true);
             // Hero selection is menu-only: the 3D scene stays
@@ -1715,6 +1715,16 @@ namespace LunarDominion.UI
             int defeated = _controller != null && _controller.State != null
                 ? _controller.State.BossLevelDefeated : 0;
             return Math.Max(1, Math.Min(defeated + 1, EncounterCatalog.MaxBossLevel));
+        }
+
+        // Where the picker resumes (Patrick 2026-11-30):
+        // the highest stage actually beaten — 1 when the
+        // ladder is untouched.
+        private int LastVictoryBossLevel()
+        {
+            int defeated = _controller != null && _controller.State != null
+                ? _controller.State.BossLevelDefeated : 0;
+            return Math.Max(1, Math.Min(defeated, EncounterCatalog.MaxBossLevel));
         }
 
         private void ChangeBossLevel(int delta)
@@ -2122,8 +2132,9 @@ namespace LunarDominion.UI
             {
                 _controller.State.BossLevelDefeated = _selectedBossLevel;
                 _controller.SaveGame();
-                // Step up to the newly unlocked level for the next fight.
-                _selectedBossLevel = HighestUnlockedBossLevel();
+                // Stay on the stage just beaten for the
+                // next fight (Patrick 2026-11-30).
+                _selectedBossLevel = LastVictoryBossLevel();
             }
             ShowResult(result);
             RefreshHeroRows();
@@ -2388,11 +2399,12 @@ namespace LunarDominion.UI
             SetSelectMode(true);
             _fighting = false;
             // Boss ladder: a victory at the frontier unlocks the
-            // next level (same rule as the turn-based path).
+            // next level (same rule as the turn-based path);
+            // the picker stays on the stage just beaten.
             if (result.Victory && _selectedBossLevel > _controller.State.BossLevelDefeated)
             {
                 _controller.State.BossLevelDefeated = _selectedBossLevel;
-                _selectedBossLevel = HighestUnlockedBossLevel();
+                _selectedBossLevel = LastVictoryBossLevel();
             }
             _controller.SaveGame();
             _controller.NotifyChanged();
@@ -3825,11 +3837,12 @@ namespace LunarDominion.UI
             SetSelectMode(true);
             _fighting = false;
             // Boss ladder: a victory at the frontier unlocks the
-            // next level (same rule as the other fight paths).
+            // next level (same rule as the other fight paths);
+            // the picker stays on the stage just beaten.
             if (result.Victory && _selectedBossLevel > _controller.State.BossLevelDefeated)
             {
                 _controller.State.BossLevelDefeated = _selectedBossLevel;
-                _selectedBossLevel = HighestUnlockedBossLevel();
+                _selectedBossLevel = LastVictoryBossLevel();
             }
             _controller.SaveGame();
             _controller.NotifyChanged();
