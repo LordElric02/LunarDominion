@@ -2673,7 +2673,7 @@ namespace LunarDominion.UI
                 hitArea.transform.localPosition = new Vector3(0f, 1.6f, 0f);
                 var hitCollider = hitArea.AddComponent<BoxCollider>();
                 hitCollider.size = new Vector3(2.4f, 3.4f, 2.4f);
-                BuildTurnBar(fig);
+                BuildTurnBar(fig, member.Unit.Level);
                 float hpMult = 1f, atkMult = 1f, defMult = 1f;
                 if (_controller.Research != null)
                     _controller.Research.ClassMultipliers(member.Definition.Class, out hpMult, out atkMult, out defMult);
@@ -2713,7 +2713,7 @@ namespace LunarDominion.UI
         // Parented to the scene, not the figure, so it stays
         // level when a hero lunges or falls; Update() keeps it
         // hovering over the figure.
-        private void BuildTurnBar(GameObject fig)
+        private void BuildTurnBar(GameObject fig, int level)
         {
             var root = new GameObject("HeroBar");
             root.transform.SetParent(_sceneRoot.transform, false);
@@ -2746,6 +2746,23 @@ namespace LunarDominion.UI
             if (shieldCol != null) Destroy(shieldCol);
             SetColor(shield.GetComponent<Renderer>(), UIHelpers.Hex("#B3E5FC"));
             shield.SetActive(false);
+
+            // Level tag (Patrick 2026-11-30): "Lv N" sitting
+            // just left of the bar, same TextMesh recipe as the
+            // damage numbers (built-in font, nothing strippable).
+            var lvGo = new GameObject("BarLevel");
+            lvGo.transform.SetParent(root.transform, false);
+            lvGo.transform.localPosition = new Vector3(-1.28f, 0f, -0.05f);
+            var lvText = lvGo.AddComponent<TextMesh>();
+            lvText.text = "Lv " + level;
+            lvText.fontSize = 64;
+            lvText.characterSize = 0.30f;
+            lvText.anchor = TextAnchor.MiddleRight;
+            lvText.alignment = TextAlignment.Right;
+            lvText.fontStyle = FontStyle.Bold;
+            lvText.color = UIHelpers.Hex("#BFE3F5");
+            if (Camera.main != null)
+                lvGo.transform.rotation = Camera.main.transform.rotation;
 
             _turnBars.Add(new TurnHeroBar
             {
