@@ -1360,7 +1360,7 @@ namespace LunarDominion.UI
                         slot.Portrait.texture = tex;
                         slot.Portrait.color = tex != null ? Color.white : HeroColorFor(hero.Id);
                         slot.NameText.text = def.DisplayName;
-                        slot.SubText.text = $"Lv {hero.Level}  •  {def.Class}";
+                        slot.SubText.text = "";
                     }
                 }
                 if (!filled)
@@ -1673,21 +1673,18 @@ namespace LunarDominion.UI
                 var cardRt = cardGo.GetComponent<RectTransform>();
                 cardRt.anchorMin = Vector2.zero;
                 cardRt.anchorMax = Vector2.one;
-                var portrait = AddRawImageInRect(cardGo, "Portrait", new Rect(0.02f, 0.08f, 0.30f, 0.92f));
+                // Portrait only on the card (Patrick
+                // 2026-11-30): no name or stats text — the
+                // picked hero's NAME shows in their team
+                // slot instead.
+                var portrait = AddRawImageInRect(cardGo, "Portrait", new Rect(0.34f, 0.05f, 0.66f, 0.95f));
                 portrait.raycastTarget = false;
                 var tex = HeroPortraitTexture(hero.Id);
                 if (tex != null) portrait.texture = tex;
                 else portrait.color = HeroColorFor(hero.Id);
-                var nameText = UIHelpers.LabelInRect(cardGo, "Name", def.DisplayName, 20, Color.white,
-                    new Rect(0.33f, 0.55f, 0.97f, 0.97f));
-                nameText.raycastTarget = false;
-                var statsText = UIHelpers.LabelInRect(cardGo, "Stats",
-                    $"Lv {hero.Level}  •  {def.Class}\nHP {def.BaseHealth}  ATK {def.BaseAttack}  DEF {def.BaseDefense}", 17, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(0.33f, 0.04f, 0.97f, 0.52f));
-                statsText.raycastTarget = false;
                 var cardButton = cardGo.AddComponent<Button>();
                 cardButton.targetGraphic = cardImg;
-                var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = nameText, StatsText = statsText, ToggleButton = cardButton, RowImage = cardImg };
+                var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = null, StatsText = null, ToggleButton = cardButton, RowImage = cardImg };
                 cardButton.onClick.AddListener(() => OnHeroCardClicked(row));
                 var drag = cardGo.AddComponent<LairHeroDrag>();
                 drag.HeroIndex = heroIndex;
