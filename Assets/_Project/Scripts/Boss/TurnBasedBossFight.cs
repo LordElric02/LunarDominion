@@ -1468,8 +1468,27 @@ namespace LunarDominion.Boss
             if (Director != null) Director.PlayShot(BossShot.SkillWide);
             SetPose(0f, 0f, 30f);
             yield return new WaitForSeconds(0.35f);
-            StartCoroutine(BoltRoutine(_bossRoot.position + Vector3.up * 9.5f,
-                FigureChest(target.Figure.transform), new Color(1f, 0.6f, 0.15f), 0.16f));
+            // A volley, not a beam (Patrick 2026-12-01):
+            // the old single BoltRoutine read as a laser.
+            // Seven thick rockets ripple out of the pods,
+            // arc across the arena and burst on the marked
+            // hero; the damage lands as they arrive.
+            Vector3 chest = FigureChest(target.Figure.transform);
+            Vector3 pod = _bossRoot.position + Vector3.up * 9.5f;
+            Vector3 right = _bossRoot.right;
+            right.y = 0f;
+            if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+            right.Normalize();
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 origin = pod + right * ((i - 3) * 0.9f)
+                    + Vector3.up * ((i % 2) * 0.6f);
+                Vector3 aim = chest + new Vector3((i % 3 - 1) * 0.35f,
+                    (i % 2) * 0.35f, 0f);
+                StartCoroutine(RocketFlightRoutine(origin, aim));
+                yield return new WaitForSeconds(0.07f);
+            }
+            yield return new WaitForSeconds(0.42f);
             int atk = Mathf.RoundToInt(BossEffAtk * BarrageAtkMult);
             int dmg = CombatService.Damage(atk, target.EffDef,
                 UnitClass.Mechanized, target.Class, BossLevel, target.Level);
@@ -1477,6 +1496,75 @@ namespace LunarDominion.Boss
             AddShake(0.3f);
             SetPose(0f, 0f, 0f);
             yield return new WaitForSeconds(0.15f);
+        }
+
+        // One rocket of the barrage volley: a thick glowing
+        // slug that arcs from the boss's pods to the target
+        // over ~0.45 s and bursts on arrival.
+        private IEnumerator RocketFlightRoutine(Vector3 from, Vector3 to)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "TurnRocket";
+            Destroy(go.GetComponent<Collider>());
+            var rend = go.GetComponent<Renderer>();
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null)
+            {
+                var mat = new Material(lit);
+                var color = new Color(1f, 0.62f, 0.18f);
+                mat.color = color;
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 2.4f);
+                rend.material = mat;
+            }
+            go.transform.localScale = new Vector3(0.34f, 0.34f, 1.5f);
+            Vector3 mid = (from + to) / 2f + Vector3.up * 5.5f;
+            float t = 0f;
+            const float dur = 0.45f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float p = Mathf.Clamp01(t / dur);
+                Vector3 a = Vector3.Lerp(from, mid, p);
+                Vector3 b = Vector3.Lerp(mid, to, p);
+                go.transform.position = Vector3.Lerp(a, b, p);
+                Vector3 tangent = b - a;
+                if (tangent.sqrMagnitude > 0.001f)
+                    go.transform.rotation = Quaternion.LookRotation(tangent.normalized, Vector3.up);
+                yield return null;
+            }
+            go.transform.position = to;
+            Destroy(go);
+            StartCoroutine(RocketImpactRoutine(to));
+        }
+
+        // The burst where a rocket lands: a fast-expanding
+        // emissive sphere, gone in ~0.16 s.
+        private IEnumerator RocketImpactRoutine(Vector3 at)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "TurnRocketImpact";
+            Destroy(go.GetComponent<Collider>());
+            var rend = go.GetComponent<Renderer>();
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null)
+            {
+                var mat = new Material(lit);
+                var color = new Color(1f, 0.55f, 0.15f);
+                mat.color = color;
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 3f);
+                rend.material = mat;
+            }
+            go.transform.position = at;
+            float t = 0f;
+            const float dur = 0.16f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float s = Mathf.Lerp(0.6f, 2.2f, Mathf.Clamp01(t / dur));
+                go.transform.localScale = new Vector3(s, s, s);
+                yield return null;
+            }
+            Destroy(go);
         }
 
         private IEnumerator BossBasicRoutine()
