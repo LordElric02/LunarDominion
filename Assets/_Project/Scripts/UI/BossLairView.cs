@@ -3952,7 +3952,7 @@ namespace LunarDominion.UI
             if (_turnOrderText != null)
             {
                 var order = _turnFight.GetTurnOrder();
-                var orderSb = new System.Text.StringBuilder($"R{_turnFight.Round} — Order: ");
+                var orderSb = new System.Text.StringBuilder($"R{_turnFight.Round}/{TurnBasedBossFight.MaxRounds} — Order: ");
                 for (int i = 0; i < order.Count; i++)
                 {
                     var entry = order[i];
@@ -3962,6 +3962,15 @@ namespace LunarDominion.UI
                     else if (entry.Done) orderSb.Append($"<color=#607D8B>{entryLabel}</color>");
                     else orderSb.Append(entryLabel);
                 }
+                // Rounds-left countdown (Patrick 2026-12-01):
+                // the 20-round cap used to arrive unannounced —
+                // from round 17 the line ends with the rounds
+                // remaining, and round 20 is flagged FINAL.
+                int roundsLeft = TurnBasedBossFight.MaxRounds - _turnFight.Round;
+                if (!_turnFight.Finished && roundsLeft <= 0)
+                    orderSb.Append("   <color=#FF5252><b>FINAL ROUND</b></color>");
+                else if (!_turnFight.Finished && roundsLeft <= 3)
+                    orderSb.Append($"   <color=#FFB74D><b>{roundsLeft} round{(roundsLeft == 1 ? "" : "s")} left</b></color>");
                 _turnOrderText.text = orderSb.ToString();
             }
             if (_turnFight.SlamCharged) ShowWarning("⚠ SEISMIC SLAM INCOMING");
