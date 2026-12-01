@@ -1224,7 +1224,7 @@ namespace LunarDominion.UI
                 _bottomGo.GetComponent<Image>().color = new Color(0.051f, 0.078f, 0.125f, 0.82f);
             _bottomRt = _bottomGo.GetComponent<RectTransform>();
             _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 30, Color.white,
-                new Rect(0.04f, 0.74f, 0.96f, 0.98f), TextAnchor.UpperCenter);
+                new Rect(0.04f, 0.64f, 0.96f, 0.88f), TextAnchor.UpperCenter);
             // The full result (outcome + reward + XP pool + a
             // line per hero) runs ~10 lines — more than the
             // rect fits at full size, which clipped the XP
@@ -1242,8 +1242,8 @@ namespace LunarDominion.UI
             _resultGearRow = new GameObject("ResultGearRow");
             _resultGearRow.transform.SetParent(_bottomGo.transform, false);
             var gearRowRt = _resultGearRow.AddComponent<RectTransform>();
-            gearRowRt.anchorMin = new Vector2(0.30f, 0.745f);
-            gearRowRt.anchorMax = new Vector2(0.70f, 0.80f);
+            gearRowRt.anchorMin = new Vector2(0.30f, 0.645f);
+            gearRowRt.anchorMax = new Vector2(0.70f, 0.70f);
             gearRowRt.offsetMin = Vector2.zero;
             gearRowRt.offsetMax = Vector2.zero;
             _resultGearIcon = AddRawImageInRect(_resultGearRow, "GearIcon", new Rect(0.335f, 0.06f, 0.415f, 0.94f));
@@ -1297,8 +1297,12 @@ namespace LunarDominion.UI
             var scrollGo = new GameObject("HeroRowsScroll");
             scrollGo.transform.SetParent(parent.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
-            scrollRt.anchorMin = new Vector2(0.02f, 0.16f);
-            scrollRt.anchorMax = new Vector2(0.30f, 0.72f);
+            // Content pushed toward the bottom of the
+            // screen (Patrick 2026-12-01): the rail, team
+            // slots, result text and gear row all sit
+            // 0.10 lower than the original layout.
+            scrollRt.anchorMin = new Vector2(0.02f, 0.06f);
+            scrollRt.anchorMax = new Vector2(0.30f, 0.62f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -1362,8 +1366,8 @@ namespace LunarDominion.UI
             _teamSlotsGo = new GameObject("TeamSlots");
             _teamSlotsGo.transform.SetParent(parent.transform, false);
             var rootRt = _teamSlotsGo.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.32f, 0.16f);
-            rootRt.anchorMax = new Vector2(0.98f, 0.72f);
+            rootRt.anchorMin = new Vector2(0.32f, 0.06f);
+            rootRt.anchorMax = new Vector2(0.98f, 0.62f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
             var title = UIHelpers.LabelInRect(_teamSlotsGo, "TeamTitle", "FIGHT TEAM", 20, UIHelpers.Hex("#9FB6CC"),
