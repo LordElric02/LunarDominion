@@ -1213,7 +1213,7 @@ namespace LunarDominion.UI
                 _bottomGo.GetComponent<Image>().color = new Color(0.051f, 0.078f, 0.125f, 0.82f);
             _bottomRt = _bottomGo.GetComponent<RectTransform>();
             _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 30, Color.white,
-                new Rect(0.04f, 0.74f, 0.96f, 0.98f), TextAnchor.UpperLeft);
+                new Rect(0.04f, 0.74f, 0.96f, 0.98f), TextAnchor.UpperCenter);
             // The full result (outcome + reward + XP pool + a
             // line per hero) runs ~10 lines — more than the
             // rect fits at full size, which clipped the XP
@@ -3754,6 +3754,10 @@ namespace LunarDominion.UI
             int nl = text.IndexOf('\n');
             string first = nl >= 0 ? text.Substring(0, nl).TrimEnd('\r') : text;
             string rest = nl >= 0 ? text.Substring(nl + 1) : "";
+            // The word DEFEAT itself in red (Patrick
+            // 2026-11-30).
+            if (first.StartsWith("DEFEAT"))
+                first = "<color=#FF5252>DEFEAT</color>" + first.Substring("DEFEAT".Length);
             return "<size=46>" + first + "</size>" + (rest.Length > 0 ? "\n" + rest : "");
         }
 
@@ -3761,24 +3765,22 @@ namespace LunarDominion.UI
         {
             var body = new System.Text.StringBuilder();
             body.AppendLine(result.Victory ? "VICTORY!" : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT — SQUAD DOWN"));
+            string heroesDown = result.HeroCasualtyNames.Count == 0
+                ? "Heroes down: none"
+                : "Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.";
+            if (!result.Victory)
+            {
+                // Defeat (Patrick 2026-11-30): the outcome
+                // and the heroes-down line only — no
+                // energy / reward / XP clutter under it.
+                body.AppendLine(heroesDown);
+                _resultText.text = EmphasizeOutcome(body.ToString());
+                return;
+            }
             body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
-            if (result.Victory)
-            {
-                body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
-                if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
-            }
-            else
-            {
-                body.AppendLine("No reward (defeat). Energy is not refunded.");
-            }
-            if (result.HeroCasualtyNames.Count == 0)
-            {
-                body.AppendLine("Heroes down: none");
-            }
-            else
-            {
-                body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
-            }
+            body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
+            if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+            body.AppendLine(heroesDown);
             if (result.EnergyRefund > 0)
                 body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
             body.AppendLine($"XP pool: {result.XpPool}");
