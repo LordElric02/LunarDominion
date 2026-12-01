@@ -68,6 +68,10 @@ namespace LunarDominion.UI
         private GameObject _heroRowsContent;
         private readonly List<HeroRow> _heroRows = new List<HeroRow>();
         private readonly List<int> _selectedHeroIndices = new List<int>();
+        private ScrollRect _heroScroll;
+        private GameObject _teamSlotsGo;
+        private readonly List<TeamSlot> _teamSlots = new List<TeamSlot>();
+        private bool _dragJustEnded;
 
         // A.R.E.S.-09 real-time fight (2026-11-10): the lava tube
         // arena scene + the real-time controller. The old cave
@@ -264,6 +268,16 @@ namespace LunarDominion.UI
             public Text StatsText;
             public Button ToggleButton;
             public Image RowImage;
+        }
+
+        private class TeamSlot
+        {
+            public GameObject Root;
+            public Image BgImage;
+            public RawImage Portrait;
+            public Text NameText;
+            public Text SubText;
+            public Button Button;
         }
 
         // Hero figure colours (match the picker rows): Reyes cyan-blue,
@@ -1171,6 +1185,7 @@ namespace LunarDominion.UI
             _resultText.resizeTextMinSize = 14;
             _resultText.resizeTextMaxSize = 30;
             BuildHeroRowsScroll(_bottomGo);
+            BuildTeamSlots(_bottomGo);
             _fightButton = UIHelpers.Button(_bottomGo, "FightButton", "FIGHT", 28,
                 UIHelpers.Hex("#B71C1C"), Color.white);
             var fightRt = _fightButton.GetComponent<RectTransform>();
@@ -1199,7 +1214,7 @@ namespace LunarDominion.UI
             scrollGo.transform.SetParent(parent.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0.02f, 0.16f);
-            scrollRt.anchorMax = new Vector2(0.98f, 0.64f);
+            scrollRt.anchorMax = new Vector2(0.30f, 0.64f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -1208,6 +1223,7 @@ namespace LunarDominion.UI
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
+            _heroScroll = scroll;
 
             var viewportGo = new GameObject("Viewport");
             viewportGo.transform.SetParent(scrollGo.transform, false);
@@ -1247,6 +1263,219 @@ namespace LunarDominion.UI
             scroll.content = contentRt;
         }
 
+        // Team picker, Option A (Patrick 2026-11-30): the
+        // roster is the narrow scroll rail on the left of the
+        // bottom panel (BuildHeroRowsScroll's anchors); the
+        // picked team shows as portrait slots here, right of
+        // the rail. Tap a roster card to add, tap a filled
+        // slot (or the card again) to remove, or drag a card
+        // onto a slot. The pick is remembered
+        // (GameState.LairTeamHeroIds) and restored on open.
+        private void BuildTeamSlots(GameObject parent)
+        {
+            _teamSlotsGo = new GameObject("TeamSlots");
+            _teamSlotsGo.transform.SetParent(parent.transform, false);
+            var rootRt = _teamSlotsGo.AddComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.32f, 0.16f);
+            rootRt.anchorMax = new Vector2(0.98f, 0.64f);
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+            var title = UIHelpers.LabelInRect(_teamSlotsGo, "TeamTitle", "FIGHT TEAM", 20, UIHelpers.Hex("#9FB6CC"),
+                new Rect(0f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
+            title.raycastTarget = false;
+            var hint = UIHelpers.LabelInRect(_teamSlotsGo, "TeamHint",
+                "Tap a hero to add — tap a filled slot to remove. Your team is remembered for next time.", 17, UIHelpers.Hex("#7E97AD"),
+                new Rect(0f, 0f, 1f, 0.13f), TextAnchor.MiddleLeft);
+            hint.raycastTarget = false;
+            for (int i = 0; i < 4; i++)
+            {
+                int slotIndex = i;
+                float x0 = i * 0.255f;
+                var slotGo = new GameObject("TeamSlot" + (i + 1));
+                slotGo.transform.SetParent(_teamSlotsGo.transform, false);
+                var slotRt = slotGo.AddComponent<RectTransform>();
+                slotRt.anchorMin = new Vector2(x0, 0.16f);
+                slotRt.anchorMax = new Vector2(x0 + 0.235f, 0.86f);
+                slotRt.offsetMin = Vector2.zero;
+                slotRt.offsetMax = Vector2.zero;
+                var bg = slotGo.AddComponent<Image>();
+                bg.color = UIHelpers.Hex("#0D1830");
+                var btn = slotGo.AddComponent<Button>();
+                btn.targetGraphic = bg;
+                var portrait = AddRawImageInRect(slotGo, "Portrait", new Rect(0.28f, 0.46f, 0.72f, 0.94f));
+                portrait.raycastTarget = false;
+                var nameText = UIHelpers.LabelInRect(slotGo, "Name", "", 19, Color.white,
+                    new Rect(0.02f, 0.22f, 0.98f, 0.44f), TextAnchor.MiddleCenter);
+                nameText.raycastTarget = false;
+                var subText = UIHelpers.LabelInRect(slotGo, "Sub", "", 16, UIHelpers.Hex("#9FB6CC"),
+                    new Rect(0.02f, 0.02f, 0.98f, 0.22f), TextAnchor.MiddleCenter);
+                subText.raycastTarget = false;
+                var slot = new TeamSlot { Root = slotGo, BgImage = bg, Portrait = portrait, NameText = nameText, SubText = subText, Button = btn };
+                btn.onClick.AddListener(() => OnSlotClicked(slotIndex));
+                _teamSlots.Add(slot);
+            }
+        }
+
+        private static RawImage AddRawImageInRect(GameObject parent, string name, Rect rect)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent.transform, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(rect.x, rect.y);
+            rt.anchorMax = new Vector2(rect.width, rect.height);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            return go.AddComponent<RawImage>();
+        }
+
+        // The hero's headshot texture when installed
+        // (Resources/Textures/HeroIcon_<Name>), else null —
+        // the same lookup HeroesView uses.
+        private static Texture2D HeroPortraitTexture(UnitId id)
+        {
+            string path = null;
+            switch (id)
+            {
+                case UnitId.HeroReyes: path = "Textures/HeroIcon_Reyes"; break;
+                case UnitId.HeroVega: path = "Textures/HeroIcon_Vega"; break;
+                case UnitId.HeroOkafor: path = "Textures/HeroIcon_Okafor"; break;
+                case UnitId.HeroWard: path = "Textures/HeroIcon_Ward"; break;
+            }
+            return path != null ? Resources.Load<Texture2D>(path) : null;
+        }
+
+        private void RefreshTeamSlots()
+        {
+            if (_teamSlots.Count == 0) return;
+            int cap = TeamCap;
+            for (int i = 0; i < _teamSlots.Count; i++)
+            {
+                var slot = _teamSlots[i];
+                if (slot.Root == null) continue;
+                if (i >= cap)
+                {
+                    slot.BgImage.color = UIHelpers.Hex("#0A1322");
+                    slot.Portrait.texture = null;
+                    slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
+                    slot.NameText.text = "LOCKED";
+                    slot.SubText.text = "Opens at Lv 10";
+                    continue;
+                }
+                bool filled = false;
+                if (i < _selectedHeroIndices.Count && _controller != null && _controller.State != null)
+                {
+                    var heroes = _controller.State.Heroes;
+                    int heroIndex = _selectedHeroIndices[i];
+                    var hero = heroes != null && heroIndex >= 0 && heroIndex < heroes.Count ? heroes[heroIndex] : null;
+                    var def = hero != null ? _controller.UnitDefinitions.Find(u => u.Id == hero.Id) : null;
+                    if (hero != null && def != null)
+                    {
+                        filled = true;
+                        slot.BgImage.color = UIHelpers.Hex("#12314A");
+                        var tex = HeroPortraitTexture(hero.Id);
+                        slot.Portrait.texture = tex;
+                        slot.Portrait.color = tex != null ? Color.white : HeroColorFor(hero.Id);
+                        slot.NameText.text = def.DisplayName;
+                        slot.SubText.text = $"Lv {hero.Level}  •  {def.Class}";
+                    }
+                }
+                if (!filled)
+                {
+                    slot.BgImage.color = UIHelpers.Hex("#0D1830");
+                    slot.Portrait.texture = null;
+                    slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
+                    slot.NameText.text = "EMPTY SLOT";
+                    slot.SubText.text = "tap a hero to fill";
+                }
+            }
+        }
+
+        private void OnSlotClicked(int slotIndex)
+        {
+            if (_fighting) return;
+            if (slotIndex < 0 || slotIndex >= _selectedHeroIndices.Count) return;
+            _selectedHeroIndices.RemoveAt(slotIndex);
+            AfterSelectionChanged();
+        }
+
+        private void OnHeroCardClicked(HeroRow row)
+        {
+            // A drag that just ended over the card also
+            // raises a click — swallow that one.
+            if (_dragJustEnded)
+            {
+                _dragJustEnded = false;
+                return;
+            }
+            OnHeroToggle(row);
+        }
+
+        private void OnHeroDropAttempt(int heroIndex, Vector2 screenPos, Camera cam)
+        {
+            if (_fighting) return;
+            if (_selectedHeroIndices.Contains(heroIndex)) return;
+            if (_selectedHeroIndices.Count >= TeamCap) return;
+            foreach (var slot in _teamSlots)
+            {
+                if (slot.Root == null) continue;
+                var rt = slot.Root.GetComponent<RectTransform>();
+                if (rt != null && RectTransformUtility.RectangleContainsScreenPoint(rt, screenPos, cam))
+                {
+                    _selectedHeroIndices.Add(heroIndex);
+                    AfterSelectionChanged();
+                    return;
+                }
+            }
+        }
+
+        private void AfterSelectionChanged()
+        {
+            PersistTeam();
+            UpdateRowHighlights();
+            RefreshHeroFigures();
+            RefreshFightButton();
+        }
+
+        // Remember the current pick (hero ids, in slot
+        // order) so the next visit opens with it.
+        private void PersistTeam()
+        {
+            if (_controller == null || _controller.State == null) return;
+            var heroes = _controller.State.Heroes;
+            var ids = _controller.State.LairTeamHeroIds;
+            if (heroes == null || ids == null) return;
+            ids.Clear();
+            foreach (int idx in _selectedHeroIndices)
+            {
+                if (idx >= 0 && idx < heroes.Count && heroes[idx] != null)
+                    ids.Add((int)heroes[idx].Id);
+            }
+            _controller.SaveGame();
+        }
+
+        // Restore the remembered pick (filtered to heroes
+        // still recruited, capped at this level's team cap).
+        private void LoadRememberedTeam()
+        {
+            _selectedHeroIndices.Clear();
+            if (_controller == null || _controller.State == null) return;
+            var heroes = _controller.State.Heroes;
+            var saved = _controller.State.LairTeamHeroIds;
+            if (heroes == null || saved == null) return;
+            foreach (int id in saved)
+            {
+                if (_selectedHeroIndices.Count >= TeamCap) break;
+                for (int i = 0; i < heroes.Count; i++)
+                {
+                    if (heroes[i] != null && (int)heroes[i].Id == id && !_selectedHeroIndices.Contains(i))
+                    {
+                        _selectedHeroIndices.Add(i);
+                        break;
+                    }
+                }
+            }
+        }
+
         public void Show()
         {
             _visible = true;
@@ -1268,6 +1497,7 @@ namespace LunarDominion.UI
             // are hidden during a fight — see OnFightClicked).
             if (_headerGo != null) _headerGo.SetActive(true);
             if (_bottomGo != null) _bottomGo.SetActive(true);
+            LoadRememberedTeam();
             RefreshHeroRows();
             RefreshHeroFigures();
             RefreshBossInfo();
@@ -1401,6 +1631,7 @@ namespace LunarDominion.UI
             // recent selections.
             while (_selectedHeroIndices.Count > TeamCap)
                 _selectedHeroIndices.RemoveAt(_selectedHeroIndices.Count - 1);
+            PersistTeam();
             RefreshBossInfo();
             UpdateRowHighlights();
             RefreshHeroFigures();
@@ -1433,7 +1664,7 @@ namespace LunarDominion.UI
                 var rt = emptyGo.GetComponent<RectTransform>();
                 rt.anchorMin = Vector2.zero;
                 rt.anchorMax = Vector2.one;
-                UIHelpers.LabelInRect(emptyGo, "Empty", "No heroes recruited yet — recruit one from the Heroes tab.", 24, UIHelpers.Hex("#C0C8D0"),
+                UIHelpers.LabelInRect(emptyGo, "Empty", "No heroes recruited yet — recruit one from the Heroes tab.", 20, UIHelpers.Hex("#C0C8D0"),
                     new Rect(0.03f, 0.10f, 0.97f, 0.90f));
                 RefreshFightButton();
                 return;
@@ -1445,42 +1676,42 @@ namespace LunarDominion.UI
                 var def = _controller.UnitDefinitions.Find(u => u.Id == hero.Id);
                 if (def == null) continue;
                 int heroIndex = i;
-                var rowGo = new GameObject(def.DisplayName + "Row");
-                rowGo.transform.SetParent(_heroRowsContent.transform, false);
-                var rowImg = rowGo.AddComponent<Image>();
-                rowImg.color = UIHelpers.Hex("#1A2436");
-                var rowLayout = rowGo.AddComponent<LayoutElement>();
-                // 88px rows: in hero-selection mode the panel expands so
-                // all 3 heroes fit without scrolling (3x88 + spacing).
-                rowLayout.preferredHeight = 88;
-                var rowRt = rowGo.GetComponent<RectTransform>();
-                rowRt.anchorMin = Vector2.zero;
-                rowRt.anchorMax = Vector2.one;
-                var color = HeroColorFor(hero.Id);
-                var nameText = UIHelpers.LabelInRect(rowGo, "Name", $"{def.DisplayName}  Lv {hero.Level}", 26, Color.white,
-                    new Rect(0.03f, 0.55f, 0.60f, 0.95f));
-                var statsText = UIHelpers.LabelInRect(rowGo, "Stats", $"HP {def.BaseHealth}  ATK {def.BaseAttack}  DEF {def.BaseDefense}  •  {def.Class}", 22, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(0.03f, 0.08f, 0.60f, 0.50f));
-                var toggle = UIHelpers.Button(rowGo, "ToggleBtn", "Select", 24,
-                    UIHelpers.Hex("#1A2436"), Color.white);
-                var toggleRt = toggle.GetComponent<RectTransform>();
-                toggleRt.anchorMin = new Vector2(0.68f, 0.15f);
-                toggleRt.anchorMax = new Vector2(0.97f, 0.85f);
-                toggleRt.offsetMin = Vector2.zero;
-                toggleRt.offsetMax = Vector2.zero;
-                // A small colour chip so the player can match the row
-                // to the 3D figure (same colour as the figure).
-                var chipGo = new GameObject("ColorChip");
-                chipGo.transform.SetParent(rowGo.transform, false);
-                var chipRt = chipGo.AddComponent<RectTransform>();
-                chipRt.anchorMin = new Vector2(0.62f, 0.30f);
-                chipRt.anchorMax = new Vector2(0.66f, 0.70f);
-                chipRt.offsetMin = Vector2.zero;
-                chipRt.offsetMax = Vector2.zero;
-                var chipImg = chipGo.AddComponent<Image>();
-                chipImg.color = color;
-                var row = new HeroRow { Root = rowGo, HeroIndex = heroIndex, NameText = nameText, StatsText = statsText, ToggleButton = toggle, RowImage = rowImg };
-                toggle.onClick.AddListener(() => OnHeroToggle(row));
+                // Roster card (Option A rail): portrait +
+                // name + stats, the whole card is the pick
+                // button, and a horizontal drag lifts the
+                // hero toward the team slots (LairHeroDrag).
+                var cardGo = new GameObject(def.DisplayName + "Card");
+                cardGo.transform.SetParent(_heroRowsContent.transform, false);
+                var cardImg = cardGo.AddComponent<Image>();
+                cardImg.color = UIHelpers.Hex("#1A2436");
+                var cardLayout = cardGo.AddComponent<LayoutElement>();
+                cardLayout.preferredHeight = 96;
+                var cardRt = cardGo.GetComponent<RectTransform>();
+                cardRt.anchorMin = Vector2.zero;
+                cardRt.anchorMax = Vector2.one;
+                var portrait = AddRawImageInRect(cardGo, "Portrait", new Rect(0.02f, 0.08f, 0.30f, 0.92f));
+                portrait.raycastTarget = false;
+                var tex = HeroPortraitTexture(hero.Id);
+                if (tex != null) portrait.texture = tex;
+                else portrait.color = HeroColorFor(hero.Id);
+                var nameText = UIHelpers.LabelInRect(cardGo, "Name", def.DisplayName, 20, Color.white,
+                    new Rect(0.33f, 0.55f, 0.97f, 0.97f));
+                nameText.raycastTarget = false;
+                var statsText = UIHelpers.LabelInRect(cardGo, "Stats",
+                    $"Lv {hero.Level}  •  {def.Class}\nHP {def.BaseHealth}  ATK {def.BaseAttack}  DEF {def.BaseDefense}", 17, UIHelpers.Hex("#C0C8D0"),
+                    new Rect(0.33f, 0.04f, 0.97f, 0.52f));
+                statsText.raycastTarget = false;
+                var cardButton = cardGo.AddComponent<Button>();
+                cardButton.targetGraphic = cardImg;
+                var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = nameText, StatsText = statsText, ToggleButton = cardButton, RowImage = cardImg };
+                cardButton.onClick.AddListener(() => OnHeroCardClicked(row));
+                var drag = cardGo.AddComponent<LairHeroDrag>();
+                drag.HeroIndex = heroIndex;
+                drag.Scroll = _heroScroll;
+                drag.Portrait = tex;
+                drag.FallbackColor = HeroColorFor(hero.Id);
+                drag.DropAttempt = OnHeroDropAttempt;
+                drag.DragFinished = () => { _dragJustEnded = true; };
                 _heroRows.Add(row);
             }
             UpdateRowHighlights();
@@ -1499,9 +1730,7 @@ namespace LunarDominion.UI
                 if (_selectedHeroIndices.Count >= TeamCap) return;
                 _selectedHeroIndices.Add(row.HeroIndex);
             }
-            UpdateRowHighlights();
-            RefreshHeroFigures();
-            RefreshFightButton();
+            AfterSelectionChanged();
         }
 
         private void UpdateRowHighlights()
@@ -1511,9 +1740,8 @@ namespace LunarDominion.UI
                 bool selected = _selectedHeroIndices.Contains(row.HeroIndex);
                 if (row.RowImage != null)
                     row.RowImage.color = selected ? UIHelpers.Hex("#2E7D32") : UIHelpers.Hex("#1A2436");
-                var label = row.ToggleButton != null ? row.ToggleButton.GetComponentInChildren<Text>() : null;
-                if (label != null) label.text = selected ? "Selected" : "Select";
             }
+            RefreshTeamSlots();
         }
 
         private void RefreshFightButton()
@@ -3964,6 +4192,112 @@ namespace LunarDominion.UI
             if (cost.Alloy > 0) parts.Add($"{cost.Alloy} Alloy");
             if (cost.Helium3 > 0) parts.Add($"{cost.Helium3} Helium-3");
             return parts.Count > 0 ? string.Join(", ", parts) : "None";
+        }
+    }
+
+    /// <summary>Drag source for lair roster cards (2026-11-30):
+    /// a mostly-horizontal drag lifts a portrait ghost toward
+    /// the team slots, while a mostly-vertical drag belongs to
+    /// the roster's ScrollRect (scrolling wins). A plain tap
+    /// still goes through the card's Button; DragFinished lets
+    /// the view swallow the click a finished drag raises.</summary>
+    public class LairHeroDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public int HeroIndex;
+        public ScrollRect Scroll;
+        public Texture2D Portrait;
+        public Color FallbackColor = Color.gray;
+        public System.Action<int, Vector2, Camera> DropAttempt;
+        public System.Action DragFinished;
+
+        private bool _decided;
+        private bool _owned;
+        private Vector2 _start;
+        private GameObject _ghost;
+        private RectTransform _ghostRt;
+        private Canvas _canvas;
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            _decided = false;
+            _owned = false;
+            _start = eventData.position;
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_decided)
+            {
+                Vector2 d = eventData.position - _start;
+                if (d.magnitude < 24f) return;
+                _decided = true;
+                _owned = Mathf.Abs(d.x) > Mathf.Abs(d.y);
+                if (_owned)
+                {
+                    if (Scroll != null) Scroll.enabled = false;
+                    MakeGhost(eventData);
+                }
+            }
+            if (_owned && _ghostRt != null && _canvas != null)
+            {
+                var canvasRt = _canvas.GetComponent<RectTransform>();
+                Vector2 local;
+                if (canvasRt != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                        canvasRt, eventData.position, eventData.pressEventCamera, out local))
+                    _ghostRt.localPosition = local;
+            }
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            bool wasOwned = _owned;
+            if (wasOwned && DropAttempt != null)
+                DropAttempt(HeroIndex, eventData.position, eventData.pressEventCamera);
+            Cleanup();
+            if (wasOwned && DragFinished != null) DragFinished();
+        }
+
+        private void MakeGhost(PointerEventData eventData)
+        {
+            _canvas = GetComponentInParent<Canvas>();
+            if (_canvas == null) return;
+            _ghost = new GameObject("HeroDragGhost");
+            _ghost.transform.SetParent(_canvas.transform, false);
+            _ghostRt = _ghost.AddComponent<RectTransform>();
+            _ghostRt.sizeDelta = new Vector2(84f, 84f);
+            if (Portrait != null)
+            {
+                var raw = _ghost.AddComponent<RawImage>();
+                raw.texture = Portrait;
+                raw.color = new Color(1f, 1f, 1f, 0.85f);
+                raw.raycastTarget = false;
+            }
+            else
+            {
+                var img = _ghost.AddComponent<Image>();
+                img.color = new Color(FallbackColor.r, FallbackColor.g, FallbackColor.b, 0.85f);
+                img.raycastTarget = false;
+            }
+            _ghost.transform.SetAsLastSibling();
+            var canvasRt = _canvas.GetComponent<RectTransform>();
+            Vector2 local;
+            if (canvasRt != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    canvasRt, eventData.position, eventData.pressEventCamera, out local))
+                _ghostRt.localPosition = local;
+        }
+
+        private void Cleanup()
+        {
+            if (_ghost != null) Destroy(_ghost);
+            _ghost = null;
+            _ghostRt = null;
+            if (Scroll != null) Scroll.enabled = true;
+            _owned = false;
+        }
+
+        private void OnDisable()
+        {
+            Cleanup();
         }
     }
 }

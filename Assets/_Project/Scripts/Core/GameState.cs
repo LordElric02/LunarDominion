@@ -260,6 +260,13 @@ namespace LunarDominion.Core
         public string LastCanisterDate = "";
         public string LastWarChestDate = "";
 
+        // Lair team picker (2026-11-30, Patrick): the hero
+        // ids (UnitId values) of the last team picked on the
+        // lair enter screen, restored on the next visit and
+        // freely overridable. Empty = never picked. Old
+        // saves load empty.
+        public List<int> LairTeamHeroIds = new List<int>();
+
         /// <summary>The roster list for an army (created on first
         /// use). Null for an out-of-range army index.</summary>
         public List<OwnedUnit> GetRoster(int army)
