@@ -17,15 +17,19 @@ namespace LunarDominion.UI
             _controller = controller;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var safe = SafeArea.Get(canvas);
-            float topFrac = Screen.height > 0 ? safe.TopPx / Screen.height : 0f;
-            float rightFrac = Screen.width > 0 ? safe.RightPx / Screen.width : 0f;
             var toggle = UIHelpers.Button(canvas.gameObject, "DevToggle", "DEV", 24,
                 UIHelpers.Hex("#7A3B00"), Color.white);
             var trt = toggle.GetComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.86f - rightFrac, 0.88f - topFrac);
-            trt.anchorMax = new Vector2(0.98f - rightFrac, 0.93f - topFrac);
-            trt.offsetMin = Vector2.zero;
-            trt.offsetMax = Vector2.zero;
+            // Under the username (Patrick 2026-11-30): the TopBar
+            // strip is 140 units tall from the top edge (plus the
+            // safe-area inset), so hang the toggle just below its
+            // left end, clear of the SHOP/INBOX corner it used to
+            // overlap at top-right.
+            trt.anchorMin = new Vector2(0f, 1f);
+            trt.anchorMax = new Vector2(0f, 1f);
+            trt.pivot = new Vector2(0f, 1f);
+            trt.offsetMin = new Vector2(10f + safe.Left, -(140f + safe.Top + 54f));
+            trt.offsetMax = new Vector2(140f + safe.Left, -(140f + safe.Top + 6f));
             toggle.onClick.AddListener(() => _root.SetActive(!_root.activeSelf));
 #endif
             _root = UIHelpers.Panel(canvas.gameObject, "DevHUD", UIHelpers.Hex("#222222"),
