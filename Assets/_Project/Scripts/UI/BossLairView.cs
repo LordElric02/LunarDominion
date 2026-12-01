@@ -281,7 +281,7 @@ namespace LunarDominion.UI
             public Text NameText;
             public Text SubText;
             public Button Button;
-            public Outline Frame;
+            public Image[] FrameStrips;
         }
 
         // Hero figure colours (match the picker rows): Reyes cyan-blue,
@@ -1339,12 +1339,37 @@ namespace LunarDominion.UI
                 var bg = slotGo.AddComponent<Image>();
                 // Translucent fill + a very thin border
                 // (Patrick 2026-11-30): the backdrop art
-                // shows through the slots; the outline
-                // keeps them defined against it.
+                // shows through the slots; four 2px strips
+                // frame them. (An Outline component was
+                // tried first — on a solid quad its offset
+                // copies paint the whole slot teal.)
                 bg.color = new Color(0.051f, 0.094f, 0.188f, 0.30f);
-                var frame = slotGo.AddComponent<Outline>();
-                frame.effectColor = new Color(0.18f, 0.35f, 0.52f, 0.85f);
-                frame.effectDistance = new Vector2(1.5f, 1.5f);
+                var frameStrips = new Image[4];
+                var stripRects = new[]
+                {
+                    new Rect(0f, 1f, 1f, 1f), // top (handled below via offsets)
+                    new Rect(0f, 0f, 1f, 0f),
+                    new Rect(0f, 0f, 0f, 1f),
+                    new Rect(1f, 0f, 1f, 1f),
+                };
+                for (int s = 0; s < 4; s++)
+                {
+                    var stripGo = new GameObject("FrameStrip" + s);
+                    stripGo.transform.SetParent(slotGo.transform, false);
+                    var stripRt = stripGo.AddComponent<RectTransform>();
+                    var r = stripRects[s];
+                    stripRt.anchorMin = new Vector2(r.x, r.y);
+                    stripRt.anchorMax = new Vector2(r.width, r.height);
+                    // 2px thick, hugging the slot's edge.
+                    if (s == 0) { stripRt.offsetMin = new Vector2(0f, -2f); stripRt.offsetMax = Vector2.zero; }
+                    else if (s == 1) { stripRt.offsetMin = Vector2.zero; stripRt.offsetMax = new Vector2(0f, 2f); }
+                    else if (s == 2) { stripRt.offsetMin = Vector2.zero; stripRt.offsetMax = new Vector2(2f, 0f); }
+                    else { stripRt.offsetMin = new Vector2(-2f, 0f); stripRt.offsetMax = Vector2.zero; }
+                    var stripImg = stripGo.AddComponent<Image>();
+                    stripImg.color = new Color(0.18f, 0.35f, 0.52f, 0.85f);
+                    stripImg.raycastTarget = false;
+                    frameStrips[s] = stripImg;
+                }
                 var btn = slotGo.AddComponent<Button>();
                 btn.targetGraphic = bg;
                 var portrait = AddRawImageInRect(slotGo, "Portrait", new Rect(0.28f, 0.46f, 0.72f, 0.94f));
@@ -1355,7 +1380,7 @@ namespace LunarDominion.UI
                 var subText = UIHelpers.LabelInRect(slotGo, "Sub", "", 16, UIHelpers.Hex("#9FB6CC"),
                     new Rect(0.02f, 0.02f, 0.98f, 0.22f), TextAnchor.MiddleCenter);
                 subText.raycastTarget = false;
-                var slot = new TeamSlot { Root = slotGo, BgImage = bg, Portrait = portrait, NameText = nameText, SubText = subText, Button = btn, Frame = frame };
+                var slot = new TeamSlot { Root = slotGo, BgImage = bg, Portrait = portrait, NameText = nameText, SubText = subText, Button = btn, FrameStrips = frameStrips };
                 btn.onClick.AddListener(() => OnSlotClicked(slotIndex));
                 _teamSlots.Add(slot);
             }
@@ -1373,6 +1398,15 @@ namespace LunarDominion.UI
             return go.AddComponent<RawImage>();
         }
 
+        private static void SetSlotFrame(TeamSlot slot, Color color)
+        {
+            if (slot.FrameStrips == null) return;
+            foreach (var strip in slot.FrameStrips)
+            {
+                if (strip != null) strip.color = color;
+            }
+        }
+
         private void RefreshTeamSlots()
         {
             if (_teamSlots.Count == 0) return;
@@ -1384,7 +1418,7 @@ namespace LunarDominion.UI
                 if (i >= cap)
                 {
                     slot.BgImage.color = new Color(0.039f, 0.075f, 0.133f, 0.30f);
-                    if (slot.Frame != null) slot.Frame.effectColor = new Color(0.14f, 0.20f, 0.29f, 0.8f);
+                    SetSlotFrame(slot, new Color(0.14f, 0.20f, 0.29f, 0.8f));
                     slot.Portrait.texture = null;
                     slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
                     slot.NameText.text = "LOCKED";
@@ -1402,7 +1436,7 @@ namespace LunarDominion.UI
                     {
                         filled = true;
                         slot.BgImage.color = new Color(0.070f, 0.192f, 0.290f, 0.38f);
-                        if (slot.Frame != null) slot.Frame.effectColor = new Color(0.216f, 0.784f, 0.851f, 0.95f);
+                        SetSlotFrame(slot, new Color(0.216f, 0.784f, 0.851f, 0.95f));
                         var tex = HeroPortraitTexture(hero.Id);
                         slot.Portrait.texture = tex;
                         slot.Portrait.color = tex != null ? Color.white : HeroColorFor(hero.Id);
@@ -1413,7 +1447,7 @@ namespace LunarDominion.UI
                 if (!filled)
                 {
                     slot.BgImage.color = new Color(0.051f, 0.094f, 0.188f, 0.30f);
-                    if (slot.Frame != null) slot.Frame.effectColor = new Color(0.18f, 0.35f, 0.52f, 0.85f);
+                    SetSlotFrame(slot, new Color(0.18f, 0.35f, 0.52f, 0.85f));
                     slot.Portrait.texture = null;
                     slot.Portrait.color = new Color(1f, 1f, 1f, 0f);
                     slot.NameText.text = "EMPTY SLOT";
