@@ -1616,8 +1616,8 @@ namespace LunarDominion.UI
             int highest = HighestUnlockedBossLevel();
             bool turnBased = UseTurnBased();
             _titleText.text = turnBased
-                ? $"{EncounterCatalog.BossName} — LEVEL {_selectedBossLevel} / {EncounterCatalog.MaxBossLevel}"
-                : $"{EncounterCatalog.BossName} — LEVEL {_selectedBossLevel} / {EncounterCatalog.MaxBossLevel}";
+                ? $"{EncounterCatalog.BossName} — LEVEL {_selectedBossLevel}"
+                : $"{EncounterCatalog.BossName} — LEVEL {_selectedBossLevel}";
             if (turnBased && boss.Spawns.Count > 0)
             {
                 // The numbers the turn fight actually uses:
