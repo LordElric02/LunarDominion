@@ -1159,15 +1159,17 @@ namespace LunarDominion.UI
             _bottomGo = UIHelpers.Panel(_root, "BottomPanel", UIHelpers.Hex("#0D1420"),
                 new Vector2(0, 0f), new Vector2(1, 0.45f), Vector2.zero, Vector2.zero);
             _bottomRt = _bottomGo.GetComponent<RectTransform>();
-            _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 24, Color.white,
-                new Rect(0.04f, 0.72f, 0.96f, 0.98f), TextAnchor.UpperLeft);
+            _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 30, Color.white,
+                new Rect(0.04f, 0.66f, 0.96f, 0.98f), TextAnchor.UpperLeft);
             // The full result (outcome + reward + XP pool + a
             // line per hero) runs ~10 lines — more than the
-            // rect fits at 24px, which clipped the XP lines
-            // (spotted 2026-11-10). Best-fit shrinks as needed.
+            // rect fits at full size, which clipped the XP
+            // lines (spotted 2026-11-10). Best-fit shrinks as
+            // needed; the outcome line itself is emphasised
+            // separately (see EmphasizeOutcome).
             _resultText.resizeTextForBestFit = true;
             _resultText.resizeTextMinSize = 14;
-            _resultText.resizeTextMaxSize = 24;
+            _resultText.resizeTextMaxSize = 30;
             BuildHeroRowsScroll(_bottomGo);
             _fightButton = UIHelpers.Button(_bottomGo, "FightButton", "FIGHT", 28,
                 UIHelpers.Hex("#B71C1C"), Color.white);
@@ -1197,7 +1199,7 @@ namespace LunarDominion.UI
             scrollGo.transform.SetParent(parent.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0.02f, 0.16f);
-            scrollRt.anchorMax = new Vector2(0.98f, 0.70f);
+            scrollRt.anchorMax = new Vector2(0.98f, 0.64f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -1362,7 +1364,7 @@ namespace LunarDominion.UI
                 int hp = Mathf.RoundToInt(boss.Spawns[0].Health * scale);
                 int atk = Mathf.RoundToInt(boss.Spawns[0].Attack * scale);
                 int def = Mathf.RoundToInt(boss.Spawns[0].Defense * scale);
-                _bossInfoText.text = $"TURN-BASED FIGHT  •  HP {hp}  ATK {atk}  DEF {def}  •  Reward {boss.Reward.Biomass}B {boss.Reward.Alloy}A {boss.Reward.Helium3}H  •  {boss.XpPool} XP";
+                _bossInfoText.text = $"HP {hp}  ATK {atk}  DEF {def}  •  Reward {boss.Reward.Biomass}B {boss.Reward.Alloy}A {boss.Reward.Helium3}H  •  {boss.XpPool} XP";
             }
             else
             {
@@ -2095,7 +2097,7 @@ namespace LunarDominion.UI
             }
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
-            _resultText.text = body.ToString();
+            _resultText.text = EmphasizeOutcome(body.ToString());
         }
 
         // ================= Turn-based fight =================
@@ -2628,7 +2630,7 @@ namespace LunarDominion.UI
                 cam.transform.position = new Vector3(500f, 15f, -26f);
                 cam.transform.LookAt(new Vector3(500f, 7.2f, 5f));
             }
-            if (_bossHpText != null) _bossHpText.text = $"{EncounterCatalog.BossName}  {bossHp} / {bossHp}";
+            if (_bossHpText != null) _bossHpText.text = $"STAGE {_selectedBossLevel}  •  {EncounterCatalog.BossName}  {bossHp} / {bossHp}";
             SetBossBarFraction(1f);
             if (_hudRoot != null) _hudRoot.SetActive(true);
             if (_turnHud != null) _turnHud.SetActive(true);
@@ -3162,7 +3164,7 @@ namespace LunarDominion.UI
                 SetBossBarFraction(_turnFight.BossMaxHp > 0
                     ? (float)_turnFight.BossHp / _turnFight.BossMaxHp : 0f);
             if (_bossHpText != null)
-                _bossHpText.text = $"{EncounterCatalog.BossName}  {_turnFight.BossHp} / {_turnFight.BossMaxHp}";
+                _bossHpText.text = $"STAGE {_turnFight.BossLevel}  •  {EncounterCatalog.BossName}  {_turnFight.BossHp} / {_turnFight.BossMaxHp}";
             if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText() + _turnFight.BossStatusSuffix();
             if (_turnOrderText != null)
             {
@@ -3427,6 +3429,21 @@ namespace LunarDominion.UI
             OnFightComplete?.Invoke(result);
         }
 
+        // The outcome line of a fight result (VICTORY! /
+        // DEFEAT — …) rendered much larger than the body
+        // (Patrick 2026-11-30): a rich-text size tag on the
+        // first line only; the rest keeps the label's
+        // best-fit size. Screen-only — the Inbox copy of a
+        // result is composed separately (Bootstrap).
+        private static string EmphasizeOutcome(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            int nl = text.IndexOf('\n');
+            string first = nl >= 0 ? text.Substring(0, nl).TrimEnd('\r') : text;
+            string rest = nl >= 0 ? text.Substring(nl + 1) : "";
+            return "<size=46>" + first + "</size>" + (rest.Length > 0 ? "\n" + rest : "");
+        }
+
         private void ShowTurnResult(BattleResult result)
         {
             var body = new System.Text.StringBuilder();
@@ -3466,7 +3483,7 @@ namespace LunarDominion.UI
             }
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
-            _resultText.text = body.ToString();
+            _resultText.text = EmphasizeOutcome(body.ToString());
         }
 
         // Force-stop (the view is hiding mid-fight): no completion
@@ -3933,7 +3950,7 @@ namespace LunarDominion.UI
             }
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
-            _resultText.text = body.ToString();
+            _resultText.text = EmphasizeOutcome(body.ToString());
         }
 
         private static string CostText(ResourceCost cost)
