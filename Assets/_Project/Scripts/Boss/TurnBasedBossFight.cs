@@ -858,6 +858,54 @@ namespace LunarDominion.Boss
             return "strikes the weakest hero";
         }
 
+        /// <summary>Structured boss intent for the lair's icon
+        /// row (Patrick 2026-12-01): per ability, whether it is
+        /// the boss's next action and how many boss turns until
+        /// it fires (0 = the next boss action). The countdowns
+        /// come from a forward simulation of BossActionRoutine's
+        /// exact priority (barrage, then slam, then the %3
+        /// sweep, then a basic strike) including the telegraphs
+        /// each action sets, so a charged barrage delaying a
+        /// slam reads correctly.</summary>
+        public sealed class BossIntent
+        {
+            public bool StrikeNext;
+            public int SweepIn = -1;
+            public int SlamIn = -1;
+            public bool BarragePresent;
+            public int BarrageIn = -1;
+            public string BarrageTarget;
+            public bool DronesImminent;
+            public bool DronesSpent;
+        }
+
+        public BossIntent GetIntent()
+        {
+            var r = new BossIntent();
+            bool barrage = _barrageCharged, slam = _slamCharged;
+            r.BarragePresent = BossLevel >= 13;
+            r.BarrageTarget = barrage && _barrageTarget != null ? _barrageTarget.Name : null;
+            for (int k = 0; k <= 10; k++)
+            {
+                int t = _bossTurn + 1 + k;
+                int action; // 0 basic, 1 sweep, 2 slam, 3 barrage
+                if (barrage) { action = 3; barrage = false; }
+                else if (slam) { action = 2; slam = false; }
+                else if (t % 3 == 0) action = 1;
+                else action = 0;
+                if (k == 0) r.StrikeNext = action == 0;
+                if (action == 1 && r.SweepIn < 0) r.SweepIn = k;
+                if (action == 2 && r.SlamIn < 0) r.SlamIn = k;
+                if (action == 3 && r.BarrageIn < 0) r.BarrageIn = k;
+                if (t % 5 == 4) slam = true;
+                if (BossLevel >= 13 && t % 4 == 3) barrage = true;
+            }
+            if (!r.BarragePresent) r.BarrageIn = -1;
+            r.DronesImminent = _pendingSummon || _pendingSummon2;
+            r.DronesSpent = _dronesSummoned && (BossLevel < 10 || _wave2Summoned);
+            return r;
+        }
+
         // ================= Hero actions =================
 
         private int HeroAtk(TurnHeroState hero)

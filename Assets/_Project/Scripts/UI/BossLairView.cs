@@ -225,6 +225,27 @@ namespace LunarDominion.UI
         private TurnBasedBossFight _turnFight;
         private GameObject _turnHud;
         private Text _turnIntentText;
+        // Boss intent icon row (Patrick 2026-12-01): five
+        // ability icons + an info button, replacing the old
+        // intent text line. _turnIntentText survives as the
+        // smaller boss-status line under the row.
+        private RectTransform _intentRowRt;
+        private IntentSlot[] _intentSlots;
+        private GameObject _intentLegend;
+        private static Sprite _intentDisc;
+
+        private sealed class IntentSlot
+        {
+            public GameObject Root;
+            public Image Plate;
+            public Image Icon;
+            public Text Letter;
+            public bool HasSprite;
+            public GameObject Badge;
+            public Text BadgeText;
+        }
+
+        private enum IntentSlotState { Next, Armed, Pending, Cooling, Spent }
         private Text _turnOrderText;
         private Text _turnLogText;
         private Text _turnHintText;
@@ -2594,8 +2615,9 @@ namespace LunarDominion.UI
 
             _turnOrderText = UIHelpers.LabelInRect(_turnHud, "TurnOrder", "", 21, UIHelpers.Hex("#90CAF9"),
                 new Rect(0.22f, 0.78f, 0.78f, 0.84f), TextAnchor.MiddleCenter);
-            _turnIntentText = UIHelpers.LabelInRect(_turnHud, "TurnIntent", "", 20, UIHelpers.Hex("#FFB74D"),
-                new Rect(0.22f, 0.73f, 0.78f, 0.775f), TextAnchor.MiddleCenter);
+            _turnIntentText = UIHelpers.LabelInRect(_turnHud, "TurnIntent", "", 15, UIHelpers.Hex("#FFB74D"),
+                new Rect(0.22f, 0.6925f, 0.78f, 0.71f), TextAnchor.MiddleCenter);
+            BuildIntentRow();
             _turnLogText = UIHelpers.LabelInRect(_turnHud, "TurnLog", "", 19, UIHelpers.Hex("#B0BEC5"),
                 new Rect(0.015f, 0.19f, 0.30f, 0.325f), TextAnchor.UpperLeft);
             _turnHintText = UIHelpers.LabelInRect(_turnHud, "TurnHint", "", 22, Color.white,
@@ -2916,9 +2938,23 @@ namespace LunarDominion.UI
             SetHudRect(_turnOrderText,
                 fight ? new Vector2(0.22f, FightAnchorY(0.8319f, 0.97f)) : new Vector2(0.22f, 0.78f),
                 fight ? new Vector2(0.78f, FightAnchorY(0.8719f, 1.03f)) : new Vector2(0.78f, 0.84f));
+            // The intent icon row took the old intent line's
+            // band (2026-12-01); _turnIntentText is now the
+            // smaller boss-status line just under the row.
             SetHudRect(_turnIntentText,
-                fight ? new Vector2(0.22f, FightAnchorY(0.8019f, 0.925f)) : new Vector2(0.22f, 0.73f),
-                fight ? new Vector2(0.78f, FightAnchorY(0.8319f, 0.97f)) : new Vector2(0.78f, 0.775f));
+                fight ? new Vector2(0.22f, FightAnchorY(0.7685f, 0.6925f)) : new Vector2(0.22f, 0.6925f),
+                fight ? new Vector2(0.78f, FightAnchorY(0.7850f, 0.71f)) : new Vector2(0.78f, 0.71f));
+            if (_intentRowRt != null)
+            {
+                _intentRowRt.anchorMin = fight
+                    ? new Vector2(0.22f, FightAnchorY(0.7865f, 0.7125f))
+                    : new Vector2(0.22f, 0.7125f);
+                _intentRowRt.anchorMax = fight
+                    ? new Vector2(0.78f, FightAnchorY(0.8295f, 0.7775f))
+                    : new Vector2(0.78f, 0.7775f);
+                _intentRowRt.offsetMin = Vector2.zero;
+                _intentRowRt.offsetMax = Vector2.zero;
+            }
             SetHudRect(_warningText,
                 fight ? new Vector2(0.25f, FightAnchorY(0.7185f, 0.80f)) : new Vector2(0.25f, 0.605f),
                 fight ? new Vector2(0.75f, FightAnchorY(0.7985f, 0.92f)) : new Vector2(0.75f, 0.725f));
@@ -2958,6 +2994,237 @@ namespace LunarDominion.UI
             if (rt == null) return;
             rt.anchorMin = min;
             rt.anchorMax = max;
+        }
+
+        // ============ Boss intent icon row (2026-12-01) ============
+        // Five ability icons in a horizontal row where the
+        // intent text line used to sit, plus an info button
+        // that opens a legend. States: gold plate = the boss's
+        // next action is a basic strike; red plate = the
+        // ability lands this turn; a number badge = boss turns
+        // until it fires; dimmed = counting down; near-black =
+        // spent (drone waves). Icons load from
+        // Resources/Textures/BossIntent — a letter on the plate
+        // stands in until the icon pack is installed, so a
+        // code-only pull is always safe.
+
+        private static Sprite IntentIconSprite(string texture)
+        {
+            var tex = Resources.Load<Texture2D>("Textures/BossIntent/" + texture);
+            if (tex == null) return null;
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                new Vector2(0.5f, 0.5f));
+        }
+
+        private static Sprite IntentDiscSprite()
+        {
+            if (_intentDisc != null) return _intentDisc;
+            int size = 48;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var center = new Vector2(size / 2f, size / 2f);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), center) / (size / 2f);
+                    float a = Mathf.Clamp01(1.15f - d);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            tex.Apply();
+            _intentDisc = Sprite.Create(tex, new Rect(0, 0, size, size),
+                new Vector2(0.5f, 0.5f));
+            return _intentDisc;
+        }
+
+        private IntentSlot BuildIntentSlot(Transform parent, string name,
+            string texture, string letter, int cell)
+        {
+            var slot = new IntentSlot();
+            var root = new GameObject("Intent" + name);
+            root.transform.SetParent(parent, false);
+            var rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(cell / 6f, 0f);
+            rt.anchorMax = new Vector2((cell + 1) / 6f, 1f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            slot.Root = root;
+            slot.Plate = PlatePiece(root.transform, "Plate", UIHelpers.Hex("#12283F"),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-23f, -23f), new Vector2(23f, 23f));
+            slot.Icon = PlatePiece(slot.Plate.transform, "Icon", Color.white,
+                Vector2.zero, Vector2.one,
+                new Vector2(3f, 3f), new Vector2(-3f, -3f));
+            var sprite = IntentIconSprite(texture);
+            slot.HasSprite = sprite != null;
+            if (slot.HasSprite) slot.Icon.sprite = sprite;
+            else
+            {
+                slot.Icon.color = new Color(1f, 1f, 1f, 0f);
+                slot.Letter = UIHelpers.LabelInRect(slot.Plate.gameObject, "Letter",
+                    letter, 20, Color.white, new Rect(0f, 0f, 1f, 1f),
+                    TextAnchor.MiddleCenter);
+                slot.Letter.raycastTarget = false;
+            }
+            var badge = new GameObject("Badge");
+            badge.transform.SetParent(slot.Plate.transform, false);
+            var badgeRt = badge.AddComponent<RectTransform>();
+            badgeRt.anchorMin = new Vector2(0.66f, -0.04f);
+            badgeRt.anchorMax = new Vector2(1.08f, 0.38f);
+            badgeRt.offsetMin = Vector2.zero;
+            badgeRt.offsetMax = Vector2.zero;
+            var badgeImg = badge.AddComponent<Image>();
+            badgeImg.sprite = IntentDiscSprite();
+            badgeImg.color = UIHelpers.Hex("#10203A");
+            badgeImg.raycastTarget = false;
+            slot.Badge = badge;
+            slot.BadgeText = UIHelpers.LabelInRect(badge, "N", "", 15, Color.white,
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            slot.BadgeText.fontStyle = FontStyle.Bold;
+            slot.BadgeText.raycastTarget = false;
+            badge.SetActive(false);
+            return slot;
+        }
+
+        private void BuildIntentRow()
+        {
+            var row = new GameObject("IntentRow");
+            row.transform.SetParent(_turnHud.transform, false);
+            _intentRowRt = row.AddComponent<RectTransform>();
+            _intentRowRt.anchorMin = new Vector2(0.22f, 0.7125f);
+            _intentRowRt.anchorMax = new Vector2(0.78f, 0.7775f);
+            _intentRowRt.offsetMin = Vector2.zero;
+            _intentRowRt.offsetMax = Vector2.zero;
+
+            _intentSlots = new IntentSlot[5];
+            _intentSlots[0] = BuildIntentSlot(row.transform, "Strike", "Strike", "S", 0);
+            _intentSlots[1] = BuildIntentSlot(row.transform, "Sweep", "Sweep", "W", 1);
+            _intentSlots[2] = BuildIntentSlot(row.transform, "Slam", "Slam", "G", 2);
+            _intentSlots[3] = BuildIntentSlot(row.transform, "Barrage", "Barrage", "R", 3);
+            _intentSlots[4] = BuildIntentSlot(row.transform, "Drones", "Drones", "D", 4);
+
+            // Info button in the last cell: the slot builder
+            // gives the plate and icon; add the Button on top.
+            var info = BuildIntentSlot(row.transform, "Info", "Info", "i", 5);
+            info.Plate.raycastTarget = true;
+            var infoBtn = info.Plate.gameObject.AddComponent<Button>();
+            infoBtn.targetGraphic = info.Plate;
+            infoBtn.onClick.AddListener(OnIntentInfoClicked);
+
+            BuildIntentLegend();
+        }
+
+        private void BuildIntentLegend()
+        {
+            _intentLegend = UIHelpers.Panel(_turnHud, "IntentLegend",
+                new Color(0.03f, 0.07f, 0.13f, 0.97f),
+                new Vector2(0.26f, 0.28f), new Vector2(0.74f, 0.70f),
+                Vector2.zero, Vector2.zero);
+            var header = UIHelpers.LabelInRect(_intentLegend, "Header",
+                "BOSS INTENT — what Morbius 3 will do", 18, Color.white,
+                new Rect(0.04f, 0.90f, 0.90f, 0.97f), TextAnchor.UpperLeft);
+            header.raycastTarget = false;
+            var close = UIHelpers.Button(_intentLegend, "LegendClose", "X", 16,
+                UIHelpers.Hex("#1A3450"), Color.white);
+            var closeRt = close.GetComponent<RectTransform>();
+            closeRt.anchorMin = new Vector2(0.925f, 0.895f);
+            closeRt.anchorMax = new Vector2(0.98f, 0.965f);
+            closeRt.offsetMin = Vector2.zero;
+            closeRt.offsetMax = Vector2.zero;
+            close.onClick.AddListener(OnIntentInfoClicked);
+
+            string[,] rows =
+            {
+                { "Strike", "S", "<b>Basic Strike</b> — hits the weakest hero, or the hero Taunting it." },
+                { "Sweep", "W", "<b>Thermal Sweep</b> — hits ALL heroes at reduced damage. Every 3rd boss turn." },
+                { "Slam", "G", "<b>Seismic Slam</b> — telegraphed one turn, then lands on ALL heroes. Every 5th boss turn." },
+                { "Barrage", "R", "<b>Rocket Barrage</b> — locks onto the weakest hero and fires next turn for heavy damage. Taunt can't redirect it. Stage 13+." },
+                { "Drones", "D", "<b>Drone Waves</b> — at 50% HP the boss launches two drones. Stage 10+: a second wave at 25% HP." },
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                float top = 0.885f - i * 0.145f;
+                float bottom = top - 0.135f;
+                float mid = (top + bottom) / 2f;
+                var mini = PlatePiece(_intentLegend.transform, "LegendIcon" + i,
+                    UIHelpers.Hex("#12283F"),
+                    new Vector2(0.055f, mid), new Vector2(0.055f, mid),
+                    new Vector2(-20f, -20f), new Vector2(20f, 20f));
+                var sprite = IntentIconSprite(rows[i, 0]);
+                if (sprite != null)
+                {
+                    var icon = PlatePiece(mini.transform, "Icon", Color.white,
+                        Vector2.zero, Vector2.one,
+                        new Vector2(3f, 3f), new Vector2(-3f, -3f));
+                    icon.sprite = sprite;
+                }
+                else
+                {
+                    var letter = UIHelpers.LabelInRect(mini.gameObject, "Letter",
+                        rows[i, 1], 18, Color.white, new Rect(0f, 0f, 1f, 1f),
+                        TextAnchor.MiddleCenter);
+                    letter.raycastTarget = false;
+                }
+                var text = UIHelpers.LabelInRect(_intentLegend, "LegendRow" + i,
+                    rows[i, 2], 15, UIHelpers.Hex("#D6EAF8"),
+                    new Rect(0.11f, bottom, 0.97f, top), TextAnchor.UpperLeft);
+                text.raycastTarget = false;
+                text.verticalOverflow = VerticalWrapMode.Overflow;
+            }
+            var footer = UIHelpers.LabelInRect(_intentLegend, "Footer",
+                "The number on an icon = boss turns until it fires. A red frame = it lands this turn.",
+                14, UIHelpers.Hex("#90CAF9"),
+                new Rect(0.04f, 0.02f, 0.96f, 0.09f), TextAnchor.MiddleCenter);
+            footer.raycastTarget = false;
+            _intentLegend.SetActive(false);
+        }
+
+        private void OnIntentInfoClicked()
+        {
+            if (_intentLegend != null)
+                _intentLegend.SetActive(!_intentLegend.activeSelf);
+        }
+
+        private void SetIntentSlot(IntentSlot slot, IntentSlotState state, int badge)
+        {
+            if (slot == null) return;
+            switch (state)
+            {
+                case IntentSlotState.Next: slot.Plate.color = UIHelpers.Hex("#8A6D1F"); break;
+                case IntentSlotState.Armed: slot.Plate.color = UIHelpers.Hex("#B71C1C"); break;
+                case IntentSlotState.Pending: slot.Plate.color = UIHelpers.Hex("#1A3450"); break;
+                case IntentSlotState.Spent: slot.Plate.color = UIHelpers.Hex("#0A0F16"); break;
+                default: slot.Plate.color = UIHelpers.Hex("#12283F"); break;
+            }
+            Color tint = state == IntentSlotState.Cooling
+                ? new Color(0.38f, 0.45f, 0.60f, 1f)
+                : state == IntentSlotState.Spent
+                    ? new Color(0.16f, 0.18f, 0.22f, 1f)
+                    : Color.white;
+            if (slot.HasSprite) slot.Icon.color = tint;
+            else if (slot.Letter != null) slot.Letter.color = tint;
+            bool showBadge = badge >= 1;
+            slot.Badge.SetActive(showBadge);
+            if (showBadge) slot.BadgeText.text = badge.ToString();
+        }
+
+        private void RefreshIntentIcons(TurnBasedBossFight.BossIntent it)
+        {
+            if (_intentSlots == null || it == null) return;
+            SetIntentSlot(_intentSlots[0],
+                it.StrikeNext ? IntentSlotState.Next : IntentSlotState.Cooling, -1);
+            SetIntentSlot(_intentSlots[1],
+                it.SweepIn == 0 ? IntentSlotState.Armed : IntentSlotState.Cooling, it.SweepIn);
+            SetIntentSlot(_intentSlots[2],
+                it.SlamIn == 0 ? IntentSlotState.Armed : IntentSlotState.Cooling, it.SlamIn);
+            var barrage = _intentSlots[3];
+            barrage.Root.SetActive(it.BarragePresent);
+            if (it.BarragePresent)
+                SetIntentSlot(barrage,
+                    it.BarrageIn == 0 ? IntentSlotState.Armed : IntentSlotState.Cooling,
+                    it.BarrageIn);
+            SetIntentSlot(_intentSlots[4],
+                it.DronesSpent ? IntentSlotState.Spent
+                : it.DronesImminent ? IntentSlotState.Armed
+                : IntentSlotState.Pending, -1);
         }
 
         private void OnSurrenderClicked()
@@ -3064,6 +3331,7 @@ namespace LunarDominion.UI
             SetBossBarFraction(1f);
             if (_hudRoot != null) _hudRoot.SetActive(true);
             if (_turnHud != null) _turnHud.SetActive(true);
+            if (_intentLegend != null) _intentLegend.SetActive(false);
             SetFightChrome(true);
             _actionBarOpen = false;
             _barForHero = -1;
@@ -3664,7 +3932,23 @@ namespace LunarDominion.UI
                     ? (float)_turnFight.BossHp / _turnFight.BossMaxHp : 0f);
             if (_bossHpText != null)
                 _bossHpText.text = $"STAGE {_turnFight.BossLevel}  •  {EncounterCatalog.BossName}  {_turnFight.BossHp} / {_turnFight.BossMaxHp}";
-            if (_turnIntentText != null) _turnIntentText.text = "Intent: " + _turnFight.IntentText() + _turnFight.BossStatusSuffix();
+            var intent = _turnFight.GetIntent();
+            if (_turnIntentText != null)
+            {
+                // The status line under the icon row: boss
+                // buffs/debuffs and ACC/RES, plus the barrage
+                // target while one is locked (the row shows
+                // the red frame; this names the hero).
+                string suffix = _turnFight.BossStatusSuffix().Trim();
+                if (intent.BarragePresent && intent.BarrageIn == 0
+                    && intent.BarrageTarget != null)
+                {
+                    string tgt = "Rocket Barrage → " + ShortHeroName(intent.BarrageTarget);
+                    suffix = suffix.Length == 0 ? tgt : suffix + "  •  " + tgt;
+                }
+                _turnIntentText.text = suffix;
+            }
+            RefreshIntentIcons(intent);
             if (_turnOrderText != null)
             {
                 var order = _turnFight.GetTurnOrder();
