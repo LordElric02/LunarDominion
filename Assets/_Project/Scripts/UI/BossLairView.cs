@@ -187,11 +187,15 @@ namespace LunarDominion.UI
         // bottom (Patrick, 2026-11-19).
         private static readonly Vector2[] FanPoints =
         {
-            new Vector2(0.797f, 0.070f), new Vector2(0.819f, 0.218f),
-            new Vector2(0.880f, 0.326f), new Vector2(0.962f, 0.365f),
+            new Vector2(0.797f, 0.078f), new Vector2(0.819f, 0.218f),
+            new Vector2(0.880f, 0.326f), new Vector2(0.955f, 0.365f),
         };
-        private const float FanHalfW = 0.036f;
-        private const float FanHalfH = 0.064f;
+        // A bit bigger (Patrick 2026-12-01): buttons were
+        // 0.072 x 0.128 of the panel, now 0.084 x 0.150; the
+        // end points nudged so the larger buttons stay on the
+        // panel at the bottom and right edges.
+        private const float FanHalfW = 0.042f;
+        private const float FanHalfH = 0.075f;
         private readonly Image[] _skillIcons = new Image[3];
         private readonly Image[] _skillSweeps = new Image[3];
         private readonly Text[] _skillBadges = new Text[3];
