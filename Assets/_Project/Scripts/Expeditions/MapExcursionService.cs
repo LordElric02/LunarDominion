@@ -1679,12 +1679,35 @@ namespace LunarDominion.Expeditions
             }
             else
             {
+                // Grouped (2026-11-30, Patrick): identical gains
+                // collapse into one "Name ×N" line — a 160-unit
+                // army otherwise buries the report (and any gear
+                // line at its foot) under 160 copies of one line.
+                // First-appearance order is kept; a level-up has
+                // its own (old, new) pair, so it groups apart.
+                var groups = new List<XpGain>();
+                var counts = new List<int>();
                 foreach (var gain in result.XpGains)
                 {
+                    int idx = -1;
+                    for (int i = 0; i < groups.Count; i++)
+                    {
+                        var g = groups[i];
+                        if (g.UnitName == gain.UnitName && g.XpGained == gain.XpGained
+                            && g.OldLevel == gain.OldLevel && g.NewLevel == gain.NewLevel)
+                        { idx = i; break; }
+                    }
+                    if (idx < 0) { groups.Add(gain); counts.Add(1); }
+                    else counts[idx]++;
+                }
+                for (int i = 0; i < groups.Count; i++)
+                {
+                    var gain = groups[i];
                     string levelText = gain.NewLevel > gain.OldLevel
                         ? $"Lv {gain.OldLevel} → Lv {gain.NewLevel}"
                         : $"Lv {gain.OldLevel}";
-                    body.AppendLine($"{gain.UnitName}: +{gain.XpGained} XP ({levelText})");
+                    string who = counts[i] > 1 ? $"{gain.UnitName} ×{counts[i]}" : gain.UnitName;
+                    body.AppendLine($"{who}: +{gain.XpGained} XP ({levelText})");
                 }
             }
             if (result.GearDrop != null)
