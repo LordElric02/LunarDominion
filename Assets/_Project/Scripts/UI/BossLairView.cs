@@ -70,6 +70,9 @@ namespace LunarDominion.UI
         private readonly List<int> _selectedHeroIndices = new List<int>();
         private ScrollRect _heroScroll;
         private GameObject _backdropGo;
+        private GameObject _resultGearRow;
+        private RawImage _resultGearIcon;
+        private Text _resultGearText;
         private GameObject _teamSlotsGo;
         private readonly List<TeamSlot> _teamSlots = new List<TeamSlot>();
         private bool _dragJustEnded;
@@ -1223,6 +1226,24 @@ namespace LunarDominion.UI
             _resultText.resizeTextForBestFit = true;
             _resultText.resizeTextMinSize = 14;
             _resultText.resizeTextMaxSize = 30;
+            // Victory gear row (Patrick 2026-11-30): the
+            // dropped piece, shown with its icon under the
+            // result text so the text block itself stays
+            // as lean as a defeat's. Hidden unless a
+            // victory just dropped gear.
+            _resultGearRow = new GameObject("ResultGearRow");
+            _resultGearRow.transform.SetParent(_bottomGo.transform, false);
+            var gearRowRt = _resultGearRow.AddComponent<RectTransform>();
+            gearRowRt.anchorMin = new Vector2(0.30f, 0.745f);
+            gearRowRt.anchorMax = new Vector2(0.70f, 0.80f);
+            gearRowRt.offsetMin = Vector2.zero;
+            gearRowRt.offsetMax = Vector2.zero;
+            _resultGearIcon = AddRawImageInRect(_resultGearRow, "GearIcon", new Rect(0.335f, 0.06f, 0.415f, 0.94f));
+            _resultGearIcon.raycastTarget = false;
+            _resultGearText = UIHelpers.LabelInRect(_resultGearRow, "GearText", "", 20, UIHelpers.Hex("#FFD166"),
+                new Rect(0.43f, 0f, 0.98f, 1f), TextAnchor.MiddleLeft);
+            _resultGearText.raycastTarget = false;
+            _resultGearRow.SetActive(false);
             BuildHeroRowsScroll(_bottomGo);
             BuildTeamSlots(_bottomGo);
             _fightButton = UIHelpers.Button(_bottomGo, "FightButton", "FIGHT", 28,
@@ -1554,6 +1575,7 @@ namespace LunarDominion.UI
             _fighting = false;
             _selectedHeroIndices.Clear();
             _resultText.text = "";
+            SetResultGear(null);
             // Open on the highest unlocked level (the frontier) — the
             // player can step back to an earlier level with < if they
             // want to re-fight it.
@@ -1700,6 +1722,7 @@ namespace LunarDominion.UI
             if (next < 1 || next > highest) return;
             _selectedBossLevel = next;
             _resultText.text = "";
+            SetResultGear(null);
             // The team cap follows the selected level: stepping
             // back below 10 with a 4-hero pick drops the most
             // recent selections.
@@ -1927,6 +1950,7 @@ namespace LunarDominion.UI
         private void OnFightClicked()
         {
             if (_fighting) return;
+            SetResultGear(null);
             var boss = BossEncounter();
             if (boss == null) return;
             if (_selectedHeroIndices.Count < 1 || _selectedHeroIndices.Count > TeamCap) return;
@@ -3761,6 +3785,29 @@ namespace LunarDominion.UI
             return "<size=46>" + first + "</size>" + (rest.Length > 0 ? "\n" + rest : "");
         }
 
+        // Shows or hides the victory gear row under the
+        // result text (the piece's icon + short name).
+        private void SetResultGear(GearPiece drop)
+        {
+            if (_resultGearRow == null) return;
+            if (drop == null)
+            {
+                _resultGearRow.SetActive(false);
+                return;
+            }
+            string slotName = ((GearSlot)drop.Slot).ToString();
+            var tex = Resources.Load<Texture2D>("Textures/Gear/Small/" + slotName)
+                ?? Resources.Load<Texture2D>("Textures/Gear/" + slotName);
+            if (tex == null)
+            {
+                _resultGearRow.SetActive(false);
+                return;
+            }
+            _resultGearIcon.texture = tex;
+            _resultGearText.text = "New gear: " + GearService.DescribeShort(drop);
+            _resultGearRow.SetActive(true);
+        }
+
         private void ShowTurnResult(BattleResult result)
         {
             var body = new System.Text.StringBuilder();
@@ -3768,37 +3815,15 @@ namespace LunarDominion.UI
             string heroesDown = result.HeroCasualtyNames.Count == 0
                 ? "Heroes down: none"
                 : "Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.";
-            if (!result.Victory)
-            {
-                // Defeat (Patrick 2026-11-30): the outcome
-                // and the heroes-down line only — no
-                // energy / reward / XP clutter under it.
-                body.AppendLine(heroesDown);
-                _resultText.text = EmphasizeOutcome(body.ToString());
-                return;
-            }
-            body.AppendLine($"{result.EncounterName}  •  Energy spent: {result.EnergySpent}");
-            body.AppendLine($"Reward: {CostText(result.RewardEarned)}");
-            if (result.Flawless) body.AppendLine("Flawless victory: +25% XP bonus applied.");
+            // Both outcomes (Patrick 2026-11-30): the
+            // outcome line and who went down, nothing else
+            // — so VICTORY! renders at the same large size
+            // as DEFEAT. A victory's gear shows in the icon
+            // row below; the full reward / XP record still
+            // goes to the Inbox copy.
             body.AppendLine(heroesDown);
-            if (result.EnergyRefund > 0)
-                body.AppendLine($"Energy refunded: +{result.EnergyRefund} to your reserve.");
-            body.AppendLine($"XP pool: {result.XpPool}");
-            if (result.XpGains.Count == 0)
-            {
-                body.AppendLine("No XP gained.");
-            }
-            else
-            {
-                foreach (var gain in result.XpGains)
-                {
-                    if (gain.NewLevel > gain.OldLevel)
-                        body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
-                }
-            }
-            if (result.GearDrop != null)
-                body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = EmphasizeOutcome(body.ToString());
+            SetResultGear(result.Victory ? result.GearDrop : null);
         }
 
         // Force-stop (the view is hiding mid-fight): no completion
