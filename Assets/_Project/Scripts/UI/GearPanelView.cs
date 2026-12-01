@@ -480,7 +480,7 @@ namespace LunarDominion.UI
                 var slot = (GearSlot)s;
                 var piece = Gear.EquippedPiece(heroId, slot);
                 bool selected = piece != null && piece.Id == _selectedPieceId;
-                Color frame = piece == null ? UIHelpers.Hex("#4A9BE0")
+                Color frame = piece == null ? UIHelpers.Hex("#2E5A84")
                     : selected ? UIHelpers.Hex("#FFD54A")
                     : UIHelpers.Hex("#37E0C8");
                 var btn = UIHelpers.Button(columnRoot, "Slot" + slot, "", 18, frame, UIHelpers.Hex("#E8F4FF"));
@@ -492,16 +492,18 @@ namespace LunarDominion.UI
                 rt.offsetMin = new Vector2(2f, 4f);
                 rt.offsetMax = new Vector2(-2f, -4f);
 
-                var plate = UIHelpers.Panel(btn.gameObject, "Plate", UIHelpers.Hex("#1B3A5F"),
+                var plate = UIHelpers.Panel(btn.gameObject, "Plate",
+                    piece != null ? UIHelpers.Hex("#1B3A5F") : UIHelpers.Hex("#12283F"),
                     Vector2.zero, Vector2.one, new Vector2(3f, 3f), new Vector2(-3f, -3f));
                 plate.GetComponent<Image>().raycastTarget = false;
 
-                // Back the icon with light so the dark gear art
-                // reads at a glance (Patrick 2026-11-30).
-                AddGlow(plate, new Rect(0.02f, 0.08f, 0.98f, 0.99f),
-                    piece != null
-                        ? new Color(0.45f, 0.85f, 1.00f, 0.50f)
-                        : new Color(0.35f, 0.55f, 0.85f, 0.30f));
+                // Equipped slots are backed with light; empty
+                // slots get none — the ghost treatment (option A,
+                // Patrick 2026-11-30): a dark blue-grey silhouette
+                // of the item, so worn gear reads at a glance.
+                if (piece != null)
+                    AddGlow(plate, new Rect(0.02f, 0.08f, 0.98f, 0.99f),
+                        new Color(0.45f, 0.85f, 1.00f, 0.50f));
 
                 var tex = Resources.Load<Texture2D>($"Textures/Gear/{slot}");
                 if (tex != null)
@@ -511,7 +513,7 @@ namespace LunarDominion.UI
                     var raw = iconGo.AddComponent<RawImage>();
                     raw.texture = tex;
                     raw.raycastTarget = false;
-                    if (piece == null) raw.color = new Color(1f, 1f, 1f, 0.65f);
+                    if (piece == null) raw.color = new Color(0.22f, 0.30f, 0.45f, 0.90f);
                     var iconRt = iconGo.GetComponent<RectTransform>();
                     iconRt.anchorMin = new Vector2(0.16f, 0.24f);
                     iconRt.anchorMax = new Vector2(0.84f, 0.94f);
