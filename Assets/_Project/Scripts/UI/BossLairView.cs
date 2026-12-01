@@ -2749,16 +2749,20 @@ namespace LunarDominion.UI
             SetColor(shield.GetComponent<Renderer>(), UIHelpers.Hex("#B3E5FC"));
             shield.SetActive(false);
 
-            // Level tag (Patrick 2026-11-30): "Lv N" sitting
-            // just left of the bar, same TextMesh recipe as the
-            // damage numbers (built-in font, nothing strippable).
+            // Level tag (Patrick 2026-11-30): the bare level
+            // number just left of the bar, about the bar's own
+            // height — TextMesh characterSize renders ~5x its
+            // face value at fontSize 64 (the damage-number
+            // lesson), so the face value stays small. Same
+            // recipe as the damage numbers (built-in font,
+            // nothing strippable).
             var lvGo = new GameObject("BarLevel");
             lvGo.transform.SetParent(root.transform, false);
-            lvGo.transform.localPosition = new Vector3(-1.28f, 0f, -0.05f);
+            lvGo.transform.localPosition = new Vector3(-1.22f, 0f, -0.05f);
             var lvText = lvGo.AddComponent<TextMesh>();
-            lvText.text = "Lv " + level;
+            lvText.text = level.ToString();
             lvText.fontSize = 64;
-            lvText.characterSize = 0.30f;
+            lvText.characterSize = 0.09f;
             lvText.anchor = TextAnchor.MiddleRight;
             lvText.alignment = TextAlignment.Right;
             lvText.fontStyle = FontStyle.Bold;
