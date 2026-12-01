@@ -1183,16 +1183,19 @@ namespace LunarDominion.UI
             _prevLevelButton = UIHelpers.Button(_headerGo, "PrevLevelBtn", "<", 30,
                 UIHelpers.Hex("#1A2436"), Color.white);
             var prevRt = _prevLevelButton.GetComponent<RectTransform>();
-            prevRt.anchorMin = new Vector2(0.02f, 0.62f);
-            prevRt.anchorMax = new Vector2(0.10f, 0.98f);
+            // Level arrows hug the centred title
+            // (Patrick 2026-11-30) instead of sitting at
+            // the screen edges.
+            prevRt.anchorMin = new Vector2(0.27f, 0.62f);
+            prevRt.anchorMax = new Vector2(0.33f, 0.98f);
             prevRt.offsetMin = Vector2.zero;
             prevRt.offsetMax = Vector2.zero;
             _prevLevelButton.onClick.AddListener(() => ChangeBossLevel(-1));
             _nextLevelButton = UIHelpers.Button(_headerGo, "NextLevelBtn", ">", 30,
                 UIHelpers.Hex("#1A2436"), Color.white);
             var nextRt = _nextLevelButton.GetComponent<RectTransform>();
-            nextRt.anchorMin = new Vector2(0.90f, 0.62f);
-            nextRt.anchorMax = new Vector2(0.98f, 0.98f);
+            nextRt.anchorMin = new Vector2(0.67f, 0.62f);
+            nextRt.anchorMax = new Vector2(0.73f, 0.98f);
             nextRt.offsetMin = Vector2.zero;
             nextRt.offsetMax = Vector2.zero;
             _nextLevelButton.onClick.AddListener(() => ChangeBossLevel(1));
