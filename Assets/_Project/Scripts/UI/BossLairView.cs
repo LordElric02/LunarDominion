@@ -2947,11 +2947,11 @@ namespace LunarDominion.UI
             if (_intentRowRt != null)
             {
                 _intentRowRt.anchorMin = fight
-                    ? new Vector2(0.315f, FightAnchorY(0.7865f, 0.7125f))
-                    : new Vector2(0.315f, 0.7125f);
+                    ? new Vector2(0.335f, FightAnchorY(0.7865f, 0.7125f))
+                    : new Vector2(0.335f, 0.7125f);
                 _intentRowRt.anchorMax = fight
-                    ? new Vector2(0.685f, FightAnchorY(0.8295f, 0.7775f))
-                    : new Vector2(0.685f, 0.7775f);
+                    ? new Vector2(0.665f, FightAnchorY(0.8295f, 0.7775f))
+                    : new Vector2(0.665f, 0.7775f);
                 _intentRowRt.offsetMin = Vector2.zero;
                 _intentRowRt.offsetMax = Vector2.zero;
             }
@@ -3049,7 +3049,7 @@ namespace LunarDominion.UI
             slot.Root = root;
             slot.Plate = PlatePiece(root.transform, "Plate", UIHelpers.Hex("#12283F"),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-26f, -26f), new Vector2(26f, 26f));
+                new Vector2(-30f, -30f), new Vector2(30f, 30f));
             slot.Icon = PlatePiece(slot.Plate.transform, "Icon", Color.white,
                 Vector2.zero, Vector2.one,
                 new Vector2(3f, 3f), new Vector2(-3f, -3f));
@@ -3089,8 +3089,8 @@ namespace LunarDominion.UI
             var row = new GameObject("IntentRow");
             row.transform.SetParent(_turnHud.transform, false);
             _intentRowRt = row.AddComponent<RectTransform>();
-            _intentRowRt.anchorMin = new Vector2(0.315f, 0.7125f);
-            _intentRowRt.anchorMax = new Vector2(0.685f, 0.7775f);
+            _intentRowRt.anchorMin = new Vector2(0.335f, 0.7125f);
+            _intentRowRt.anchorMax = new Vector2(0.665f, 0.7775f);
             _intentRowRt.offsetMin = Vector2.zero;
             _intentRowRt.offsetMax = Vector2.zero;
 
