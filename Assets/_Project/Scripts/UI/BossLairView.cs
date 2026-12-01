@@ -1328,22 +1328,6 @@ namespace LunarDominion.UI
             return go.AddComponent<RawImage>();
         }
 
-        // The hero's headshot texture when installed
-        // (Resources/Textures/HeroIcon_<Name>), else null —
-        // the same lookup HeroesView uses.
-        private static Texture2D HeroPortraitTexture(UnitId id)
-        {
-            string path = null;
-            switch (id)
-            {
-                case UnitId.HeroReyes: path = "Textures/HeroIcon_Reyes"; break;
-                case UnitId.HeroVega: path = "Textures/HeroIcon_Vega"; break;
-                case UnitId.HeroOkafor: path = "Textures/HeroIcon_Okafor"; break;
-                case UnitId.HeroWard: path = "Textures/HeroIcon_Ward"; break;
-            }
-            return path != null ? Resources.Load<Texture2D>(path) : null;
-        }
-
         private void RefreshTeamSlots()
         {
             if (_teamSlots.Count == 0) return;
