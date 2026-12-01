@@ -69,6 +69,7 @@ namespace LunarDominion.UI
         private readonly List<HeroRow> _heroRows = new List<HeroRow>();
         private readonly List<int> _selectedHeroIndices = new List<int>();
         private ScrollRect _heroScroll;
+        private GameObject _backdropGo;
         private GameObject _teamSlotsGo;
         private readonly List<TeamSlot> _teamSlots = new List<TeamSlot>();
         private bool _dragJustEnded;
@@ -268,6 +269,8 @@ namespace LunarDominion.UI
             public Text StatsText;
             public Button ToggleButton;
             public Image RowImage;
+            public RawImage Portrait;
+            public Color PortraitBase;
         }
 
         private class TeamSlot
@@ -1125,6 +1128,31 @@ namespace LunarDominion.UI
         private void BuildUI(Canvas canvas)
         {
             var safe = SafeArea.Get(canvas);
+            // Enter-screen backdrop (Patrick 2026-11-30,
+            // option A): a styled painting of the mech in
+            // his lair behind the picker, replacing the flat
+            // dark surround. Select mode only — fights use
+            // the 3D scene. Missing texture = no backdrop
+            // (the panels keep their flat opaque look).
+            var backdropTex = Resources.Load<Texture2D>("Textures/LairBackdrop");
+            if (backdropTex != null)
+            {
+                _backdropGo = new GameObject("LairBackdrop");
+                _backdropGo.transform.SetParent(canvas.gameObject.transform, false);
+                var bdRt = _backdropGo.AddComponent<RectTransform>();
+                bdRt.anchorMin = Vector2.zero;
+                bdRt.anchorMax = Vector2.one;
+                bdRt.offsetMin = Vector2.zero;
+                bdRt.offsetMax = Vector2.zero;
+                var bdImg = _backdropGo.AddComponent<RawImage>();
+                bdImg.texture = backdropTex;
+                bdImg.color = new Color(0.72f, 0.72f, 0.72f, 1f);
+                bdImg.raycastTarget = false;
+                var fitter = _backdropGo.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fitter.aspectRatio = (float)backdropTex.width / backdropTex.height;
+                _backdropGo.SetActive(false);
+            }
             // The root is a TRANSPARENT container (no opaque background):
             // the 3D lair scene (robot + heroes) shows through the middle
             // of the screen. The header (title/boss info/energy) sits at
@@ -1144,6 +1172,11 @@ namespace LunarDominion.UI
             // unlocked boss level (1 to the highest unlocked).
             _headerGo = UIHelpers.Panel(_root, "Header", UIHelpers.Hex("#0D1420"),
                 new Vector2(0, 0.80f), new Vector2(1, 1f), Vector2.zero, Vector2.zero);
+            // With the backdrop installed the bands go
+            // translucent so the art reads as the screen's
+            // background; without it they stay opaque.
+            if (_backdropGo != null)
+                _headerGo.GetComponent<Image>().color = new Color(0.051f, 0.078f, 0.125f, 0.80f);
             _titleText = UIHelpers.LabelInRect(_headerGo, "Title", "MORBIUS 3 LAIR", 36, Color.white,
                 new Rect(0.12f, 0.62f, 0.88f, 0.98f), TextAnchor.MiddleCenter);
             _prevLevelButton = UIHelpers.Button(_headerGo, "PrevLevelBtn", "<", 30,
@@ -1172,6 +1205,8 @@ namespace LunarDominion.UI
             // in the open middle band above this.
             _bottomGo = UIHelpers.Panel(_root, "BottomPanel", UIHelpers.Hex("#0D1420"),
                 new Vector2(0, 0f), new Vector2(1, 0.45f), Vector2.zero, Vector2.zero);
+            if (_backdropGo != null)
+                _bottomGo.GetComponent<Image>().color = new Color(0.051f, 0.078f, 0.125f, 0.82f);
             _bottomRt = _bottomGo.GetComponent<RectTransform>();
             _resultText = UIHelpers.LabelInRect(_bottomGo, "Result", "", 30, Color.white,
                 new Rect(0.04f, 0.74f, 0.96f, 0.98f), TextAnchor.UpperLeft);
@@ -1218,7 +1253,9 @@ namespace LunarDominion.UI
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
-            scrollBg.color = UIHelpers.Hex("#0F1724");
+            scrollBg.color = _backdropGo != null
+                ? new Color(0.059f, 0.090f, 0.141f, 0.45f)
+                : UIHelpers.Hex("#0F1724");
             var scroll = scrollGo.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.vertical = true;
@@ -1512,6 +1549,7 @@ namespace LunarDominion.UI
             if (_turnActive) EndTurnFightImmediate();
             if (_ambience != null) _ambience.ReleaseEnvironment();
             if (_sceneRoot != null) _sceneRoot.SetActive(false);
+            if (_backdropGo != null) _backdropGo.SetActive(false);
             if (_root != null) _root.SetActive(false);
             SuppressNav(false);
         }
@@ -1547,6 +1585,7 @@ namespace LunarDominion.UI
         private void SetSelectMode(bool select)
         {
             _selectMode = select;
+            if (_backdropGo != null) _backdropGo.SetActive(select);
             if (_sceneRoot != null) _sceneRoot.SetActive(!select);
             if (_bottomRt != null)
             {
@@ -1667,7 +1706,11 @@ namespace LunarDominion.UI
                 var cardGo = new GameObject(def.DisplayName + "Card");
                 cardGo.transform.SetParent(_heroRowsContent.transform, false);
                 var cardImg = cardGo.AddComponent<Image>();
-                cardImg.color = UIHelpers.Hex("#1A2436");
+                // No rectangular panel behind the hero
+                // (Patrick 2026-11-30): the image stays as
+                // the button's raycast target, fully
+                // transparent; selection tints the portrait.
+                cardImg.color = new Color(0f, 0f, 0f, 0f);
                 var cardLayout = cardGo.AddComponent<LayoutElement>();
                 cardLayout.preferredHeight = 96;
                 var cardRt = cardGo.GetComponent<RectTransform>();
@@ -1680,11 +1723,12 @@ namespace LunarDominion.UI
                 var portrait = AddRawImageInRect(cardGo, "Portrait", new Rect(0.34f, 0.05f, 0.66f, 0.95f));
                 portrait.raycastTarget = false;
                 var tex = HeroPortraitTexture(hero.Id);
+                var portraitBase = tex != null ? Color.white : HeroColorFor(hero.Id);
                 if (tex != null) portrait.texture = tex;
-                else portrait.color = HeroColorFor(hero.Id);
+                portrait.color = portraitBase;
                 var cardButton = cardGo.AddComponent<Button>();
                 cardButton.targetGraphic = cardImg;
-                var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = null, StatsText = null, ToggleButton = cardButton, RowImage = cardImg };
+                var row = new HeroRow { Root = cardGo, HeroIndex = heroIndex, NameText = null, StatsText = null, ToggleButton = cardButton, RowImage = cardImg, Portrait = portrait, PortraitBase = portraitBase };
                 cardButton.onClick.AddListener(() => OnHeroCardClicked(row));
                 var drag = cardGo.AddComponent<LairHeroDrag>();
                 drag.HeroIndex = heroIndex;
@@ -1719,8 +1763,13 @@ namespace LunarDominion.UI
             foreach (var row in _heroRows)
             {
                 bool selected = _selectedHeroIndices.Contains(row.HeroIndex);
-                if (row.RowImage != null)
-                    row.RowImage.color = selected ? UIHelpers.Hex("#2E7D32") : UIHelpers.Hex("#1A2436");
+                // No card panel to tint anymore: a picked
+                // hero's portrait itself goes green.
+                if (row.Portrait != null)
+                {
+                    var b = row.PortraitBase;
+                    row.Portrait.color = selected ? new Color(b.r * 0.45f, b.g, b.b * 0.45f) : b;
+                }
             }
             RefreshTeamSlots();
         }
