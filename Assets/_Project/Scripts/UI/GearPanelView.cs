@@ -619,13 +619,14 @@ namespace LunarDominion.UI
                 var piece = pieces[i];
                 int col = i % 2;
                 int row = i / 2;
-                // Worn-by-another-hero rows are dimmed
-                // (Patrick 2026-11-30): darker plate, no
-                // icon glow, muted text — unequipped
-                // pieces stay full-bright.
+                // Worn-by-another-hero rows get a warm
+                // bronze shade at the SAME brightness as
+                // the free rows' blue (Patrick 2026-11-30:
+                // a different colour, not a dim — dimming
+                // read as disabled).
                 bool worn = piece.EquippedHero != 0;
                 var rowBtn = UIHelpers.Button(_listContent, "Piece" + piece.Id, "", 22,
-                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#2A4E7A") : worn ? UIHelpers.Hex("#101E33") : UIHelpers.Hex("#1A3450"),
+                    piece.Id == _selectedPieceId ? UIHelpers.Hex("#2A4E7A") : worn ? UIHelpers.Hex("#3D2C14") : UIHelpers.Hex("#1A3450"),
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
                 if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
@@ -639,14 +640,13 @@ namespace LunarDominion.UI
                     ?? Resources.Load<Texture2D>($"Textures/Gear/{(GearSlot)piece.Slot}");
                 if (iconTex != null)
                 {
-                    if (!worn)
-                        AddGlow(rowBtn.gameObject, new Rect(0.0f, 0.02f, 0.145f, 0.98f),
-                            new Color(0.40f, 0.80f, 1.00f, 0.35f));
+                    AddGlow(rowBtn.gameObject, new Rect(0.0f, 0.02f, 0.145f, 0.98f),
+                        worn ? new Color(1.00f, 0.72f, 0.30f, 0.35f) : new Color(0.40f, 0.80f, 1.00f, 0.35f));
                     var iconGo = new GameObject("Icon", typeof(RectTransform));
                     iconGo.transform.SetParent(rowBtn.transform, false);
                     var raw = iconGo.AddComponent<RawImage>();
                     raw.texture = iconTex;
-                    raw.color = worn ? new Color(0.55f, 0.55f, 0.62f) : Color.white;
+                    raw.color = worn ? new Color(1.00f, 0.84f, 0.60f) : Color.white;
                     raw.raycastTarget = false;
                     var iconRt = iconGo.GetComponent<RectTransform>();
                     iconRt.anchorMin = new Vector2(0.01f, 0.10f);
@@ -654,18 +654,16 @@ namespace LunarDominion.UI
                     iconRt.offsetMin = Vector2.zero;
                     iconRt.offsetMax = Vector2.zero;
                 }
-                var titleColor = StarColor(piece.Star);
-                if (worn) titleColor = new Color(titleColor.r * 0.55f, titleColor.g * 0.55f, titleColor.b * 0.6f);
                 var title = UIHelpers.LabelInRect(rowBtn.gameObject, "RowTitle",
                     $"{GearService.Describe(piece)} +{piece.Level} — {GearService.PrimaryText(piece)}",
-                    22, titleColor, new Rect(0.15f, 0.48f, 0.98f, 0.97f));
+                    22, StarColor(piece.Star), new Rect(0.15f, 0.48f, 0.98f, 0.97f));
                 title.raycastTarget = false;
                 var subs = new List<string>();
                 for (int j = 0; j < 4; j++) subs.Add(GearService.SubText(piece, j));
                 string tag = piece.Locked ? "  ·  LOCKED" : (piece.EquippedHero != 0 ? $"  ·  on {HeroName(piece.EquippedHero)}" : "");
                 var sub = UIHelpers.LabelInRect(rowBtn.gameObject, "RowSub",
                     string.Join(" · ", subs) + $"  ·  Scrap {GearService.ScrapValue(piece.Star)}{tag}",
-                    19, worn ? UIHelpers.Hex("#5F7FA3") : UIHelpers.Hex("#9CC4E8"), new Rect(0.15f, 0.03f, 0.98f, 0.48f));
+                    19, worn ? UIHelpers.Hex("#E0B36A") : UIHelpers.Hex("#9CC4E8"), new Rect(0.15f, 0.03f, 0.98f, 0.48f));
                 sub.raycastTarget = false;
                 int pieceId = piece.Id;
                 rowBtn.onClick.AddListener(() => { _selectedPieceId = pieceId; _scrapArmStar = 0; Rebuild(); });
