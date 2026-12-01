@@ -200,12 +200,18 @@ namespace LunarDominion.UI
             var iconGo = new GameObject("Icon");
             iconGo.transform.SetParent(button.transform, false);
             var rt = iconGo.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.30f, 0.06f);
-            rt.anchorMax = new Vector2(0.70f, 0.94f);
+            // Fill the whole button (Patrick 2026-11-30):
+            // the art's subject sits in its central band
+            // (measured: middle ~42% vertically), so the
+            // image samples that band — the glyph fills
+            // the wide button without stretching.
+            rt.anchorMin = new Vector2(0.015f, 0.03f);
+            rt.anchorMax = new Vector2(0.985f, 0.97f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var img = iconGo.AddComponent<RawImage>();
             img.texture = tex;
+            img.uvRect = new Rect(0.04f, 0.29f, 0.92f, 0.42f);
             img.raycastTarget = false;
             var label = button.GetComponentInChildren<Text>();
             if (label != null) label.text = "";
