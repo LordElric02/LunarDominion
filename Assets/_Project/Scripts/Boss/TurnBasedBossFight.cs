@@ -295,6 +295,25 @@ namespace LunarDominion.Boss
         private bool _wave2Summoned;
         private bool _barrageCharged;
         private TurnHeroState _barrageTarget;
+        // The barrage's missile model (Patrick 2026-12-01):
+        // the Mech pack's guided missile, installed by
+        // Patrick as Resources/Models/BossMissile. Loaded
+        // once per fight object; a missing install keeps
+        // the glowing-slug rockets. The fit (centre, align
+        // rotation, uniform scale) is measured from the
+        // model's own renderer bounds on first use, so the
+        // model's authored size and axis do not matter —
+        // only its nose direction is unknowable from
+        // bounds: if it ever flies tail-first, flip
+        // MissileFlip.
+        private GameObject _missilePrefab;
+        private bool _missileLoadTried;
+        private bool _missileFitDone;
+        private Vector3 _missileCentre;
+        private Quaternion _missileAlign = Quaternion.identity;
+        private float _missileScale = 1f;
+        private const bool MissileFlip = false;
+        private const float MissileLength = 1.9f;
         private int _tauntRounds;
         private TurnHeroState _tauntHero;
         private bool _pendingAttack;
@@ -1546,25 +1565,85 @@ namespace LunarDominion.Boss
             yield return new WaitForSeconds(0.15f);
         }
 
-        // One rocket of the barrage volley: a thick glowing
-        // slug that arcs from the boss's pods to the target
-        // over ~0.45 s and bursts on arrival.
+        private GameObject MissilePrefab()
+        {
+            if (!_missileLoadTried)
+            {
+                _missileLoadTried = true;
+                _missilePrefab = Resources.Load<GameObject>("Models/BossMissile");
+            }
+            return _missilePrefab;
+        }
+
+        // One barrage projectile built from the pack
+        // missile: a wrapper the flight loop flies, a
+        // holder carrying the alignment rotation, and the
+        // model recentred on its measured bounds centre.
+        // Returns null when the model is not installed or
+        // has no mesh — the caller falls back to the slug.
+        private GameObject SpawnMissile()
+        {
+            var prefab = MissilePrefab();
+            if (prefab == null) return null;
+            var wrap = new GameObject("TurnRocket");
+            var holder = new GameObject("MissileHolder");
+            holder.transform.SetParent(wrap.transform, false);
+            var model = Instantiate(prefab);
+            model.transform.SetParent(holder.transform, false);
+            foreach (var anim in model.GetComponentsInChildren<Animator>()) Destroy(anim);
+            foreach (var col in model.GetComponentsInChildren<Collider>()) Destroy(col);
+            var rends = model.GetComponentsInChildren<MeshRenderer>();
+            if (rends.Length == 0) { Destroy(wrap); return null; }
+            if (!_missileFitDone)
+            {
+                Bounds b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                _missileCentre = b.center;
+                Vector3 size = b.size;
+                Vector3 axis = Vector3.forward;
+                float longest = size.z;
+                if (size.x > longest) { longest = size.x; axis = Vector3.right; }
+                if (size.y > longest) { longest = size.y; axis = Vector3.up; }
+                if (MissileFlip) axis = -axis;
+                _missileAlign = Quaternion.FromToRotation(axis, Vector3.forward);
+                _missileScale = longest > 0.01f ? MissileLength / longest : 1f;
+                _missileFitDone = true;
+            }
+            // Recentre: shift the model by its measured
+            // centre, on top of whatever placement it was
+            // authored with (captured, not assumed zero).
+            model.transform.localPosition =
+                model.transform.localPosition - _missileCentre;
+            holder.transform.localRotation = _missileAlign;
+            wrap.transform.localScale = Vector3.one * _missileScale;
+            return wrap;
+        }
+
+        // One rocket of the barrage volley: the pack's
+        // guided missile when installed, otherwise a thick
+        // glowing slug; either arcs from the boss's pods to
+        // the target over ~0.45 s and bursts on arrival.
         private IEnumerator RocketFlightRoutine(Vector3 from, Vector3 to)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "TurnRocket";
-            Destroy(go.GetComponent<Collider>());
-            var rend = go.GetComponent<Renderer>();
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
-            if (lit != null)
+            var go = SpawnMissile();
+            if (go == null)
             {
-                var mat = new Material(lit);
-                var color = new Color(1f, 0.62f, 0.18f);
-                mat.color = color;
-                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 2.4f);
-                rend.material = mat;
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "TurnRocket";
+                Destroy(go.GetComponent<Collider>());
+                var rend = go.GetComponent<Renderer>();
+                var lit = Shader.Find("Universal Render Pipeline/Lit");
+                if (lit != null)
+                {
+                    var mat = new Material(lit);
+                    var color = new Color(1f, 0.62f, 0.18f);
+                    mat.color = color;
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 2.4f);
+                    rend.material = mat;
+                }
+                go.transform.localScale = new Vector3(0.34f, 0.34f, 1.5f);
             }
-            go.transform.localScale = new Vector3(0.34f, 0.34f, 1.5f);
+            go.transform.position = from;
             Vector3 mid = (from + to) / 2f + Vector3.up * 5.5f;
             float t = 0f;
             const float dur = 0.45f;
