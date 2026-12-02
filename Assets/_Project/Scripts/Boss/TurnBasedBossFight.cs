@@ -1592,7 +1592,12 @@ namespace LunarDominion.Boss
             model.transform.SetParent(holder.transform, false);
             foreach (var anim in model.GetComponentsInChildren<Animator>()) Destroy(anim);
             foreach (var col in model.GetComponentsInChildren<Collider>()) Destroy(col);
-            var rends = model.GetComponentsInChildren<MeshRenderer>();
+            // Renderer, not MeshRenderer: the pack missile
+            // is a skinned model (it carries an Avatar), so
+            // its mesh may be a SkinnedMeshRenderer — a
+            // MeshRenderer-only scan found nothing and the
+            // volley silently kept the slug fallback.
+            var rends = model.GetComponentsInChildren<Renderer>();
             if (rends.Length == 0) { Destroy(wrap); return null; }
             if (!_missileFitDone)
             {
