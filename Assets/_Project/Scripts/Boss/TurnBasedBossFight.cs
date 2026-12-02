@@ -313,7 +313,7 @@ namespace LunarDominion.Boss
         private Quaternion _missileAlign = Quaternion.identity;
         private float _missileScale = 1f;
         private const bool MissileFlip = false;
-        private const float MissileLength = 1.9f;
+        private const float MissileLength = 2.6f;
         private int _tauntRounds;
         private TurnHeroState _tauntHero;
         private bool _pendingAttack;
