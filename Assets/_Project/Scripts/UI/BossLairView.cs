@@ -120,6 +120,10 @@ namespace LunarDominion.UI
         private Animator _mechAnimator;
         private string _mechIdleState;
         private string _mechDeathState;
+        // Ladder banding (Patrick 2026-12-02): the band the
+        // current arena mech was built for — 0 = stages 1-5,
+        // 1 = 6-10, 2 = 11-15; -1 while no mech is built.
+        private int _mechBandBuilt = -1;
         private const float MechBossTargetHeight = 17.8f;
         // Facing dial: the AresVisual wrapper already yaws -90 to
         // face the FBX's +X forward onto the heroes. A +Z-forward
@@ -777,11 +781,69 @@ namespace LunarDominion.UI
         // paid asset: it lives only on Patrick's machine and is
         // never pushed to the repo, so a fresh checkout takes the
         // fallback path.
+        // Ladder banding (Patrick 2026-12-02): Morbius
+        // re-arms as the stages climb — legs lvl1 / lvl2 /
+        // lvl3 across stages 1-5 / 6-10 / 11-15, each band
+        // its own local assembly (BandB / BandC assembled
+        // by Patrick from the pack, base band is the
+        // original MechHeavyBoss). A band prefab that is
+        // not installed yet falls back to the base
+        // assembly, so bands can be built and tested in
+        // any order.
+        private static int MechBand(int level)
+        {
+            if (level >= 11) return 2;
+            if (level >= 6) return 1;
+            return 0;
+        }
+
+        private static string MechBandPath(int level)
+        {
+            int band = MechBand(level);
+            if (band == 2) return "Models/MechBossBandC";
+            if (band == 1) return "Models/MechBossBandB";
+            return "Models/MechHeavyBoss";
+        }
+
+        private static GameObject LoadMechPrefab(int level)
+        {
+            string path = MechBandPath(level);
+            GameObject prefab = null;
+            try { prefab = Resources.Load<GameObject>(path); }
+            catch (System.Exception e) { Debug.LogWarning("[BossLairView] Mech prefab failed to load (" + path + "): " + e.Message); }
+            if (prefab == null && path != "Models/MechHeavyBoss")
+            {
+                try { prefab = Resources.Load<GameObject>("Models/MechHeavyBoss"); }
+                catch (System.Exception e) { Debug.LogWarning("[BossLairView] MechHeavyBoss failed to load (Models/MechHeavyBoss): " + e.Message); }
+            }
+            return prefab;
+        }
+
+        // The arena scene is built once, but the band
+        // follows the stage being fought: when a fight
+        // starts in a different band than the standing
+        // mech, rebuild the visual from that band's
+        // assembly before the pose reset. All three leg
+        // levels share the one Legs_Heavy_Ctrl controller,
+        // so the probed state names are re-probed against
+        // the new Animator and land on the same states.
+        private void EnsureMechBand()
+        {
+            if (_mechBossGo == null) return;
+            if (MechBand(_selectedBossLevel) == _mechBandBuilt) return;
+            Destroy(_mechBossGo);
+            _mechBossGo = null;
+            _mechAnimator = null;
+            _mechIdleState = null;
+            _mechDeathState = null;
+            _mechBandBuilt = -1;
+            if (!BuildMechBossVisual())
+                Debug.LogWarning("[BossLairView] Mech band rebuild found no prefab; the arena boss visual is missing for this fight.");
+        }
+
         private bool BuildMechBossVisual()
         {
-            GameObject mechPrefab = null;
-            try { mechPrefab = Resources.Load<GameObject>("Models/MechHeavyBoss"); }
-            catch (System.Exception e) { Debug.LogWarning("[BossLairView] MechHeavyBoss failed to load (Models/MechHeavyBoss): " + e.Message); }
+            GameObject mechPrefab = LoadMechPrefab(_selectedBossLevel);
             if (mechPrefab == null) return false;
 
             var mech = Instantiate(mechPrefab);
@@ -847,6 +909,7 @@ namespace LunarDominion.UI
                 if (_mechIdleState != null) _mechAnimator.Play(_mechIdleState, 0, 0f);
             }
             _mechBossGo = mech;
+            _mechBandBuilt = MechBand(_selectedBossLevel);
             Debug.Log("[BossLairView] MechHeavyBoss installed as the arena boss visual.");
             return true;
         }
@@ -3343,6 +3406,7 @@ namespace LunarDominion.UI
             if (_surrenderLabel != null) _surrenderLabel.text = "Surrender";
             if (_turnHudRoutine != null) StopCoroutine(_turnHudRoutine);
             _turnHudRoutine = StartCoroutine(TurnHudRoutine());
+            EnsureMechBand();
             ResetMechBossPose();
             _turnFight.DroneVisualIsWalker = _walkerDroneTemplate != null;
             _turnFight.Begin(heroes, bossHp, bossAtk, bossDef, _selectedBossLevel, scale,
