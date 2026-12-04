@@ -741,6 +741,20 @@ namespace LunarDominion.UI
         // the transplant builder's verified pattern.
         private void BuildLairTerrain()
         {
+            // An Editor-baked terrain wins: the Lunar Dominion/
+            // Lair Terrain menu bakes this same recipe into a
+            // scene object Patrick can sculpt and paint with the
+            // Terrain tools. Adopt it (it keeps its world
+            // placement) and skip the generated patch; the ring
+            // is built either way.
+            var baked = GameObject.Find("LairTerrain");
+            if (baked != null && baked.GetComponent<Terrain>() != null)
+            {
+                baked.transform.SetParent(_arenaRoot.transform, true);
+                BuildLairRing();
+                return;
+            }
+
             const float patchX = 56f, patchZ = 44f, patchY = 6f;
             var data = new TerrainData();
             data.heightmapResolution = 129;
@@ -815,10 +829,15 @@ namespace LunarDominion.UI
             var terrainCollider = go.AddComponent<TerrainCollider>();
             terrainCollider.terrainData = data;
 
-            // The platform ring: 40 emissive segments in a circle
-            // between the hero line and the boss, URP/Unlit so the
-            // glow reads regardless of the lair's dim light (the
-            // visor-fix route).
+            BuildLairRing();
+        }
+
+        // The platform ring: 40 emissive segments in a circle
+        // between the hero line and the boss, URP/Unlit so the
+        // glow reads regardless of the lair's dim light (the
+        // visor-fix route).
+        private void BuildLairRing()
+        {
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlit == null) return;
             var ringMat = new Material(unlit);
