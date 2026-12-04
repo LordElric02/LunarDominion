@@ -773,7 +773,20 @@ namespace LunarDominion.UI
                                  "- the facade falls back to the wall terrain / generated boxes.");
             if (wallPainted) BuildWallBackdrop(root.transform, backdropTex);
             bool wallBaked = !wallPainted && AdoptLairSurface(root.transform, "LairWallBack");
-            bool ceilingBaked = AdoptLairSurface(root.transform, "LairCeiling");
+
+            // Side + ceiling paintings complete the room
+            // (Patrick, 2026-12-04: one painted scene/look on
+            // every surface, not just the back). Each is
+            // optional like the back painting: an absent
+            // texture leaves the generated boxes / the baked
+            // ceiling terrain standing.
+            var sideTex = Resources.Load<Texture2D>("Textures/LairSideBackdrop");
+            bool sidePainted = sideTex != null;
+            if (sidePainted) BuildSideBackdrops(root.transform, sideTex);
+            var ceilingTex = Resources.Load<Texture2D>("Textures/LairCeilingBackdrop");
+            bool ceilingPainted = ceilingTex != null;
+            if (ceilingPainted) BuildCeilingBackdrop(root.transform, ceilingTex);
+            bool ceilingBaked = !ceilingPainted && AdoptLairSurface(root.transform, "LairCeiling");
 
             // Floor skirt: a dark slab under the whole chamber
             // so the ground beyond the terrain patch (x +-28,
@@ -854,7 +867,7 @@ namespace LunarDominion.UI
             // when the baked ceiling terrain is adopted (it
             // draws its own coffered grid); the glow spine is
             // kept either way.
-            if (!ceilingBaked)
+            if (!ceilingBaked && !ceilingPainted)
             {
             ChamberBox(root.transform, "ChamberCeiling",
                 new Vector3(0f, 38f, -1f), new Vector3(62f, 1.5f, 58f), darkMat);
@@ -872,7 +885,10 @@ namespace LunarDominion.UI
             // Side walls: three panel segments per side,
             // stepping inward toward the back — buttresses, not
             // a box. Glow strips on the inner face at the two
-            // joints per side.
+            // joints per side. Skipped when the side paintings
+            // are installed (the painted room).
+            if (!sidePainted)
+            {
             float[] segZ = { -19.5f, -2f, 15.5f };
             float[] segX = { 28.4f, 27.6f, 26.8f };
             for (int side = -1; side <= 1; side += 2)
@@ -899,6 +915,7 @@ namespace LunarDominion.UI
                         new Vector3(side * (jointX - 0.95f), 12f, jointZ),
                         new Vector3(0.25f, 22f, 0.35f), seamMat);
                 }
+            }
             }
 
             // Twin pylons flanking the boss at the ambience's
@@ -1030,22 +1047,44 @@ namespace LunarDominion.UI
             return root;
         }
 
-        // The painted wall backdrop: a single unlit quad at
-        // the facade plane carrying the hall painting (dark
-        // ornate architecture, amber windows, crystal
-        // clusters, the ceiling ring — all in the paint). The
-        // quad is turned to face the room; the painting is
-        // symmetrical, so the mirror is invisible. The 3D
-        // floor, pylons, crystals and side walls stay in
-        // front of it and keep the depth. Slightly dimmed so
-        // the mech pops against it.
+        // The painted room (Patrick, 2026-12-04): unlit
+        // quads carrying paintings on the back wall, both
+        // side walls and the ceiling, so the chamber reads
+        // as one painted scene. The back painting is sized
+        // to fill the facade window between the side
+        // paintings from the fight camera. The 3D floor,
+        // pylons and crystals stay in front of the paint
+        // and keep the depth. All paintings are slightly
+        // dimmed so the mech pops against them.
         private static void BuildWallBackdrop(Transform parent, Texture2D tex)
         {
+            BuildBackdropQuad(parent, "LairWallBackdrop", tex,
+                new Vector3(0f, 16.5f, 23.6f), Vector3.zero, new Vector3(92f, 40f, 1f));
+        }
+
+        private static void BuildSideBackdrops(Transform parent, Texture2D tex)
+        {
+            BuildBackdropQuad(parent, "LairSideBackdropL", tex,
+                new Vector3(-27.6f, 15f, -3f), new Vector3(0f, 90f, 0f), new Vector3(56f, 32f, 1f));
+            BuildBackdropQuad(parent, "LairSideBackdropR", tex,
+                new Vector3(27.6f, 15f, -3f), new Vector3(0f, -90f, 0f), new Vector3(56f, 32f, 1f));
+        }
+
+        private static void BuildCeilingBackdrop(Transform parent, Texture2D tex)
+        {
+            BuildBackdropQuad(parent, "LairCeilingBackdrop", tex,
+                new Vector3(0f, 35.5f, -2f), new Vector3(90f, 0f, 0f), new Vector3(64f, 60f, 1f));
+        }
+
+        private static void BuildBackdropQuad(Transform parent, string name, Texture2D tex,
+            Vector3 pos, Vector3 euler, Vector3 scale)
+        {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "LairWallBackdrop";
+            go.name = name;
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 14.8f, 23.6f);
-            go.transform.localScale = new Vector3(68f, 31f, 1f);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(euler);
+            go.transform.localScale = scale;
             var col = go.GetComponent<Collider>();
             if (col != null) UnityEngine.Object.Destroy(col);
             var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
@@ -1053,8 +1092,8 @@ namespace LunarDominion.UI
             // -Z, away from the room, so a single-sided quad
             // is culled from the fight camera and the facade
             // stands open (the exterior showed through as a
-            // green sheet, 2026-12-04). The painting is
-            // symmetrical, so the mirrored back face reads
+            // green sheet, 2026-12-04). The paintings are
+            // symmetrical enough that a mirrored face reads
             // identically.
             if (mat.HasProperty("_Cull"))
                 mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
