@@ -3537,7 +3537,12 @@ namespace LunarDominion.UI
             var t = go.AddComponent<TextMesh>();
             t.text = "";
             t.fontSize = 64;
-            t.characterSize = 0.09f;
+            // The bar root rides at TurnHeroScale, but the
+            // status text keeps its original absolute size:
+            // at full scale the "DEF 3" tags of neighbouring
+            // heroes ran together into one strip (Patrick's
+            // check video, 2026-12-04).
+            t.characterSize = 0.09f / TurnHeroScale;
             t.anchor = TextAnchor.MiddleCenter;
             t.alignment = TextAlignment.Center;
             t.fontStyle = FontStyle.Bold;
