@@ -940,18 +940,63 @@ namespace LunarDominion.UI
 
             // Wall-glow floor spill: two low blue point lights
             // at the facade base, raking the wall light across
-            // the metallic floor toward the fight.
+            // the metallic floor toward the fight. Strengthened
+            // in the lighting pass (1.8 -> 2.6, range 17 -> 22,
+            // raised to y 2.2 so the wash climbs the facade
+            // base as well as pooling on the floor).
             for (int side = -1; side <= 1; side += 2)
             {
                 var lightGo = new GameObject(side < 0 ? "WallGlowLightL" : "WallGlowLightR");
                 lightGo.transform.SetParent(root.transform, false);
-                lightGo.transform.localPosition = new Vector3(side * 13f, 1.4f, 20.2f);
+                lightGo.transform.localPosition = new Vector3(side * 13f, 2.2f, 20.2f);
                 var glow = lightGo.AddComponent<Light>();
                 glow.type = LightType.Point;
                 glow.color = new Color(0.35f, 0.70f, 1.00f);
-                glow.intensity = 1.8f;
-                glow.range = 17f;
+                glow.intensity = 2.6f;
+                glow.range = 22f;
             }
+
+            // LIGHTING PASS (2026-12-04): the chamber's own
+            // rig. Facade washes rake the wall relief from
+            // inside the room so the pilasters and trim catch
+            // light and shadow; the panel glow makes the lit
+            // panels feel like sources against the boss's
+            // back; the fill is a soft overhead point that
+            // lifts the ceiling beams and upper walls.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var washGo = new GameObject(side < 0 ? "FacadeWashL" : "FacadeWashR");
+                washGo.transform.SetParent(root.transform, false);
+                washGo.transform.localPosition = new Vector3(side * 13f, 15f, 3f);
+                var wash = washGo.AddComponent<Light>();
+                wash.type = LightType.Spot;
+                wash.color = new Color(0.55f, 0.75f, 1.00f);
+                wash.intensity = 3.0f;
+                wash.range = 36f;
+                wash.spotAngle = 55f;
+                wash.innerSpotAngle = 25f;
+                // The chamber root sits at the arena origin
+                // (world 500, 0, 0) unrotated, so the world
+                // aim point is the local target + 500 on x.
+                washGo.transform.LookAt(new Vector3(500f + side * 10f, 11f, 23f));
+            }
+            var panelGlowGo = new GameObject("HeroPanelGlow");
+            panelGlowGo.transform.SetParent(root.transform, false);
+            panelGlowGo.transform.localPosition = new Vector3(0f, 15f, 17.5f);
+            var panelGlow = panelGlowGo.AddComponent<Light>();
+            panelGlow.type = LightType.Point;
+            panelGlow.color = new Color(0.35f, 0.65f, 1.00f);
+            panelGlow.intensity = 1.7f;
+            panelGlow.range = 20f;
+
+            var fillGo = new GameObject("ChamberFill");
+            fillGo.transform.SetParent(root.transform, false);
+            fillGo.transform.localPosition = new Vector3(0f, 25f, -2f);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.color = new Color(0.45f, 0.60f, 0.85f);
+            fill.intensity = 1.15f;
+            fill.range = 58f;
 
             return root;
         }

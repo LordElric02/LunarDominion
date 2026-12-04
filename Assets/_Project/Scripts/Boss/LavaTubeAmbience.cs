@@ -117,10 +117,16 @@ namespace LunarDominion.Boss
             // the cyan and amber accents carry, vignette a
             // touch stronger. Bloom unchanged: the shafts
             // already bloom well and more risks haze.
+            // Lighting pass (2026-12-04, after the chamber
+            // and wall passes): exposure 0.02 -> 0.32 and the
+            // vignette eased 0.42 -> 0.30 — ACES was eating
+            // the chamber and the vignette darkened exactly
+            // where the walls stand. Contrast / saturation
+            // keep the 2026-11-15 tuning.
             var grade = profile.Add<ColorAdjustments>();
             grade.active = true;
             grade.postExposure.overrideState = true;
-            grade.postExposure.value = 0.02f;
+            grade.postExposure.value = 0.32f;
             grade.contrast.overrideState = true;
             grade.contrast.value = 24f;
             grade.saturation.overrideState = true;
@@ -129,7 +135,7 @@ namespace LunarDominion.Boss
             var vignette = profile.Add<Vignette>();
             vignette.active = true;
             vignette.intensity.overrideState = true;
-            vignette.intensity.value = 0.42f;
+            vignette.intensity.value = 0.30f;
             vignette.smoothness.overrideState = true;
             vignette.smoothness.value = 0.55f;
 
@@ -541,23 +547,30 @@ namespace LunarDominion.Boss
             // light, which are unchanged. Cinematic C4 deepens
             // the shadows further toward space-blue now that the
             // cavern is taller — the hero shaft carries the boss.
-            RenderSettings.ambientSkyColor = new Color(0.11f, 0.11f, 0.31f);
-            RenderSettings.ambientEquatorColor = new Color(0.038f, 0.048f, 0.125f);
-            RenderSettings.ambientGroundColor = new Color(0.014f, 0.02f, 0.048f);
+            // Lighting pass (2026-12-04): the Trilight roughly
+            // doubles and the fog thins (0.0135 -> 0.0105) —
+            // the tube-era values left the chamber's walls
+            // living on near-black ambient 50+ units away
+            // through fog that ate ~40% of them.
+            RenderSettings.ambientSkyColor = new Color(0.21f, 0.24f, 0.46f);
+            RenderSettings.ambientEquatorColor = new Color(0.09f, 0.11f, 0.22f);
+            RenderSettings.ambientGroundColor = new Color(0.03f, 0.04f, 0.09f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.038f, 0.042f, 0.115f);
-            RenderSettings.fogDensity = 0.0135f;
+            RenderSettings.fogDensity = 0.0105f;
             // V8: give the metallic floor (and the boss's
             // gunmetal) something to reflect — a generated
-            // gradient cubemap: dark space-blue above, a warm
-            // amber horizon band (the facility glow), near-black
-            // below. Without an environment reflection a metal
+            // gradient cubemap: dark space-blue above, a
+            // steel-blue horizon band (the chamber's glow —
+            // warm amber in the tube era, shifted blue with
+            // the chamber's motif in the 2026-12-04 lighting
+            // pass), near-black below. Without an environment reflection a metal
             // surface in URP reflects almost nothing and reads
             // matte no matter how high the smoothness goes.
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflection = GetLairReflection();
-            RenderSettings.reflectionIntensity = 1.15f;
+            RenderSettings.reflectionIntensity = 1.30f;
             // Post-processing pass: on with the lair, off with
             // ReleaseEnvironment below.
             if (_postVolume != null) _postVolume.enabled = true;
@@ -570,7 +583,7 @@ namespace LunarDominion.Boss
             var cube = new Cubemap(S, TextureFormat.RGBA32, false);
             var cols = new Color[S * S];
             var top = new Color(0.05f, 0.06f, 0.16f);
-            var horizon = new Color(0.85f, 0.55f, 0.28f);
+            var horizon = new Color(0.45f, 0.55f, 0.80f);
             var bottom = new Color(0.02f, 0.02f, 0.03f);
             for (int face = 0; face < 6; face++)
             {
