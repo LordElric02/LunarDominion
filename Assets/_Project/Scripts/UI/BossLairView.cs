@@ -694,6 +694,8 @@ namespace LunarDominion.UI
             _ambience = ambienceGo.AddComponent<LavaTubeAmbience>();
             _ambience.Build(tube.transform);
 
+            BuildLairTerrain();
+
             // Controller events -> HUD / ambience (subscribed once).
             _aresController.OnHealthChanged += (current, max) =>
             {
@@ -719,6 +721,155 @@ namespace LunarDominion.UI
             _aresController.OnSquadDefeated += () => { if (_realtimeActive) StartCoroutine(RealtimeEndRoutine(false)); };
 
             _arenaAvailable = true;
+        }
+
+        // Lair Terrain floor (2026-12-04, Patrick's direction —
+        // approach the bright reference arena, floor first): a
+        // runtime Unity Terrain patch laid over the lava tube's
+        // own floor. Dead flat across the fight area (heroes at
+        // z -14, boss at z +10 — nothing in the fight may tilt or
+        // sink), rising into a sculpted rock rim at the edges so
+        // the chamber reads as ground, not a slab. Painted in
+        // three code-generated layers: dark basalt platform,
+        // blue-grey rock, pale dust on the rim. A segmented
+        // emissive ring marks the platform's heart, the reference
+        // image's signature. The tube still provides walls and
+        // ceiling; the lighting and camera passes come later.
+        // Built by hand (GameObject + components): Unity 6
+        // removed Terrain.CreateGameObject, and an explicit URP
+        // terrain material is required or it renders magenta —
+        // the transplant builder's verified pattern.
+        private void BuildLairTerrain()
+        {
+            const float patchX = 56f, patchZ = 44f, patchY = 6f;
+            var data = new TerrainData();
+            data.heightmapResolution = 129;
+            data.size = new Vector3(patchX, patchY, patchZ);
+
+            // Heights are [z, x], normalized 0..1. The flat zone
+            // is an ellipse (rx 21, rz 16) around arena (0, -2);
+            // outside it a smoothstep rise plus gentle noise.
+            int res = data.heightmapResolution;
+            var heights = new float[res, res];
+            for (int j = 0; j < res; j++)
+            {
+                for (int i = 0; i < res; i++)
+                {
+                    float lx = (i / (float)(res - 1) - 0.5f) * patchX;
+                    float lz = (j / (float)(res - 1) - 0.5f) * patchZ - 2f;
+                    float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
+                                       + (lz / 16f) * (lz / 16f));
+                    float h = 0f;
+                    if (r > 1f)
+                    {
+                        float t = Mathf.Clamp01((r - 1f) / 0.55f);
+                        t = t * t * (3f - 2f * t);
+                        h = t * (2.3f + LairNoise(lx * 0.16f, lz * 0.16f) * 0.55f);
+                    }
+                    heights[j, i] = Mathf.Clamp01(h / patchY);
+                }
+            }
+            data.SetHeights(0, 0, heights);
+
+            data.terrainLayers = new[]
+            {
+                MakeLairLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701),
+                MakeLairLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702),
+                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703),
+            };
+
+            // Splat: basalt platform inside the flat ellipse,
+            // rock beyond it, dust weighting in as the rim rises.
+            const int alphaRes = 128;
+            data.alphamapResolution = alphaRes;
+            var alpha = new float[alphaRes, alphaRes, 3];
+            for (int j = 0; j < alphaRes; j++)
+            {
+                for (int i = 0; i < alphaRes; i++)
+                {
+                    float lx = (i / (float)(alphaRes - 1) - 0.5f) * patchX;
+                    float lz = (j / (float)(alphaRes - 1) - 0.5f) * patchZ - 2f;
+                    float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
+                                       + (lz / 16f) * (lz / 16f));
+                    float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
+                    float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
+                    float rock = Mathf.Max(0f, 1f - basalt - dust);
+                    float sum = basalt + rock + dust;
+                    if (sum <= 0f) { rock = 1f; sum = 1f; }
+                    alpha[j, i, 0] = basalt / sum;
+                    alpha[j, i, 1] = rock / sum;
+                    alpha[j, i, 2] = dust / sum;
+                }
+            }
+            data.SetAlphamaps(0, 0, alpha);
+
+            var go = new GameObject("LairTerrain");
+            go.transform.SetParent(_arenaRoot.transform, false);
+            go.transform.localPosition = new Vector3(-patchX / 2f, 0.02f, -24f);
+            var terrain = go.AddComponent<Terrain>();
+            terrain.terrainData = data;
+            terrain.drawTreesAndFoliage = false;
+            var terrainShader = Shader.Find("Universal Render Pipeline/Terrain/Lit");
+            if (terrainShader != null)
+                terrain.materialTemplate = new Material(terrainShader);
+            var terrainCollider = go.AddComponent<TerrainCollider>();
+            terrainCollider.terrainData = data;
+
+            // The platform ring: 40 emissive segments in a circle
+            // between the hero line and the boss, URP/Unlit so the
+            // glow reads regardless of the lair's dim light (the
+            // visor-fix route).
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) return;
+            var ringMat = new Material(unlit);
+            ringMat.SetColor("_BaseColor", new Color(0.35f, 0.85f, 1.0f));
+            const float ringR = 11.5f;
+            for (int k = 0; k < 40; k++)
+            {
+                float a = k / 40f * Mathf.PI * 2f;
+                var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                seg.name = "LairRingSeg";
+                seg.transform.SetParent(_arenaRoot.transform, false);
+                seg.transform.localPosition = new Vector3(
+                    Mathf.Cos(a) * ringR, 0.05f, -2f + Mathf.Sin(a) * ringR);
+                seg.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
+                seg.transform.localScale = new Vector3(0.28f, 0.05f, 1.55f);
+                var segCollider = seg.GetComponent<Collider>();
+                if (segCollider != null) Destroy(segCollider);
+                seg.GetComponent<Renderer>().sharedMaterial = ringMat;
+            }
+        }
+
+        private static float LairNoise(float x, float z)
+        {
+            return Mathf.Sin(x * 1.7f + Mathf.Sin(z * 1.3f) * 2.1f) * 0.5f
+                 + Mathf.Sin(z * 2.3f + Mathf.Sin(x * 0.9f) * 1.7f) * 0.5f;
+        }
+
+        private static TerrainLayer MakeLairLayer(string name, Color baseColor, int seed)
+        {
+            const int S = 128;
+            var tex = new Texture2D(S, S, TextureFormat.RGBA32, true);
+            var pixels = new Color[S * S];
+            for (int y = 0; y < S; y++)
+            {
+                for (int x = 0; x < S; x++)
+                {
+                    float n = LairNoise(x * 0.11f + seed, y * 0.11f - seed);
+                    float m = 1f + n * 0.16f;
+                    pixels[y * S + x] = new Color(
+                        baseColor.r * m, baseColor.g * m, baseColor.b * m, 1f);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Repeat;
+            return new TerrainLayer
+            {
+                name = name,
+                diffuseTexture = tex,
+                tileSize = new Vector2(6f, 6f),
+            };
         }
 
         // Builds the MechHeavyBoss prefab as the lair ENTER
