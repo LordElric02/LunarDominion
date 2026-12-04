@@ -46,7 +46,8 @@ namespace LunarDominion.Editor
         [MenuItem("Lunar Dominion/Lair Terrain/1. Build Lair Terrain Data")]
         public static void BuildLairTerrainData()
         {
-            if (AssetDatabase.LoadAssetAtPath<TerrainData>(DataPath) != null)
+            var existing = AssetDatabase.LoadAssetAtPath<TerrainData>(DataPath);
+            if (existing != null)
             {
                 bool ok = EditorUtility.DisplayDialog(
                     "Rebuild lair terrain data?",
@@ -54,7 +55,6 @@ namespace LunarDominion.Editor
                     "and WIPES any hand-sculpting and paint done on it. Continue?",
                     "Rebuild", "Cancel");
                 if (!ok) return;
-                AssetDatabase.DeleteAsset(DataPath);
             }
 
             if (!AssetDatabase.IsValidFolder(TerrainFolder))
@@ -62,7 +62,13 @@ namespace LunarDominion.Editor
                 AssetDatabase.CreateFolder("Assets/_Project/Resources", "Terrain");
             }
 
-            var data = new TerrainData();
+            // Bake IN PLACE when the asset already exists.
+            // Deleting and recreating it would mint a new GUID
+            // and strand the scene terrain's reference as
+            // "Missing (Terrain Data)" — the vanishing-floor
+            // bug of 2026-12-04. Mutating the loaded asset
+            // keeps every reference intact across rebakes.
+            var data = existing != null ? existing : new TerrainData();
             data.heightmapResolution = HeightmapResolution;
             data.size = new Vector3(PatchX, PatchY, PatchZ);
             data.alphamapResolution = AlphamapResolution;
@@ -117,7 +123,8 @@ namespace LunarDominion.Editor
             }
             data.SetAlphamaps(0, 0, alpha);
 
-            AssetDatabase.CreateAsset(data, DataPath);
+            if (existing != null) EditorUtility.SetDirty(data);
+            else AssetDatabase.CreateAsset(data, DataPath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 

@@ -1034,7 +1034,12 @@ namespace LunarDominion.UI
             // placement) and skip the generated patch; the ring
             // is built either way.
             var baked = GameObject.Find("LairTerrain");
-            if (baked != null && baked.GetComponent<Terrain>() != null)
+            var bakedTerrain = baked != null ? baked.GetComponent<Terrain>() : null;
+            // A baked terrain whose data reference went
+            // missing (an old rebake deleted the asset) must
+            // NOT be adopted — fall through and generate, so
+            // the fight always has a floor.
+            if (bakedTerrain != null && bakedTerrain.terrainData != null)
             {
                 baked.transform.SetParent(_arenaRoot.transform, true);
                 BuildLairRing();
