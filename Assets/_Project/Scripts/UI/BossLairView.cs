@@ -3649,13 +3649,12 @@ namespace LunarDominion.UI
         // tap that lands on a hero or on empty ground cancels
         // back to the action fan. The tap resolves on release
         // (a press that drags still orbits the camera and
-        // cancels nothing). The nearest figure along the tap
-        // ray wins, so a drone standing in front of the boss
-        // is picked over the boss behind it, and a hero in
-        // front blocks the boss behind them. Every living
-        // drone is tappable — the old row only ever offered
-        // the first two, so wave-2 drones could not be
-        // targeted by attacks at all.
+        // cancels nothing). Drones win over the boss (see
+        // PickEnemyTarget), and a hero in front blocks the
+        // enemy behind them. Every living drone is tappable —
+        // the old row only ever offered the first two, so
+        // wave-2 drones could not be targeted by attacks at
+        // all.
         private void ResolveTargetTap(Vector2 screenPos)
         {
             if (_turnFight == null || !_turnFight.AwaitingTarget) return;
@@ -3677,27 +3676,46 @@ namespace LunarDominion.UI
                     && hb.IntersectRay(ray, out float hd) && hd < heroDist)
                     heroDist = hd;
             }
-            int best = -1;
-            float bestDist = float.MaxValue;
-            if (_aresVisual != null && FigureBounds(_aresVisual, out var bb)
-                && bb.IntersectRay(ray, out float bd))
-            {
-                best = 0;
-                bestDist = bd;
-            }
+            // Drones before the boss (fix 2026-12-04): the
+            // boss's whole-assembly bounds are so wide that
+            // their front face sits closer to the camera than
+            // a drone standing at his feet, so a nearest-hit
+            // contest let the boss steal taps aimed at a
+            // drone. A drone is a small, deliberate target in
+            // front of him — a tap that touches a drone's
+            // bounds at all means the drone.
+            int bestDrone = -1;
+            float bestDroneDist = float.MaxValue;
             for (int i = 0; i < _turnFight.Drones.Count; i++)
             {
                 var drone = _turnFight.Drones[i];
                 if (!drone.Alive || drone.Figure == null) continue;
                 if (FigureBounds(drone.Figure, out var db)
-                    && db.IntersectRay(ray, out float dd) && dd < bestDist)
+                    && db.IntersectRay(ray, out float dd) && dd < bestDroneDist)
                 {
-                    best = i + 1;
-                    bestDist = dd;
+                    bestDrone = i + 1;
+                    bestDroneDist = dd;
                 }
             }
-            if (best >= 0 && heroDist < bestDist) return -1;
-            return best;
+            if (bestDrone >= 0) return heroDist < bestDroneDist ? -1 : bestDrone;
+            if (_aresVisual != null && FigureBounds(_aresVisual, out var bb))
+            {
+                // Contract the assembly bounds toward the
+                // mech's core, so the box's empty corners stop
+                // swallowing taps meant for empty ground.
+                bb.Expand(new Vector3(-bb.size.x * 0.15f, 0f, -bb.size.z * 0.15f));
+                if (bb.IntersectRay(ray, out float bd))
+                {
+                    // A ray starting inside the box reports
+                    // distance 0; measure to the centre plane
+                    // instead, so a nearer hero can still
+                    // block the tap.
+                    if (bd <= 0f)
+                        bd = Mathf.Max(0f, Vector3.Dot(bb.center - ray.origin, ray.direction));
+                    return heroDist < bd ? -1 : 0;
+                }
+            }
+            return -1;
         }
 
         private static bool FigureBounds(GameObject root, out Bounds bounds)
