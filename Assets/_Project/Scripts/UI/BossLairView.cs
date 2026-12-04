@@ -977,12 +977,16 @@ namespace LunarDominion.UI
             // Crystal clusters at the wall bases (Crystal_XX
             // roots: the ambience lights the clusters cyan and
             // that light pools on the metallic floor there).
-            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 8, 101, shardMesh, crystalMat, 1.6f);
-            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 8, 202, shardMesh, crystalMat, 1.6f);
+            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 8, 101, shardMesh, crystalMat, 2.0f);
+            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 8, 202, shardMesh, crystalMat, 2.0f);
             AddCrystalCluster(root.transform, "Crystal_03", new Vector3(-25.3f, 0f, 8f), 5, 303, shardMesh, crystalMat);
             AddCrystalCluster(root.transform, "Crystal_04", new Vector3(25.3f, 0f, 8f), 5, 404, shardMesh, crystalMat);
-            AddCrystalCluster(root.transform, "Crystal_05", new Vector3(-24.0f, 0f, -14f), 4, 505, shardMesh, crystalMat);
-            AddCrystalCluster(root.transform, "Crystal_06", new Vector3(24.0f, 0f, -14f), 4, 606, shardMesh, crystalMat);
+            // Polish (2026-12-04): the foreground pair
+            // moves off the hero line (was (+-24, -14),
+            // reading as obstacles in the fighting space)
+            // to hug the side walls mid-room.
+            AddCrystalCluster(root.transform, "Crystal_05", new Vector3(-26.5f, 0f, -6f), 4, 505, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_06", new Vector3(26.5f, 0f, -6f), 4, 606, shardMesh, crystalMat);
 
             // Wall-glow floor spill: two low blue point lights
             // at the facade base, raking the wall light across
@@ -1043,6 +1047,19 @@ namespace LunarDominion.UI
             fill.color = new Color(0.45f, 0.60f, 0.85f);
             fill.intensity = 1.15f;
             fill.range = 58f;
+
+            // Boss floor pool (polish, 2026-12-04): the
+            // mid-floor between the ring and the mech read
+            // as a black void — a soft cyan pool low over
+            // the boss's ground ties the centre together.
+            var poolGo = new GameObject("BossFloorPool");
+            poolGo.transform.SetParent(root.transform, false);
+            poolGo.transform.localPosition = new Vector3(0f, 3.5f, 10f);
+            var pool = poolGo.AddComponent<Light>();
+            pool.type = LightType.Point;
+            pool.color = new Color(0.40f, 0.65f, 1.00f);
+            pool.intensity = 1.5f;
+            pool.range = 24f;
 
             return root;
         }
@@ -1193,19 +1210,24 @@ namespace LunarDominion.UI
             var baseTex = Resources.Load<Texture2D>("Textures/Crystals/Crystals_Blue_BaseColor");
             if (baseTex != null && mat.HasProperty("_BaseMap"))
                 mat.SetTexture("_BaseMap", baseTex);
+            // Polish (Patrick, 2026-12-04): the first cut
+            // read pale ICE under the shaft lights — a
+            // saturated blue tint, a stronger cyan emission
+            // and glossier facets carry the kit texture's
+            // deep blue through the lighting.
             if (mat.HasProperty("_BaseColor"))
-                mat.SetColor("_BaseColor", new Color(0.85f, 0.92f, 1.0f));
+                mat.SetColor("_BaseColor", new Color(0.38f, 0.58f, 1.0f));
             var nrm = Resources.Load<Texture2D>("Textures/Crystals/Crystals_Blue_Normal");
             if (nrm != null && mat.HasProperty("_BumpMap"))
             {
                 mat.SetTexture("_BumpMap", nrm);
                 mat.EnableKeyword("_NORMALMAP");
             }
-            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.05f);
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.55f);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.10f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.75f);
             if (mat.HasProperty("_EmissionColor"))
             {
-                mat.SetColor("_EmissionColor", new Color(0.10f, 0.30f, 0.55f));
+                mat.SetColor("_EmissionColor", new Color(0.16f, 0.42f, 0.80f));
                 mat.EnableKeyword("_EMISSION");
             }
             _crystalKitMat = mat;
@@ -1236,7 +1258,10 @@ namespace LunarDominion.UI
             }
             if (!any) return;
             var p = inst.transform.localPosition;
-            p.y -= b2.min.y;
+            // Seat the base a quarter unit INTO the floor
+            // so the cluster sits in the room instead of
+            // resting on it (polish, 2026-12-04).
+            p.y -= b2.min.y + 0.25f;
             inst.transform.localPosition = p;
         }
 
@@ -1267,7 +1292,7 @@ namespace LunarDominion.UI
                     float a = (i / (float)pieces) * Mathf.PI * 2f
                             + ChamberRand(seed + i * 3) * 0.7f;
                     float r = i == 0 ? 0f : (0.5f + ChamberRand(seed + i * 7) * 0.7f) * scale;
-                    float targetH = (2.0f + ChamberRand(seed + i * 3 + 2) * 2.4f) * scale;
+                    float targetH = (1.6f + ChamberRand(seed + i * 3 + 2) * 3.2f) * scale;
                     inst.transform.localPosition = new Vector3(
                         Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                     inst.transform.localRotation = Quaternion.Euler(
@@ -2011,8 +2036,8 @@ namespace LunarDominion.UI
                         // the standard arena framing, so the boss
                         // and the staged heroes read in the band
                         // above the selection panel (2026-11-13).
-                        cam.transform.position = new Vector3(500f, 14f, -28f);
-                        cam.transform.LookAt(new Vector3(500f, 8f, 5f));
+                        cam.transform.position = new Vector3(500f, 15f, -32f);
+                        cam.transform.LookAt(new Vector3(500f, 11f, 5f));
                         // Cavernous pass (2026-12-04): the lair
                         // runs at FOV 72 (base camera is 60) so
                         // the chamber opens up; Hide() restores
@@ -2021,8 +2046,8 @@ namespace LunarDominion.UI
                     }
                     else
                     {
-                        cam.transform.position = new Vector3(500f, 10f, -30f);
-                        cam.transform.LookAt(new Vector3(500f, 5f, 6f));
+                        cam.transform.position = new Vector3(500f, 11f, -31f);
+                        cam.transform.LookAt(new Vector3(500f, 7.5f, 6f));
                     }
                 }
                 else
@@ -4205,21 +4230,18 @@ namespace LunarDominion.UI
                 // widened to FOV 72 (set here, before the
                 // fight camera captures its home, so every
                 // shot inherits the wider framing), then
-                // tilted to a straighter, more forward view
-                // the same day at his direction: y 13 aiming
-                // at y 8 (~9 degrees down, was ~22 from the
-                // first pass's y 19 / aim 6). Pulled back
-                // -26 -> -30 later the same day (Patrick:
-                // "pull back some more, show entire bodies"):
-                // the chamber is OPEN on the camera side —
-                // the tube's south wall that capped z is
-                // gone — and at -30 the hero line (z -14)
-                // sits 16 units out, so a x2 hero's feet
-                // (~39 degrees below the camera axis) clear
-                // the frame's lower edge (~44) instead of
-                // cropping at the shins.
-                cam.transform.position = new Vector3(500f, 13f, -30f);
-                cam.transform.LookAt(new Vector3(500f, 8f, 6f));
+                // Framing history (2026-12-04): y 13 / aim 8
+                // at z -30 (~9 degrees down) for the chamber
+                // passes; the POLISH pass tilted the camera
+                // UP at Patrick's direction ("tilt the
+                // camera to see the ceiling") — y 14 / aim
+                // 10.5 at z -32, ~5 degrees down — so the
+                // ceiling painting's dome enters the top of
+                // the frame, while the deeper pull-back
+                // keeps the x2 heroes' feet (~38 degrees
+                // below axis) inside the lower edge (~41).
+                cam.transform.position = new Vector3(500f, 14f, -32f);
+                cam.transform.LookAt(new Vector3(500f, 10.5f, 6f));
                 cam.fieldOfView = 72f;
             }
             if (_bossHpText != null) _bossHpText.text = $"STAGE {_selectedBossLevel}  •  {EncounterCatalog.BossName}  {bossHp} / {bossHp}";
