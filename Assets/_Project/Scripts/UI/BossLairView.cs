@@ -356,12 +356,17 @@ namespace LunarDominion.UI
         private int TeamCap => _selectedBossLevel >= 10 ? 4 : 3;
 
         /// <summary>Formation spots by team size: three heroes
-        /// stand -4 / 0 / +4; a fourth widens the line.</summary>
+        /// stand -5 / 0 / +5; a fourth widens the line to
+        /// -9 / -3 / +3 / +9 (spread widened 2026-12-04 at
+        /// Patrick's direction — the x2 figures crowded at
+        /// 4-unit spacing; the widest spot still sits inside
+        /// the platform ring: (9, -14) is r 12.7 from the
+        /// ring centre (0, -5) r 13, and on the flat ellipse).</summary>
         private static float[] TeamSpots(int count)
         {
             return count >= 4
-                ? new float[] { -6f, -2f, 2f, 6f }
-                : new float[] { -4f, 0f, 4f };
+                ? new float[] { -9f, -3f, 3f, 9f }
+                : new float[] { -5f, 0f, 5f };
         }
 
         public void Build(Canvas canvas, GameController controller)
@@ -1653,7 +1658,7 @@ namespace LunarDominion.UI
                         // the standard arena framing, so the boss
                         // and the staged heroes read in the band
                         // above the selection panel (2026-11-13).
-                        cam.transform.position = new Vector3(500f, 14f, -25f);
+                        cam.transform.position = new Vector3(500f, 14f, -28f);
                         cam.transform.LookAt(new Vector3(500f, 8f, 5f));
                         // Cavernous pass (2026-12-04): the lair
                         // runs at FOV 72 (base camera is 60) so
@@ -1663,7 +1668,7 @@ namespace LunarDominion.UI
                     }
                     else
                     {
-                        cam.transform.position = new Vector3(500f, 10f, -26f);
+                        cam.transform.position = new Vector3(500f, 10f, -30f);
                         cam.transform.LookAt(new Vector3(500f, 5f, 6f));
                     }
                 }
@@ -3850,10 +3855,17 @@ namespace LunarDominion.UI
                 // tilted to a straighter, more forward view
                 // the same day at his direction: y 13 aiming
                 // at y 8 (~9 degrees down, was ~22 from the
-                // first pass's y 19 / aim 6). z stays -26:
-                // the south wall caps it (see the note in
-                // PresentSceneForMode).
-                cam.transform.position = new Vector3(500f, 13f, -26f);
+                // first pass's y 19 / aim 6). Pulled back
+                // -26 -> -30 later the same day (Patrick:
+                // "pull back some more, show entire bodies"):
+                // the chamber is OPEN on the camera side —
+                // the tube's south wall that capped z is
+                // gone — and at -30 the hero line (z -14)
+                // sits 16 units out, so a x2 hero's feet
+                // (~39 degrees below the camera axis) clear
+                // the frame's lower edge (~44) instead of
+                // cropping at the shins.
+                cam.transform.position = new Vector3(500f, 13f, -30f);
                 cam.transform.LookAt(new Vector3(500f, 8f, 6f));
                 cam.fieldOfView = 72f;
             }
