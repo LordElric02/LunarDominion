@@ -1353,8 +1353,8 @@ namespace LunarDominion.UI
                         // the standard arena framing, so the boss
                         // and the staged heroes read in the band
                         // above the selection panel (2026-11-13).
-                        cam.transform.position = new Vector3(500f, 20f, -25f);
-                        cam.transform.LookAt(new Vector3(500f, 5f, 5f));
+                        cam.transform.position = new Vector3(500f, 14f, -25f);
+                        cam.transform.LookAt(new Vector3(500f, 8f, 5f));
                         // Cavernous pass (2026-12-04): the lair
                         // runs at FOV 72 (base camera is 60) so
                         // the chamber opens up; Hide() restores
@@ -3543,14 +3543,18 @@ namespace LunarDominion.UI
             var cam = Camera.main;
             if (cam != null)
             {
-                // Cavernous pass (2026-12-04, Patrick): raised
-                // to y 19 and widened to FOV 72 (set here,
-                // before the fight camera captures its home,
-                // so every shot inherits the wider framing).
-                // z stays -26: the south wall caps it (see
-                // the note in PresentSceneForMode).
-                cam.transform.position = new Vector3(500f, 19f, -26f);
-                cam.transform.LookAt(new Vector3(500f, 6f, 6f));
+                // Cavernous pass (2026-12-04, Patrick):
+                // widened to FOV 72 (set here, before the
+                // fight camera captures its home, so every
+                // shot inherits the wider framing), then
+                // tilted to a straighter, more forward view
+                // the same day at his direction: y 13 aiming
+                // at y 8 (~9 degrees down, was ~22 from the
+                // first pass's y 19 / aim 6). z stays -26:
+                // the south wall caps it (see the note in
+                // PresentSceneForMode).
+                cam.transform.position = new Vector3(500f, 13f, -26f);
+                cam.transform.LookAt(new Vector3(500f, 8f, 6f));
                 cam.fieldOfView = 72f;
             }
             if (_bossHpText != null) _bossHpText.text = $"STAGE {_selectedBossLevel}  •  {EncounterCatalog.BossName}  {bossHp} / {bossHp}";
