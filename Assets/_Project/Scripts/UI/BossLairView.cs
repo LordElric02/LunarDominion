@@ -280,6 +280,10 @@ namespace LunarDominion.UI
         private const float DragYawPerPixel = 0.05f;
         private EncounterDefinition _turnEncounter;
         private List<SquadCombatant> _turnSquad;
+        // Turn-fight hero size (Patrick 2026-12-04): the
+        // fight owns the constant; the view applies it to
+        // the figures and their floating bars.
+        private const float TurnHeroScale = TurnBasedBossFight.HeroFigureScale;
         private readonly List<GameObject> _turnFigures = new List<GameObject>();
         private readonly List<TurnHeroBar> _turnBars = new List<TurnHeroBar>();
         private Coroutine _turnHudRoutine;
@@ -3392,6 +3396,7 @@ namespace LunarDominion.UI
                 var member = squad[s];
                 var color = HeroColorFor(member.Definition.Id);
                 var fig = BuildCombatFigure(member.Definition, color);
+                fig.transform.localScale = Vector3.one * TurnHeroScale;
                 fig.transform.SetParent(_sceneRoot.transform, false);
                 // Close to the boss: the squad must stand well
                 // inside the frame (the realtime gate at -14 and
@@ -3452,7 +3457,8 @@ namespace LunarDominion.UI
         {
             var root = new GameObject("HeroBar");
             root.transform.SetParent(_sceneRoot.transform, false);
-            root.transform.position = fig.transform.position + new Vector3(0f, 3.55f, 0f);
+            root.transform.position = fig.transform.position + new Vector3(0f, 3.55f * TurnHeroScale, 0f);
+            root.transform.localScale = Vector3.one * TurnHeroScale;
 
             var bg = GameObject.CreatePrimitive(PrimitiveType.Cube);
             bg.name = "BarBg";
@@ -3874,7 +3880,7 @@ namespace LunarDominion.UI
                 {
                     var bar = _turnBars[i];
                     if (bar.Root != null && bar.Figure != null)
-                        bar.Root.transform.position = bar.Figure.transform.position + new Vector3(0f, 3.55f, 0f);
+                        bar.Root.transform.position = bar.Figure.transform.position + new Vector3(0f, 3.55f * TurnHeroScale, 0f);
                 }
                 // Cinematic C2: decay the heavy-hit vignette.
                 if (_vignetteAlpha > 0f)

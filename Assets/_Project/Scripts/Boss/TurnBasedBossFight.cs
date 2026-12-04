@@ -166,6 +166,15 @@ namespace LunarDominion.Boss
         // glow ring/eye live in BossLairView's drone template).
         private const float DroneFigureScale = 2f;
 
+        // Lair hero presence (Patrick 2026-12-04, Raid-style):
+        // turn-fight hero figures are built at twice their
+        // camp size, so the squad reads as champions rather
+        // than floor clutter against the 3x boss. The view
+        // applies it to the figures and their floating bars;
+        // the fight uses it for the hero-side effect heights
+        // (chest point, damage numbers) and the target marker.
+        public const float HeroFigureScale = 2f;
+
         // Ladder escalation tuning (2026-11-28 — design doc
         // files/Lunar-Dominion-Ladder-Escalation-Design-2026-11-28.md;
         // magnitudes are the calibration pass-1 placeholders).
@@ -1400,7 +1409,7 @@ namespace LunarDominion.Boss
                 + (defended ? " (defending)" : "") + ".");
             StartCoroutine(FlashRoutine(hero.Figure.transform, 1.10f));
             if (dmg > 0)
-                SpawnDamageNumber(hero.Figure.transform.position + Vector3.up * 4.1f, dmg,
+                SpawnDamageNumber(hero.Figure.transform.position + Vector3.up * (4.1f * HeroFigureScale), dmg,
                     new Color(1f, 0.45f, 0.3f), 0.38f);
             if (dmg > 0 && hero.MaxHp > 0 && dmg * 4 >= hero.MaxHp)
                 OnHeroHeavyHit?.Invoke(Mathf.Clamp01((float)dmg / hero.MaxHp));
@@ -2215,7 +2224,7 @@ namespace LunarDominion.Boss
 
         private static Vector3 FigureChest(Transform fig)
         {
-            return fig.position + Vector3.up * 1.8f;
+            return fig.position + Vector3.up * (1.8f * HeroFigureScale);
         }
 
         private IEnumerator MoveRoutine(Transform target, Vector3 from, Vector3 to, float duration)
@@ -2639,7 +2648,7 @@ namespace LunarDominion.Boss
             go.transform.SetParent(transform, true);
             Destroy(go.GetComponent<Collider>());
             go.transform.position = pos + Vector3.up * 0.09f;
-            go.transform.localScale = new Vector3(2.2f, 0.07f, 2.2f);
+            go.transform.localScale = new Vector3(2.2f * HeroFigureScale, 0.07f, 2.2f * HeroFigureScale);
             var rend = go.GetComponent<Renderer>();
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             if (lit != null)
