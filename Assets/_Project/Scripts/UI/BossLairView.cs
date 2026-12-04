@@ -2036,8 +2036,8 @@ namespace LunarDominion.UI
                         // the standard arena framing, so the boss
                         // and the staged heroes read in the band
                         // above the selection panel (2026-11-13).
-                        cam.transform.position = new Vector3(500f, 15f, -32f);
-                        cam.transform.LookAt(new Vector3(500f, 11f, 5f));
+                        cam.transform.position = new Vector3(500f, 15f, -36f);
+                        cam.transform.LookAt(new Vector3(500f, 12.5f, 5f));
                         // Cavernous pass (2026-12-04): the lair
                         // runs at FOV 72 (base camera is 60) so
                         // the chamber opens up; Hide() restores
@@ -2046,8 +2046,8 @@ namespace LunarDominion.UI
                     }
                     else
                     {
-                        cam.transform.position = new Vector3(500f, 11f, -31f);
-                        cam.transform.LookAt(new Vector3(500f, 7.5f, 6f));
+                        cam.transform.position = new Vector3(500f, 14f, -34f);
+                        cam.transform.LookAt(new Vector3(500f, 11.5f, 6f));
                     }
                 }
                 else
@@ -4232,16 +4232,19 @@ namespace LunarDominion.UI
                 // shot inherits the wider framing), then
                 // Framing history (2026-12-04): y 13 / aim 8
                 // at z -30 (~9 degrees down) for the chamber
-                // passes; the POLISH pass tilted the camera
-                // UP at Patrick's direction ("tilt the
-                // camera to see the ceiling") — y 14 / aim
-                // 10.5 at z -32, ~5 degrees down — so the
-                // ceiling painting's dome enters the top of
-                // the frame, while the deeper pull-back
-                // keeps the x2 heroes' feet (~38 degrees
-                // below axis) inside the lower edge (~41).
-                cam.transform.position = new Vector3(500f, 14f, -32f);
-                cam.transform.LookAt(new Vector3(500f, 10.5f, 6f));
+                // passes; the polish pass tilted up (y 14 /
+                // aim 10.5 at z -32, ~5 degrees down), and
+                // Patrick then asked for MORE tilt ("needs
+                // more tilting to see the roof") — now
+                // y 15 / aim 13 at z -36, ~3 degrees down:
+                // the ceiling dome's core (35.6 degrees up
+                // from the old pose, out of frame) sits at
+                // ~31 degrees here, inside the ~33-degree
+                // top edge, and the deeper pull-back keeps
+                // the x2 heroes' feet (~34 degrees below
+                // axis) inside the ~39-degree lower edge.
+                cam.transform.position = new Vector3(500f, 15f, -36f);
+                cam.transform.LookAt(new Vector3(500f, 13f, 6f));
                 cam.fieldOfView = 72f;
             }
             if (_bossHpText != null) _bossHpText.text = $"STAGE {_selectedBossLevel}  •  {EncounterCatalog.BossName}  {bossHp} / {bossHp}";
