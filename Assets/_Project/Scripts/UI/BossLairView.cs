@@ -842,7 +842,11 @@ namespace LunarDominion.UI
             if (unlit == null) return;
             var ringMat = new Material(unlit);
             ringMat.SetColor("_BaseColor", new Color(0.35f, 0.85f, 1.0f));
-            const float ringR = 11.5f;
+            // Recentred/grown with the cavernous pass
+            // (2026-12-04): centre (0, -5), r 13, so the ring
+            // still wraps the hero line at z -14 (back arc at
+            // z -18) with the boss just outside its front arc.
+            const float ringR = 13f;
             for (int k = 0; k < 40; k++)
             {
                 float a = k / 40f * Mathf.PI * 2f;
@@ -850,9 +854,9 @@ namespace LunarDominion.UI
                 seg.name = "LairRingSeg";
                 seg.transform.SetParent(_arenaRoot.transform, false);
                 seg.transform.localPosition = new Vector3(
-                    Mathf.Cos(a) * ringR, 0.05f, -2f + Mathf.Sin(a) * ringR);
+                    Mathf.Cos(a) * ringR, 0.05f, -5f + Mathf.Sin(a) * ringR);
                 seg.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
-                seg.transform.localScale = new Vector3(0.28f, 0.05f, 1.55f);
+                seg.transform.localScale = new Vector3(0.28f, 0.05f, 1.8f);
                 var segCollider = seg.GetComponent<Collider>();
                 if (segCollider != null) Destroy(segCollider);
                 seg.GetComponent<Renderer>().sharedMaterial = ringMat;
@@ -1349,8 +1353,13 @@ namespace LunarDominion.UI
                         // the standard arena framing, so the boss
                         // and the staged heroes read in the band
                         // above the selection panel (2026-11-13).
-                        cam.transform.position = new Vector3(500f, 17f, -25f);
-                        cam.transform.LookAt(new Vector3(500f, 5.5f, 3f));
+                        cam.transform.position = new Vector3(500f, 20f, -25f);
+                        cam.transform.LookAt(new Vector3(500f, 5f, 5f));
+                        // Cavernous pass (2026-12-04): the lair
+                        // runs at FOV 72 (base camera is 60) so
+                        // the chamber opens up; Hide() restores
+                        // 60 on the way out.
+                        cam.fieldOfView = 72f;
                     }
                     else
                     {
@@ -1918,6 +1927,11 @@ namespace LunarDominion.UI
             if (_sceneRoot != null) _sceneRoot.SetActive(false);
             if (_backdropGo != null) _backdropGo.SetActive(false);
             if (_root != null) _root.SetActive(false);
+            // The lair widens the camera to FOV 72 (cavernous
+            // pass, 2026-12-04); hand the base 60 back so the
+            // widening never leaks into the base or the map.
+            var mainCam = Camera.main;
+            if (mainCam != null) mainCam.fieldOfView = 60f;
             SuppressNav(false);
         }
 
@@ -2295,7 +2309,7 @@ namespace LunarDominion.UI
                 if (def == null) continue;
                 var fig = BuildCombatFigure(def, HeroColorFor(hero.Id));
                 fig.transform.SetParent(_sceneRoot.transform, false);
-                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -8f);
+                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -14f);
                 _heroFigures.Add(fig);
                 _heroOrigPos.Add(fig.transform.localPosition);
             }
@@ -3529,8 +3543,15 @@ namespace LunarDominion.UI
             var cam = Camera.main;
             if (cam != null)
             {
-                cam.transform.position = new Vector3(500f, 15f, -26f);
-                cam.transform.LookAt(new Vector3(500f, 7.2f, 5f));
+                // Cavernous pass (2026-12-04, Patrick): raised
+                // to y 19 and widened to FOV 72 (set here,
+                // before the fight camera captures its home,
+                // so every shot inherits the wider framing).
+                // z stays -26: the south wall caps it (see
+                // the note in PresentSceneForMode).
+                cam.transform.position = new Vector3(500f, 19f, -26f);
+                cam.transform.LookAt(new Vector3(500f, 6f, 6f));
+                cam.fieldOfView = 72f;
             }
             if (_bossHpText != null) _bossHpText.text = $"STAGE {_selectedBossLevel}  •  {EncounterCatalog.BossName}  {bossHp} / {bossHp}";
             SetBossBarFraction(1f);
@@ -3568,13 +3589,15 @@ namespace LunarDominion.UI
                 var fig = BuildCombatFigure(member.Definition, color);
                 fig.transform.localScale = Vector3.one * TurnHeroScale;
                 fig.transform.SetParent(_sceneRoot.transform, false);
-                // Pulled back to z -8 (2026-12-04, Patrick):
-                // a real stretch of floor between the squad and
-                // the mech, approaching the reference arena. The
-                // old panel that once forced the line to -2 is
-                // gone; the terrain's flat zone covers z -18..+14
-                // and the platform ring still wraps the line.
-                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -8f);
+                // Hero line at z -14 (cavernous pass,
+                // 2026-12-04, Patrick): 24 units of floor
+                // between the squad and the mech at z +10, so
+                // the chamber reads as a cavern, not a room.
+                // The line moved -2 -> -8 -> -14 across the
+                // day's passes; the terrain's flat zone covers
+                // z -18..+14 and the platform ring was
+                // recentred to (0, -5) r 13 to keep wrapping it.
+                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -14f);
                 _turnFigures.Add(fig);
                 // Invisible tap target: tapping the acting hero
                 // opens their action bar (Update raycasts these).
