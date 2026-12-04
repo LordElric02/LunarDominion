@@ -2276,7 +2276,7 @@ namespace LunarDominion.UI
                 if (def == null) continue;
                 var fig = BuildCombatFigure(def, HeroColorFor(hero.Id));
                 fig.transform.SetParent(_sceneRoot.transform, false);
-                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -2f);
+                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -8f);
                 _heroFigures.Add(fig);
                 _heroOrigPos.Add(fig.transform.localPosition);
             }
@@ -3549,10 +3549,13 @@ namespace LunarDominion.UI
                 var fig = BuildCombatFigure(member.Definition, color);
                 fig.transform.localScale = Vector3.one * TurnHeroScale;
                 fig.transform.SetParent(_sceneRoot.transform, false);
-                // Close to the boss: the squad must stand well
-                // inside the frame (the realtime gate at -14 and
-                // even -7 both projected behind the old panel).
-                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -2f);
+                // Pulled back to z -8 (2026-12-04, Patrick):
+                // a real stretch of floor between the squad and
+                // the mech, approaching the reference arena. The
+                // old panel that once forced the line to -2 is
+                // gone; the terrain's flat zone covers z -18..+14
+                // and the platform ring still wraps the line.
+                fig.transform.position = new Vector3(500f + xSpots[s], 0f, -8f);
                 _turnFigures.Add(fig);
                 // Invisible tap target: tapping the acting hero
                 // opens their action bar (Update raycasts these).
