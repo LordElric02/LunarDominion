@@ -17,6 +17,7 @@ namespace LunarDominion.Boss
         Phase2Push,
         Victory,
         Defeat,
+        BarrageWide,
     }
 
     /// <summary>The C1 shot director. It owns the fight camera's
@@ -199,6 +200,27 @@ namespace LunarDominion.Boss
                     };
                     blend = 0.25f;
                     hold = 0.6f;
+                    break;
+                }
+                case BossShot.BarrageWide:
+                {
+                    // The Rocket Barrage's locked wide shot
+                    // (Patrick 2026-12-04): the same framing as
+                    // SkillWide, but the hold covers the whole
+                    // volley. SkillWide starts home at 0.85 s
+                    // while the rockets fly until ~1.4 s, so the
+                    // volley crossed a moving frame and read as
+                    // not firing. This shot settles wide and
+                    // stays until the damage has landed.
+                    target = new Pose
+                    {
+                        Pos = _home.Pos + new Vector3(0f, -2.5f, 2.0f),
+                        Aim = new Vector3(500f, 4f, 4f),
+                        Fov = _home.Fov + 4f,
+                        Roll = 0f,
+                    };
+                    blend = 0.25f;
+                    hold = 1.6f;
                     break;
                 }
                 case BossShot.BossStrike:

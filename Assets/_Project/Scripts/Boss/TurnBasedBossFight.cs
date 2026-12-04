@@ -1530,11 +1530,16 @@ namespace LunarDominion.Boss
             // crossing the arena from the boss's pods to
             // the marked hero — the close-up parked on the
             // boss cropped the flight and the impact out.
-            // SkillWide keeps the boss and the whole team
-            // in frame for it.
-            if (Director != null) Director.PlayShot(BossShot.SkillWide);
+            // BarrageWide (Patrick 2026-12-04) is that same
+            // framing with a hold that covers the whole
+            // volley: SkillWide started home at 0.85 s while
+            // the rockets fly until ~1.4 s, so the volley
+            // crossed a moving frame and read as not firing.
+            // The longer wait lets the blend finish and the
+            // framing settle before the first rocket leaves.
+            if (Director != null) Director.PlayShot(BossShot.BarrageWide);
             SetPose(0f, 0f, 30f);
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(0.5f);
             // A volley, not a beam (Patrick 2026-12-01):
             // the old single BoltRoutine read as a laser.
             // Seven thick rockets ripple out of the pods,
