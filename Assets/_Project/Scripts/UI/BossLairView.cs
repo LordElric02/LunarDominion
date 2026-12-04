@@ -750,11 +750,8 @@ namespace LunarDominion.UI
             var glowDimMat = LairLitMat(new Color(0.05f, 0.10f, 0.18f), 0.0f, 0.60f,
                 new Color(0.12f, 0.30f, 0.55f));
             var amberMat = LairUnlitMat(new Color(1.00f, 0.62f, 0.15f));
-            var crystalMat = LairLitMat(new Color(0.35f, 0.80f, 1.00f), 0.0f, 0.90f,
-                new Color(0.22f, 0.62f, 1.00f));
             var beaconMat = LairLitMat(new Color(0.45f, 0.30f, 0.12f), 0.1f, 0.5f,
                 new Color(1.00f, 0.62f, 0.12f));
-            var shardMesh = CrystalShardMesh();
 
             // Baked wall / ceiling terrains (Lair Terrain menu
             // steps 3-4) are adopted like the floor: a scene
@@ -977,16 +974,14 @@ namespace LunarDominion.UI
             // Crystal clusters at the wall bases (Crystal_XX
             // roots: the ambience lights the clusters cyan and
             // that light pools on the metallic floor there).
-            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 8, 101, shardMesh, crystalMat, 2.0f);
-            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 8, 202, shardMesh, crystalMat, 2.0f);
-            AddCrystalCluster(root.transform, "Crystal_03", new Vector3(-25.3f, 0f, 8f), 5, 303, shardMesh, crystalMat);
-            AddCrystalCluster(root.transform, "Crystal_04", new Vector3(25.3f, 0f, 8f), 5, 404, shardMesh, crystalMat);
-            // Polish (2026-12-04): the foreground pair
-            // moves off the hero line (was (+-24, -14),
-            // reading as obstacles in the fighting space)
-            // to hug the side walls mid-room.
-            AddCrystalCluster(root.transform, "Crystal_05", new Vector3(-26.5f, 0f, -6f), 4, 505, shardMesh, crystalMat);
-            AddCrystalCluster(root.transform, "Crystal_06", new Vector3(26.5f, 0f, -6f), 4, 606, shardMesh, crystalMat);
+            // Crystals REMOVED (Patrick, 2026-12-04:
+            // "remove the crystals all together") — the
+            // painted walls are crystal-free and no 3D
+            // clusters are built. The ambience's crystal
+            // lights find no Crystal_ roots and no-op.
+            // AddCrystalCluster and the kit loaders stay
+            // in the file, dormant, if they are ever
+            // wanted back.
 
             // Wall-glow floor spill: two low blue point lights
             // at the facade base, raking the wall light across
