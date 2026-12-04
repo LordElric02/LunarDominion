@@ -50,6 +50,7 @@ namespace LunarDominion.Boss
         public int DefBuffRounds;
         public int WardDefBuffRounds;
         public int DeadeyeCharges;
+        public int SerumStacks;
         public readonly int[] Cooldowns = new int[3];
 
         public string Name => Member != null ? Member.Definition.DisplayName : "Hero";
@@ -146,7 +147,7 @@ namespace LunarDominion.Boss
         // stacks multiplicatively with it; Vitality Serum grows
         // the target's max HP for the rest of the fight only
         // (TurnHeroState is never saved).
-        public const float HealFrac = 0.30f;
+        public const float HealFrac = 0.20f;
         public const float NanoWeaveDefMult = 1.20f;
         public const int NanoWeaveRounds = 3;
         public const float VitalityFrac = 0.15f;
@@ -805,6 +806,7 @@ namespace LunarDominion.Boss
             var skills = SkillCatalog.ForHero(hero.Member.Definition.Id);
             var skill = skills[slot];
             if (skill == null || hero.Cooldowns[slot] > 0) return;
+            if (skill.Id == HeroSkillId.VitalitySerum && !HasSerumTarget()) return;
             if (skill.IsAttack && DronesAlive())
             {
                 _pendingAttack = false;
@@ -961,6 +963,35 @@ namespace LunarDominion.Boss
             }
             return best;
         }
+
+        /// <summary>Most-wounded living ally who has not yet
+        /// received Vitality Serum this fight: the serum is
+        /// capped at one dose per hero (Ward recalibration,
+        /// Patrick 2026-12-04 — the uncapped version compounded
+        /// and let his sustain outgrow the boss's damage).
+        /// Null when every living hero has had theirs.</summary>
+        private TurnHeroState MostWoundedAllyWithoutSerum()
+        {
+            TurnHeroState best = null;
+            float bestFrac = float.MaxValue;
+            foreach (var ally in Heroes)
+            {
+                if (!ally.Alive || ally.MaxHp <= 0) continue;
+                if (ally.SerumStacks > 0) continue;
+                float frac = ally.Hp / (float)ally.MaxHp;
+                if (frac < bestFrac)
+                {
+                    bestFrac = frac;
+                    best = ally;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>True while any living hero can still
+        /// receive Vitality Serum; drives the skill's
+        /// availability in the action fan.</summary>
+        public bool HasSerumTarget() => MostWoundedAllyWithoutSerum() != null;
 
         private IEnumerator AttackRoutine(TurnHeroState hero, TurnDroneState drone)
         {
@@ -1202,10 +1233,12 @@ namespace LunarDominion.Boss
 
                 case HeroSkillId.VitalitySerum:
                 {
-                    var target = MostWoundedAlly();
+                    var target = MostWoundedAllyWithoutSerum();
+                    if (target == null) break;
                     int boost = Mathf.RoundToInt(target.MaxHp * VitalityFrac);
                     target.MaxHp += boost;
                     target.Hp += boost;
+                    target.SerumStacks++;
                     SfxDirector.Play(SfxClip.Buff);
                     AddLog($"{hero.Name} uses VITALITY SERUM — {target.Name}'s max HP rises by {boost}!");
                     StartCoroutine(ContactFlashRoutine(FigureChest(target.Figure.transform),

@@ -110,7 +110,7 @@ namespace LunarDominion.Boss
             {
                 Id = HeroSkillId.FieldTreatment, Hero = UnitId.HeroWard, Name = "Field Treatment",
                 Cooldown = 3, IsAttack = false,
-                Blurb = "The most-wounded hero recovers 30% of their max HP.",
+                Blurb = "The most-wounded hero recovers 20% of their max HP.",
             },
             new SkillDefinition
             {
@@ -122,7 +122,7 @@ namespace LunarDominion.Boss
             {
                 Id = HeroSkillId.VitalitySerum, Hero = UnitId.HeroWard, Name = "Vitality Serum",
                 Cooldown = 5, IsAttack = false,
-                Blurb = "The most-wounded hero's max HP +15% for the rest of the fight, and heals by that much.",
+                Blurb = "The most-wounded hero's max HP +15% for the rest of the fight, and heals by that much. Each hero can receive it once per fight.",
             },
         };
 

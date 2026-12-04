@@ -4124,7 +4124,9 @@ namespace LunarDominion.UI
                     {
                         int cd = selected.Cooldowns[slot];
                         _turnActionLabels[i].text = skill.Name;
-                        btn.interactable = canAct && cd == 0;
+                        btn.interactable = canAct && cd == 0
+                            && (skill.Id != HeroSkillId.VitalitySerum
+                                || (_turnFight != null && _turnFight.HasSerumTarget()));
                         // Cinematic C3 card state: the border takes
                         // the acting hero's class colour, the
                         // diamond takes the skill's role colour, the
