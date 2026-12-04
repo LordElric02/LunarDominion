@@ -768,6 +768,9 @@ namespace LunarDominion.UI
             // installed, the facade IS the painting.
             var backdropTex = Resources.Load<Texture2D>("Textures/LairWallBackdrop");
             bool wallPainted = backdropTex != null;
+            if (!wallPainted)
+                Debug.LogWarning("[BossLairView] No LairWallBackdrop texture in Resources/Textures " +
+                                 "- the facade falls back to the wall terrain / generated boxes.");
             if (wallPainted) BuildWallBackdrop(root.transform, backdropTex);
             bool wallBaked = !wallPainted && AdoptLairSurface(root.transform, "LairWallBack");
             bool ceilingBaked = AdoptLairSurface(root.transform, "LairCeiling");
@@ -1042,11 +1045,19 @@ namespace LunarDominion.UI
             go.name = "LairWallBackdrop";
             go.transform.SetParent(parent, false);
             go.transform.localPosition = new Vector3(0f, 14.8f, 23.6f);
-            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             go.transform.localScale = new Vector3(68f, 31f, 1f);
             var col = go.GetComponent<Collider>();
             if (col != null) UnityEngine.Object.Destroy(col);
             var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            // Double-sided: a Unity Quad's front face points
+            // -Z, away from the room, so a single-sided quad
+            // is culled from the fight camera and the facade
+            // stands open (the exterior showed through as a
+            // green sheet, 2026-12-04). The painting is
+            // symmetrical, so the mirrored back face reads
+            // identically.
+            if (mat.HasProperty("_Cull"))
+                mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
             if (mat.HasProperty("_BaseColor"))
                 mat.SetColor("_BaseColor", new Color(0.92f, 0.95f, 1.0f, 1f));
