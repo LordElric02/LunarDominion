@@ -91,9 +91,9 @@ namespace LunarDominion.Editor
 
             data.terrainLayers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701),
-                GetOrCreateLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702),
-                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703),
+                GetOrCreateLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.90f),
+                GetOrCreateLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.45f, 0.55f),
+                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.15f, 0.30f),
             };
 
             var alpha = new float[AlphamapResolution, AlphamapResolution, 3];
@@ -162,11 +162,25 @@ namespace LunarDominion.Editor
                       "this object instead of generating its own floor.");
         }
 
-        private static TerrainLayer GetOrCreateLayer(string name, Color baseColor, int seed)
+        private static TerrainLayer GetOrCreateLayer(string name, Color baseColor, int seed,
+            float metallic, float smoothness)
         {
             string layerPath = TerrainFolder + "/" + name + ".asset";
             var layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(layerPath);
-            if (layer != null) return layer;
+            if (layer != null)
+            {
+                // Re-apply the metallic finish on every bake so
+                // an existing layer asset picks up finish
+                // changes (2026-12-04: shiny/glinting platform)
+                // instead of keeping its first-bake values.
+                if (layer.metallic != metallic || layer.smoothness != smoothness)
+                {
+                    layer.metallic = metallic;
+                    layer.smoothness = smoothness;
+                    EditorUtility.SetDirty(layer);
+                }
+                return layer;
+            }
 
             string texPath = TerrainFolder + "/" + name + "Tex.asset";
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
@@ -181,6 +195,8 @@ namespace LunarDominion.Editor
                 name = name,
                 diffuseTexture = tex,
                 tileSize = new Vector2(6f, 6f),
+                metallic = metallic,
+                smoothness = smoothness,
             };
             AssetDatabase.CreateAsset(layer, layerPath);
             return layer;

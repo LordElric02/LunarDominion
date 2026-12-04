@@ -521,46 +521,37 @@ namespace LunarDominion.UI
             return UseRealtime();
         }
 
-        // The lava tube arena + A.R.E.S.-09, built once alongside
+        // The chamber arena + A.R.E.S.-09, built once alongside
         // the cave set and toggled by PresentSceneForMode. Arena
-        // layout (the LavaTube model's own): boss start at local
-        // (0, 0, 10), heroes enter from local z -14.
+        // layout: boss start at local (0, 0, 10), heroes enter
+        // from local z -14. The chamber itself is code-built by
+        // BuildLairChamber (2026-12-04: the LavaTube model's
+        // circular enclosure retired at Patrick's direction —
+        // the lair is an Architects-built chamber now, flat
+        // facade walls with a blue motif, like his reference).
         private void BuildArenaScene()
         {
             _arenaRoot = new GameObject("LairArena");
             _arenaRoot.transform.SetParent(_sceneRoot.transform, false);
             _arenaRoot.SetActive(false);
 
-            GameObject tubePrefab = null;
             GameObject aresPrefab = null;
-            try { tubePrefab = Resources.Load<GameObject>("Models/LavaTube"); }
-            catch (System.Exception e) { Debug.LogWarning("[BossLairView] LavaTube failed to load (Models/LavaTube): " + e.Message); }
             try { aresPrefab = Resources.Load<GameObject>("Models/Ares09"); }
             catch (System.Exception e) { Debug.LogWarning("[BossLairView] Ares09 failed to load (Models/Ares09): " + e.Message); }
-            if (tubePrefab == null || aresPrefab == null)
+            if (aresPrefab == null)
             {
-                Debug.LogWarning("[BossLairView] LavaTube.fbx / Ares09.fbx missing — real-time boss fights unavailable; the lair stays turn-based. Copy both FBXs + their PNGs into Assets/_Project/Resources/Models/.");
+                Debug.LogWarning("[BossLairView] Ares09.fbx missing — real-time boss fights unavailable; the lair stays turn-based. Copy the FBX + its PNGs into Assets/_Project/Resources/Models/.");
                 return;
             }
 
-            var tube = Instantiate(tubePrefab);
-            tube.name = "LavaTube";
-            tube.transform.SetParent(_arenaRoot.transform, false);
-            foreach (var collider in tube.GetComponentsInChildren<Collider>())
-                Destroy(collider);
+            var chamber = BuildLairChamber();
 
-            // Cover boulders -> world-space spheres for the sweep
-            // beam's cover test (segment-sphere; no physics layers).
+            // Cover boulders -> world-space spheres for the
+            // realtime sweep beam's cover test. They were mined
+            // from the LavaTube model's children; the chamber
+            // has none, so the list stays empty (the realtime
+            // path is uncalled in any case).
             _coverSpheres.Clear();
-            foreach (var t in tube.GetComponentsInChildren<Transform>())
-            {
-                if (!t.name.StartsWith("CoverBoulder_")) continue;
-                var coverRenderer = t.GetComponent<Renderer>();
-                if (coverRenderer == null) continue;
-                var b = coverRenderer.bounds;
-                _coverSpheres.Add(new Vector4(b.center.x, b.center.y, b.center.z,
-                    Mathf.Max(b.extents.x, b.extents.z)));
-            }
 
             // Fight root at the boss start; the controller rotates
             // this root to track heroes. Initial facing -Z (toward
@@ -692,7 +683,7 @@ namespace LunarDominion.UI
             var ambienceGo = new GameObject("LavaTubeAmbience");
             ambienceGo.transform.SetParent(_arenaRoot.transform, false);
             _ambience = ambienceGo.AddComponent<LavaTubeAmbience>();
-            _ambience.Build(tube.transform);
+            _ambience.Build(chamber.transform);
 
             BuildLairTerrain();
 
@@ -723,18 +714,313 @@ namespace LunarDominion.UI
             _arenaAvailable = true;
         }
 
+        // The Architects' chamber (2026-12-04, Patrick's
+        // direction — the LavaTube's circular enclosure retired
+        // for a built chamber like his reference image): a
+        // panelled back facade behind the boss with glowing
+        // blue seams, a darker stepped-back upper tier, stepped
+        // side walls, twin lit pylons flanking the boss, blue
+        // crystal clusters at the wall bases and a dark floor
+        // skirt under everything. The ambience mines this root
+        // BY NAME — Crystal_* roots get its cyan point lights,
+        // Beacon_XX domes pulse, Vent_XX housings steam — so
+        // the anchor names below are a contract, not
+        // decoration. Two low blue point lights at the facade
+        // base guarantee the wall's glow rakes across the
+        // metallic floor (Patrick: the wall light should show
+        // on the floor), on top of the ambience's cluster
+        // lights pooling at the same bases.
+        private GameObject BuildLairChamber()
+        {
+            var root = new GameObject("LairChamber");
+            root.transform.SetParent(_arenaRoot.transform, false);
+
+            var panelMat = LairLitMat(new Color(0.16f, 0.20f, 0.28f), 0.55f, 0.55f, Color.black);
+            var darkMat = LairLitMat(new Color(0.08f, 0.10f, 0.15f), 0.50f, 0.45f, Color.black);
+            var seamMat = LairUnlitMat(new Color(0.30f, 0.75f, 1.00f));
+            var seamDimMat = LairUnlitMat(new Color(0.13f, 0.36f, 0.60f));
+            var amberMat = LairUnlitMat(new Color(1.00f, 0.62f, 0.15f));
+            var crystalMat = LairLitMat(new Color(0.35f, 0.80f, 1.00f), 0.0f, 0.90f,
+                new Color(0.22f, 0.62f, 1.00f));
+            var beaconMat = LairLitMat(new Color(0.45f, 0.30f, 0.12f), 0.1f, 0.5f,
+                new Color(1.00f, 0.62f, 0.12f));
+            var shardMesh = CrystalShardMesh();
+
+            // Floor skirt: a dark slab under the whole chamber
+            // so the ground beyond the terrain patch (x +-28,
+            // z -24..+20) never shows void.
+            ChamberBox(root.transform, "ChamberFloorSkirt",
+                new Vector3(0f, -0.06f, 0f), new Vector3(84f, 0.1f, 78f), darkMat);
+
+            // Back facade (z +23): side slabs + a taller centre
+            // slab stepped forward, glow seams on the centre
+            // slab's edges, a light band across each slab.
+            ChamberBox(root.transform, "FacadeLeft",
+                new Vector3(-19f, 11f, 23f), new Vector3(20f, 22f, 1.6f), panelMat);
+            ChamberBox(root.transform, "FacadeRight",
+                new Vector3(19f, 11f, 23f), new Vector3(20f, 22f, 1.6f), panelMat);
+            ChamberBox(root.transform, "FacadeCentre",
+                new Vector3(0f, 12.5f, 22.2f), new Vector3(17f, 25f, 1.8f), panelMat);
+            ChamberBox(root.transform, "FacadeSeamL",
+                new Vector3(-8.3f, 12.5f, 21.2f), new Vector3(0.35f, 24f, 0.25f), seamMat);
+            ChamberBox(root.transform, "FacadeSeamR",
+                new Vector3(8.3f, 12.5f, 21.2f), new Vector3(0.35f, 24f, 0.25f), seamMat);
+            ChamberBox(root.transform, "FacadeBandCentre",
+                new Vector3(0f, 15.5f, 21.15f), new Vector3(17f, 0.4f, 0.25f), seamMat);
+            ChamberBox(root.transform, "FacadeBandLeft",
+                new Vector3(-19f, 15.5f, 22.05f), new Vector3(20f, 0.4f, 0.25f), seamMat);
+            ChamberBox(root.transform, "FacadeBandRight",
+                new Vector3(19f, 15.5f, 22.05f), new Vector3(20f, 0.4f, 0.25f), seamMat);
+
+            // Upper tier: stepped back and darker, so the
+            // facade's top fades into the dark instead of
+            // ending in a hard edge.
+            ChamberBox(root.transform, "FacadeUpperTier",
+                new Vector3(0f, 28f, 26f), new Vector3(56f, 12f, 1.6f), darkMat);
+            ChamberBox(root.transform, "UpperTierBand",
+                new Vector3(0f, 23.2f, 25.05f), new Vector3(56f, 0.35f, 0.25f), seamDimMat);
+
+            // Ceiling slab: mostly out of frame; gives the
+            // ambience's ceiling shafts a surface to fall from.
+            ChamberBox(root.transform, "ChamberCeiling",
+                new Vector3(0f, 38f, -1f), new Vector3(62f, 1.5f, 58f), darkMat);
+
+            // Side walls: three panel segments per side,
+            // stepping inward toward the back — buttresses, not
+            // a box. Glow strips on the inner face at the two
+            // joints per side.
+            float[] segZ = { -19.5f, -2f, 15.5f };
+            float[] segX = { 28.4f, 27.6f, 26.8f };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    ChamberBox(root.transform, (side < 0 ? "WallL" : "WallR") + i,
+                        new Vector3(side * segX[i], 12f, segZ[i]),
+                        new Vector3(1.6f, 24f, 17f), panelMat);
+                }
+                for (int j = 0; j < 2; j++)
+                {
+                    float jointZ = (segZ[j] + segZ[j + 1]) * 0.5f;
+                    float jointX = (segX[j] + segX[j + 1]) * 0.5f;
+                    ChamberBox(root.transform, (side < 0 ? "WallSeamL" : "WallSeamR") + j,
+                        new Vector3(side * (jointX - 0.95f), 12f, jointZ),
+                        new Vector3(0.25f, 22f, 0.35f), seamMat);
+                }
+            }
+
+            // Twin pylons flanking the boss at the ambience's
+            // shaft-glow positions (+-10.4, z 15.9): dark towers
+            // with amber window strips, a cap, and a beacon
+            // dome on top (Beacon_XX is exactly 9 chars — the
+            // ambience pulses these domes and puts real point
+            // lights on the first two it finds).
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float px = side * 10.4f;
+                string tag = side < 0 ? "L" : "R";
+                ChamberBox(root.transform, "Pylon" + tag,
+                    new Vector3(px, 9.5f, 15.9f), new Vector3(3.2f, 19f, 3.2f), panelMat);
+                ChamberBox(root.transform, "PylonCap" + tag,
+                    new Vector3(px, 19.3f, 15.9f), new Vector3(3.8f, 0.7f, 3.8f), darkMat);
+                for (int w = 0; w < 3; w++)
+                {
+                    ChamberBox(root.transform, "PylonWindow" + tag + w,
+                        new Vector3(px, 6f + w * 4f, 14.2f),
+                        new Vector3(0.9f, 2.2f, 0.2f), amberMat);
+                }
+                var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                dome.name = side < 0 ? "Beacon_01" : "Beacon_02";
+                dome.transform.SetParent(root.transform, false);
+                dome.transform.localPosition = new Vector3(px, 19.85f, 15.9f);
+                dome.transform.localScale = new Vector3(0.55f, 0.35f, 0.55f);
+                var domeCollider = dome.GetComponent<Collider>();
+                if (domeCollider != null) Destroy(domeCollider);
+                dome.GetComponent<Renderer>().sharedMaterial = beaconMat;
+            }
+
+            // Two more beacons on posts at the side walls.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float bx = side * 24.5f;
+                ChamberBox(root.transform, side < 0 ? "BeaconPostL" : "BeaconPostR",
+                    new Vector3(bx, 0.55f, -2f), new Vector3(0.25f, 1.1f, 0.25f), darkMat);
+                var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                dome.name = side < 0 ? "Beacon_03" : "Beacon_04";
+                dome.transform.SetParent(root.transform, false);
+                dome.transform.localPosition = new Vector3(bx, 1.3f, -2f);
+                dome.transform.localScale = new Vector3(0.55f, 0.35f, 0.55f);
+                var domeCollider = dome.GetComponent<Collider>();
+                if (domeCollider != null) Destroy(domeCollider);
+                dome.GetComponent<Renderer>().sharedMaterial = beaconMat;
+            }
+
+            // Steam vents (Vent_XX is exactly 7 chars): three
+            // floor housings + the two raised boss vents
+            // flanking the mech (Vent_04 / Vent_05 get the
+            // ambience's big steam).
+            AddChamberVent(root.transform, "Vent_01", new Vector3(-20f, 0f, -18f), 0.5f, darkMat);
+            AddChamberVent(root.transform, "Vent_02", new Vector3(20f, 0f, -18f), 0.5f, darkMat);
+            AddChamberVent(root.transform, "Vent_03", new Vector3(0f, 0f, 20.6f), 0.5f, darkMat);
+            AddChamberVent(root.transform, "Vent_04", new Vector3(-6.5f, 0f, 16.5f), 0.9f, darkMat);
+            AddChamberVent(root.transform, "Vent_05", new Vector3(6.5f, 0f, 16.5f), 0.9f, darkMat);
+
+            // Crystal clusters at the wall bases (Crystal_XX
+            // roots: the ambience lights the clusters cyan and
+            // that light pools on the metallic floor there).
+            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 6, 101, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 6, 202, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_03", new Vector3(-25.3f, 0f, 8f), 5, 303, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_04", new Vector3(25.3f, 0f, 8f), 5, 404, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_05", new Vector3(-24.0f, 0f, -14f), 4, 505, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_06", new Vector3(24.0f, 0f, -14f), 4, 606, shardMesh, crystalMat);
+
+            // Wall-glow floor spill: two low blue point lights
+            // at the facade base, raking the wall light across
+            // the metallic floor toward the fight.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var lightGo = new GameObject(side < 0 ? "WallGlowLightL" : "WallGlowLightR");
+                lightGo.transform.SetParent(root.transform, false);
+                lightGo.transform.localPosition = new Vector3(side * 13f, 1.4f, 20.2f);
+                var glow = lightGo.AddComponent<Light>();
+                glow.type = LightType.Point;
+                glow.color = new Color(0.35f, 0.70f, 1.00f);
+                glow.intensity = 1.8f;
+                glow.range = 17f;
+            }
+
+            return root;
+        }
+
+        private static GameObject ChamberBox(Transform parent, string name,
+            Vector3 pos, Vector3 size, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        private static void AddChamberVent(Transform parent, string name,
+            Vector3 pos, float height, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            // The cylinder primitive is 2 tall in local units:
+            // scale y by height/2 and centre at height/2 puts
+            // its base on the floor and its top at height.
+            go.transform.localPosition = pos + new Vector3(0f, height * 0.5f, 0f);
+            go.transform.localScale = new Vector3(1.5f, height * 0.5f, 1.5f);
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        private static void AddCrystalCluster(Transform parent, string name,
+            Vector3 pos, int shards, int seed, Mesh shardMesh, Material mat)
+        {
+            var cluster = new GameObject(name);
+            cluster.transform.SetParent(parent, false);
+            cluster.transform.localPosition = pos;
+            for (int i = 0; i < shards; i++)
+            {
+                float a = (i / (float)shards) * Mathf.PI * 2f
+                        + ChamberRand(seed + i * 3) * 0.7f;
+                float tilt = 8f + ChamberRand(seed + i * 3 + 1) * 20f;
+                float h = 2.0f + ChamberRand(seed + i * 3 + 2) * 2.4f;
+                float r = i == 0 ? 0f : 0.5f + ChamberRand(seed + i * 7) * 0.7f;
+                var shard = new GameObject("Shard");
+                shard.transform.SetParent(cluster.transform, false);
+                shard.transform.localPosition = new Vector3(
+                    Mathf.Cos(a) * r, h * 0.5f - 0.15f, Mathf.Sin(a) * r);
+                // Lean outward along the shard's radial
+                // direction: X tips it in z, Z tips it in x.
+                shard.transform.localRotation = Quaternion.Euler(
+                    Mathf.Sin(a) * tilt, 0f, -Mathf.Cos(a) * tilt);
+                // The shard mesh spans y -1..1: scale y by h/2
+                // gives a shard h tall.
+                shard.transform.localScale = new Vector3(0.55f, h * 0.5f, 0.55f);
+                var filter = shard.AddComponent<MeshFilter>();
+                filter.sharedMesh = shardMesh;
+                var renderer = shard.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = mat;
+            }
+        }
+
+        // A faceted octahedron (two pyramids base to base) —
+        // the crystal shard. Vertices are duplicated per face
+        // so RecalculateNormals yields flat facets.
+        private static Mesh CrystalShardMesh()
+        {
+            var top = new Vector3(0f, 1f, 0f);
+            var bottom = new Vector3(0f, -1f, 0f);
+            var e0 = new Vector3(1f, 0f, 0f);
+            var e1 = new Vector3(0f, 0f, 1f);
+            var e2 = new Vector3(-1f, 0f, 0f);
+            var e3 = new Vector3(0f, 0f, -1f);
+            var verts = new[]
+            {
+                top, e1, e0, top, e2, e1, top, e3, e2, top, e0, e3,
+                bottom, e0, e1, bottom, e1, e2, bottom, e2, e3, bottom, e3, e0,
+            };
+            var tris = new int[verts.Length];
+            for (int i = 0; i < tris.Length; i++) tris[i] = i;
+            var mesh = new Mesh { name = "CrystalShard" };
+            mesh.vertices = verts;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static float ChamberRand(int seed)
+        {
+            float v = Mathf.Sin(seed * 12.9898f) * 43758.5453f;
+            return v - Mathf.Floor(v);
+        }
+
+        private static Material LairLitMat(Color baseColor, float metallic,
+            float smoothness, Color emission)
+        {
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (emission.maxColorComponent > 0f && mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", emission);
+                mat.EnableKeyword("_EMISSION");
+            }
+            return mat;
+        }
+
+        private static Material LairUnlitMat(Color color)
+        {
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            return mat;
+        }
+
         // Lair Terrain floor (2026-12-04, Patrick's direction —
         // approach the bright reference arena, floor first): a
-        // runtime Unity Terrain patch laid over the lava tube's
-        // own floor. Dead flat across the fight area (heroes at
-        // z -14, boss at z +10 — nothing in the fight may tilt or
-        // sink), rising into a sculpted rock rim at the edges so
-        // the chamber reads as ground, not a slab. Painted in
-        // three code-generated layers: dark basalt platform,
+        // runtime Unity Terrain patch laid over the chamber's
+        // floor skirt. Dead flat across the fight area (heroes
+        // at z -14, boss at z +10 — nothing in the fight may
+        // tilt or sink), rising into a sculpted rock rim at the
+        // edges so the chamber reads as ground, not a slab.
+        // Painted in three code-generated layers with a
+        // metallic finish: dark basalt platform (polished),
         // blue-grey rock, pale dust on the rim. A segmented
-        // emissive ring marks the platform's heart, the reference
-        // image's signature. The tube still provides walls and
-        // ceiling; the lighting and camera passes come later.
+        // emissive ring marks the platform's heart, the
+        // reference image's signature. The chamber (see
+        // BuildLairChamber) provides walls and ceiling.
         // Built by hand (GameObject + components): Unity 6
         // removed Terrain.CreateGameObject, and an explicit URP
         // terrain material is required or it renders magenta —
@@ -787,9 +1073,9 @@ namespace LunarDominion.UI
 
             data.terrainLayers = new[]
             {
-                MakeLairLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701),
-                MakeLairLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702),
-                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703),
+                MakeLairLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.90f),
+                MakeLairLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.45f, 0.55f),
+                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.15f, 0.30f),
             };
 
             // Splat: basalt platform inside the flat ellipse,
@@ -869,7 +1155,14 @@ namespace LunarDominion.UI
                  + Mathf.Sin(z * 2.3f + Mathf.Sin(x * 0.9f) * 1.7f) * 0.5f;
         }
 
-        private static TerrainLayer MakeLairLayer(string name, Color baseColor, int seed)
+        // Metallic finish per layer (2026-12-04, Patrick —
+        // the floor should be shiny/glinting metal like his
+        // reference): the platform layer is polished plate
+        // (0.85 / 0.90), the rim rock a duller sheen, the dust
+        // near-matte, so the platform's glints stand out. The
+        // Editor builder's bake mirrors these exact values.
+        private static TerrainLayer MakeLairLayer(string name, Color baseColor, int seed,
+            float metallic, float smoothness)
         {
             const int S = 128;
             var tex = new Texture2D(S, S, TextureFormat.RGBA32, true);
@@ -892,6 +1185,8 @@ namespace LunarDominion.UI
                 name = name,
                 diffuseTexture = tex,
                 tileSize = new Vector2(6f, 6f),
+                metallic = metallic,
+                smoothness = smoothness,
             };
         }
 
