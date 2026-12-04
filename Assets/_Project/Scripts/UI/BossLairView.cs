@@ -265,11 +265,8 @@ namespace LunarDominion.UI
         private float _surrenderArmUntil;
         private readonly List<Button> _turnActionButtons = new List<Button>();
         private readonly List<Text> _turnActionLabels = new List<Text>();
-        private GameObject _turnTargetRow;
         private GameObject _actionTooltip;
         private Text _actionTooltipText;
-        private readonly List<Button> _turnTargetButtons = new List<Button>();
-        private readonly List<Text> _turnTargetLabels = new List<Text>();
         private bool _turnActive;
         // Drag-rotate (Patrick 2026-11-13): a press tracked
         // across frames by Update; past a small movement
@@ -2887,38 +2884,6 @@ namespace LunarDominion.UI
                 _fanIcons[actionIndex] = fanIcon;
             }
 
-            // Target row (boss / drones / cancel), shown only
-            // while an attack or attack-skill waits for a target.
-            _turnTargetRow = new GameObject("TurnTargets");
-            _turnTargetRow.transform.SetParent(_turnHud.transform, false);
-            var targetsRt = _turnTargetRow.AddComponent<RectTransform>();
-            targetsRt.anchorMin = new Vector2(0.22f, 0.125f);
-            targetsRt.anchorMax = new Vector2(0.78f, 0.18f);
-            targetsRt.offsetMin = Vector2.zero;
-            targetsRt.offsetMax = Vector2.zero;
-            var targetsLayout = _turnTargetRow.AddComponent<HorizontalLayoutGroup>();
-            targetsLayout.spacing = 8;
-            targetsLayout.childAlignment = TextAnchor.MiddleCenter;
-            targetsLayout.childControlWidth = true;
-            targetsLayout.childControlHeight = true;
-            targetsLayout.childForceExpandWidth = true;
-            targetsLayout.childForceExpandHeight = true;
-            string[] targetNames = { EncounterCatalog.BossShortName, "Drone A", "Drone B", "Cancel" };
-            for (int i = 0; i < targetNames.Length; i++)
-            {
-                int targetIndex = i;
-                var btn = MakePanelButton(_turnTargetRow, "TurnTarget" + i, targetNames[i], 22,
-                    UIHelpers.Hex("#4A1420"), out var label);
-                btn.onClick.AddListener(() =>
-                {
-                    if (_turnFight == null) return;
-                    if (targetIndex == 3) _turnFight.CancelTarget();
-                    else _turnFight.ChooseTarget(targetIndex);
-                });
-                _turnTargetButtons.Add(btn);
-                _turnTargetLabels.Add(label);
-            }
-
             // Action tooltip: a slim strip above the action
             // fan. Visible while the mouse hovers an action
             // button, or while a touch long-press holds one. It
@@ -2947,7 +2912,6 @@ namespace LunarDominion.UI
 
             _turnHud.SetActive(false);
             _actionBar.SetActive(false);
-            _turnTargetRow.SetActive(false);
         }
 
         private GameObject _topBarGo;
@@ -3678,6 +3642,77 @@ namespace LunarDominion.UI
             RefreshTurnPanel();
         }
 
+        // Enemy targeting by tapping the figures themselves
+        // (Patrick 2026-12-04 — replaces the target button
+        // row): while an attack waits for a target, a tap that
+        // lands on the boss or a living drone chooses it; a
+        // tap that lands on a hero or on empty ground cancels
+        // back to the action fan. The tap resolves on release
+        // (a press that drags still orbits the camera and
+        // cancels nothing). The nearest figure along the tap
+        // ray wins, so a drone standing in front of the boss
+        // is picked over the boss behind it, and a hero in
+        // front blocks the boss behind them. Every living
+        // drone is tappable — the old row only ever offered
+        // the first two, so wave-2 drones could not be
+        // targeted by attacks at all.
+        private void ResolveTargetTap(Vector2 screenPos)
+        {
+            if (_turnFight == null || !_turnFight.AwaitingTarget) return;
+            int target = PickEnemyTarget(screenPos);
+            if (target >= 0) _turnFight.ChooseTarget(target);
+            else _turnFight.CancelTarget();
+        }
+
+        private int PickEnemyTarget(Vector2 screenPos)
+        {
+            var cam = Camera.main;
+            if (cam == null) return -1;
+            var ray = cam.ScreenPointToRay(screenPos);
+            float heroDist = float.MaxValue;
+            for (int i = 0; i < _turnFigures.Count; i++)
+            {
+                if (_turnFigures[i] == null) continue;
+                if (FigureBounds(_turnFigures[i], out var hb)
+                    && hb.IntersectRay(ray, out float hd) && hd < heroDist)
+                    heroDist = hd;
+            }
+            int best = -1;
+            float bestDist = float.MaxValue;
+            if (_aresVisual != null && FigureBounds(_aresVisual, out var bb)
+                && bb.IntersectRay(ray, out float bd))
+            {
+                best = 0;
+                bestDist = bd;
+            }
+            for (int i = 0; i < _turnFight.Drones.Count; i++)
+            {
+                var drone = _turnFight.Drones[i];
+                if (!drone.Alive || drone.Figure == null) continue;
+                if (FigureBounds(drone.Figure, out var db)
+                    && db.IntersectRay(ray, out float dd) && dd < bestDist)
+                {
+                    best = i + 1;
+                    bestDist = dd;
+                }
+            }
+            if (best >= 0 && heroDist < bestDist) return -1;
+            return best;
+        }
+
+        private static bool FigureBounds(GameObject root, out Bounds bounds)
+        {
+            bounds = default;
+            bool found = false;
+            foreach (var rend in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!rend.enabled) continue;
+                if (!found) { bounds = rend.bounds; found = true; }
+                else bounds.Encapsulate(rend.bounds);
+            }
+            return found;
+        }
+
         // Hover tooltips for the action bar (Patrick
         // 2026-11-11): the description shows while the mouse is
         // over a button and disappears when the mouse leaves or
@@ -3939,7 +3974,7 @@ namespace LunarDominion.UI
                 _dragViewSkipArmed = _turnFight.Busy;
                 _dragViewStart = screenPos;
                 _dragViewLastX = screenPos.x;
-                if (!_turnFight.Busy)
+                if (!_turnFight.Busy && !_turnFight.AwaitingTarget)
                 {
                     var cam = Camera.main;
                     if (cam == null) return;
@@ -3980,6 +4015,8 @@ namespace LunarDominion.UI
                 // home framing.
                 if (!_dragViewMoved && _dragViewSkipArmed && _turnFight.Busy)
                     _turnFight.SkipShot();
+                else if (!_dragViewMoved && _turnFight.AwaitingTarget)
+                    ResolveTargetTap(screenPos);
                 _dragViewMoved = false;
                 return;
             }
@@ -4068,7 +4105,7 @@ namespace LunarDominion.UI
             // old "Tap X to act" prompt is retired.)
             string hintText;
             if (_turnFight.Finished) hintText = "";
-            else if (_turnFight.AwaitingTarget) hintText = "Choose a target";
+            else if (_turnFight.AwaitingTarget) hintText = "Tap an enemy to target it — tap elsewhere to cancel";
             else hintText = "";
             if (_turnHintText != null) _turnHintText.text = hintText;
 
@@ -4169,23 +4206,6 @@ namespace LunarDominion.UI
                         }
                         if (_skillBadges[slot] != null)
                             _skillBadges[slot].text = cd > 0 ? cd.ToString() : "";
-                    }
-                }
-            }
-
-            // Target row.
-            if (_turnTargetRow != null)
-            {
-                _turnTargetRow.SetActive(_turnFight.AwaitingTarget);
-                if (_turnFight.AwaitingTarget)
-                {
-                    for (int i = 1; i <= 2; i++)
-                    {
-                        var btn = _turnTargetButtons[i];
-                        bool show = i - 1 < _turnFight.Drones.Count && _turnFight.Drones[i - 1].Alive;
-                        btn.gameObject.SetActive(show);
-                        if (show)
-                            _turnTargetLabels[i].text = $"{_turnFight.Drones[i - 1].Name} ({_turnFight.Drones[i - 1].Hp} HP)";
                     }
                 }
             }
@@ -4370,7 +4390,6 @@ namespace LunarDominion.UI
             if (_turnHudRoutine != null) { StopCoroutine(_turnHudRoutine); _turnHudRoutine = null; }
             if (_hudRoot != null) _hudRoot.SetActive(false);
             if (_turnHud != null) _turnHud.SetActive(false);
-            if (_turnTargetRow != null) _turnTargetRow.SetActive(false);
             if (_turnFight != null)
             {
                 _turnFight.OnChanged -= RefreshTurnPanel;
