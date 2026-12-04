@@ -762,7 +762,14 @@ namespace LunarDominion.UI
             // slabs below — its heightfield draws the facade
             // structures (ribs, panels, arch / coffers) and it
             // paints with the floor's metallic layers.
-            bool wallBaked = AdoptLairSurface(root.transform, "LairWallBack");
+            // The painted backdrop (Patrick's call, 2026-12-04:
+            // "draw the walls, like a painting/mat") outranks
+            // the baked wall terrain — when the painting is
+            // installed, the facade IS the painting.
+            var backdropTex = Resources.Load<Texture2D>("Textures/LairWallBackdrop");
+            bool wallPainted = backdropTex != null;
+            if (wallPainted) BuildWallBackdrop(root.transform, backdropTex);
+            bool wallBaked = !wallPainted && AdoptLairSurface(root.transform, "LairWallBack");
             bool ceilingBaked = AdoptLairSurface(root.transform, "LairCeiling");
 
             // Floor skirt: a dark slab under the whole chamber
@@ -778,7 +785,7 @@ namespace LunarDominion.UI
             // wall-pass relief boxes after them) is skipped
             // when the baked wall terrain is adopted — the
             // terrain draws those structures itself.
-            if (!wallBaked)
+            if (!wallBaked && !wallPainted)
             {
             ChamberBox(root.transform, "FacadeLeft",
                 new Vector3(-19f, 11f, 23f), new Vector3(20f, 22f, 1.6f), panelMat);
@@ -1018,6 +1025,32 @@ namespace LunarDominion.UI
             fill.range = 58f;
 
             return root;
+        }
+
+        // The painted wall backdrop: a single unlit quad at
+        // the facade plane carrying the hall painting (dark
+        // ornate architecture, amber windows, crystal
+        // clusters, the ceiling ring — all in the paint). The
+        // quad is turned to face the room; the painting is
+        // symmetrical, so the mirror is invisible. The 3D
+        // floor, pylons, crystals and side walls stay in
+        // front of it and keep the depth. Slightly dimmed so
+        // the mech pops against it.
+        private static void BuildWallBackdrop(Transform parent, Texture2D tex)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "LairWallBackdrop";
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 14.8f, 23.6f);
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            go.transform.localScale = new Vector3(68f, 31f, 1f);
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_BaseColor"))
+                mat.SetColor("_BaseColor", new Color(0.92f, 0.95f, 1.0f, 1f));
+            go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
         // Adopt a baked scene surface (wall / ceiling) into
