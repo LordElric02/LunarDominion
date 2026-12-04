@@ -18,9 +18,18 @@
 #
 # Look: light steel-blue powered armour (1024 panel texture) with
 # cyan-blue accents — her colour chip in the UI is (0.25, 0.65,
-# 1.0) — a glowing cyan visor slit and chest bar, dark under-suit
-# at the joints, a pulse rifle with a cyan power cell, backpack
-# canisters, a commander crest fin + comm antenna on the helmet.
+# 1.0) — a glowing cyan chest bar, dark under-suit at the joints,
+# a pulse rifle with a cyan power cell, backpack canisters.
+#
+# FACE REWORK (2026-12-04, Patrick's direction — faces and body
+# types based on the character portraits, no visors): the helmet
+# is gone. Reyes wears the armour's high collar ring with a bare
+# head built to her portrait — warm tan skin, dark brown hair in
+# a ponytail, comm ear pods kept. Face features are simple
+# geometry (eyes, brows, nose, mouth) in flat materials, so they
+# need no atlas painting. Body slimmed slightly vs the shared
+# rig (chest/pelvis width) — she is the medium build the other
+# heroes now diverge from.
 #
 # Textures: 2 PNGs via the v5 numpy pipeline — pure-Python zlib
 # PNG encoder (never Blender image.save()), Lightmap Pack UVs.
@@ -58,6 +67,10 @@ DARK_SUIT = (0.13, 0.15, 0.19)    # under-suit / joints
 CHROME = (0.62, 0.65, 0.70)
 VISOR = (0.02, 0.04, 0.07)        # dark glossy visor base
 GLOW = (0.20, 0.72, 1.00)         # saturated cyan-blue glow
+SKIN = (0.62, 0.38, 0.24)         # warm tan (portrait)
+HAIR = (0.10, 0.06, 0.04)         # dark brown (portrait ponytail)
+LIPS = (0.40, 0.18, 0.15)         # muted mouth tone
+EYE = (0.04, 0.02, 0.015)         # near-black brown
 
 MAX_HEIGHT = 3.35
 
@@ -163,6 +176,10 @@ def build():
     dark = make_material("ReyesDark", DARK_SUIT, metallic=0.2, roughness=0.7)
     chrome = make_material("ReyesChrome", CHROME, metallic=1.0, roughness=0.2)
     visor = make_material("ReyesVisor", VISOR, metallic=0.9, roughness=0.15)
+    skin = make_material("ReyesSkin", SKIN, metallic=0.0, roughness=0.62)
+    hair = make_material("ReyesHair", HAIR, metallic=0.05, roughness=0.85)
+    lips = make_material("ReyesLips", LIPS, metallic=0.0, roughness=0.7)
+    eye = make_material("ReyesEye", EYE, metallic=0.1, roughness=0.35)
 
     objects = []
     meshes = []
@@ -243,16 +260,19 @@ def build():
             (0.05, 0.10, 0.045), accent), knee[side])
 
     # ================= Pelvis =================
-    P(B("Reyes_Belt", (0.0, 0.0, 1.52), 0.0, (0.20, 0.30, 0.10), dark), hips)
-    P(B("Reyes_Pelvis", (0.0, 0.0, 1.62), 0.0, (0.21, 0.30, 0.10), armor), hips)
+    P(B("Reyes_Belt", (0.0, 0.0, 1.52), 0.0, (0.20, 0.28, 0.10), dark), hips)
+    P(B("Reyes_Pelvis", (0.0, 0.0, 1.62), 0.0, (0.21, 0.28, 0.10), armor), hips)
     P(B("Reyes_BuckleGlow", (0.21, 0.0, 1.54), 0.0, (0.015, 0.07, 0.035), glow), hips)
 
     # ================= Torso =================
     P(B("Reyes_Abdomen", (0.0, 0.0, 1.76), 0.0, (0.18, 0.26, 0.09), dark), torso)
-    P(B("Reyes_Chest", (0.0, 0.0, 2.07), 0.0, (0.23, 0.32, 0.29), armor), torso)
+    P(B("Reyes_Chest", (0.0, 0.0, 2.07), 0.0, (0.23, 0.30, 0.29), armor), torso)
     P(B("Reyes_ChestPlate", (0.235, 0.0, 2.12), 0.0, (0.02, 0.20, 0.17), accent), torso)
     P(B("Reyes_ChestGlow", (0.26, 0.0, 2.22), 0.0, (0.012, 0.13, 0.025), glow), torso)
     P(C("Reyes_Neck", 12, 0.10, 0.20, 2.46, dark), torso)
+    # The portrait's high collar ring, worn open with a bare head.
+    P(C("Reyes_Collar", 16, 0.165, 0.17, 2.50, armor), torso)
+    P(C("Reyes_CollarGlow", 16, 0.168, 0.022, 2.575, glow), torso)
     # Backpack + canisters.
     P(B("Reyes_Pack", (-0.32, 0.0, 2.06), 0.0, (0.15, 0.25, 0.29), dark), torso)
     for s in (1.0, -1.0):
@@ -286,19 +306,32 @@ def build():
     P(B("Reyes_RifleStock", (0.26, -0.46, 1.52), 0.0, (0.05, 0.05, 0.10), dark), rifle)
     P(B("Reyes_RifleSight", (0.30, -0.46, 2.10), 0.0, (0.03, 0.02, 0.045), dark), rifle)
 
-    # ================= Head / helmet =================
-    P(S("Reyes_Helmet", 16, 12, 0.225, (0.01, 0.0, 2.83), armor,
-        scale=(1.05, 0.95, 1.12)), head_e)
-    P(B("Reyes_Visor", (0.20, 0.0, 2.83), 0.0, (0.035, 0.135, 0.075), visor), head_e)
-    P(B("Reyes_VisorGlow", (0.235, 0.0, 2.85), 0.0, (0.012, 0.105, 0.018), glow), head_e)
-    P(B("Reyes_Jaw", (0.13, 0.0, 2.64), 0.0, (0.08, 0.13, 0.075), armor), head_e)
-    P(B("Reyes_Crest", (-0.03, 0.0, 3.13), 0.0, (0.17, 0.02, 0.065), accent), head_e)
+    # ================= Head — bare face (2026-12-04 rework) =====
+    # Built to the portrait: warm tan skin, dark hair in a
+    # ponytail, comm ear pods. Features are flat-material geometry
+    # sitting just proud of the head sphere — no atlas painting.
+    P(S("Reyes_Head", 16, 12, 0.21, (0.02, 0.0, 2.82), skin,
+        scale=(1.02, 0.92, 1.12)), head_e)
+    P(S("Reyes_FaceJaw", 12, 10, 0.15, (0.055, 0.0, 2.71), skin,
+        scale=(0.95, 0.82, 0.85)), head_e)
+    P(S("Reyes_Hair", 16, 12, 0.225, (-0.03, 0.0, 2.90), hair,
+        scale=(1.03, 0.97, 1.10)), head_e)
+    P(S("Reyes_PonytailKnot", 10, 8, 0.07, (-0.185, 0.0, 2.82), hair), head_e)
+    P(C("Reyes_Ponytail", 10, 0.052, 0.38, 2.56, hair, x=-0.225, y=0.0,
+        rotation=(0.0, 0.25, 0.0)), head_e)
+    for side, s in (("L", 1.0), ("R", -1.0)):
+        P(B("Reyes_Eye%s" % side, (0.205, s * 0.075, 2.865), 0.0,
+            (0.014, 0.028, 0.015), eye), head_e)
+        P(B("Reyes_Brow%s" % side, (0.198, s * 0.078, 2.912), 0.0,
+            (0.010, 0.034, 0.008), hair), head_e)
+    P(B("Reyes_Nose", (0.228, 0.0, 2.815), 0.0, (0.016, 0.020, 0.032), skin),
+      head_e)
+    P(B("Reyes_Mouth", (0.196, 0.0, 2.748), 0.0, (0.008, 0.030, 0.006), lips),
+      head_e)
     for s in (1.0, -1.0):
         P(C("Reyes_EarPod_%s" % ("L" if s > 0 else "R"), 12, 0.052, 0.045,
             2.86, dark, x=0.0, y=s * 0.205,
             rotation=(math.radians(90.0), 0.0, 0.0)), head_e)
-    P(C("Reyes_Antenna", 6, 0.008, 0.30, 3.06, dark, x=-0.10, y=0.15), head_e)
-    P(S("Reyes_AntennaTip", 8, 6, 0.02, (-0.10, 0.15, 3.22), glow), head_e)
 
     # ================= Parenting (meshes, joints still unposed) ==
     for obj, parent in parts.items():
@@ -590,7 +623,9 @@ def main():
     export(objects)
     report(objects)
     ok = verify(objects)
-    render_icon()
+    # Icon render skipped since 2026-12-04: the Heroes-menu
+    # portrait is the painted portrait, not a model render — do
+    # not overwrite it. render_icon() is kept for manual use.
     print("BUILD RESULT:", "OK" if ok else "FAILED")
 
 
