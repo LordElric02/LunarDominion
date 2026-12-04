@@ -740,10 +740,15 @@ namespace LunarDominion.UI
             var root = new GameObject("LairChamber");
             root.transform.SetParent(_arenaRoot.transform, false);
 
-            var panelMat = LairLitMat(new Color(0.16f, 0.20f, 0.28f), 0.55f, 0.55f, Color.black);
+            var panelMat = LairLitMat(new Color(0.24f, 0.31f, 0.43f), 0.55f, 0.60f, Color.black);
             var darkMat = LairLitMat(new Color(0.08f, 0.10f, 0.15f), 0.50f, 0.45f, Color.black);
+            var trimMat = LairLitMat(new Color(0.38f, 0.48f, 0.62f), 0.60f, 0.65f, Color.black);
             var seamMat = LairUnlitMat(new Color(0.30f, 0.75f, 1.00f));
             var seamDimMat = LairUnlitMat(new Color(0.13f, 0.36f, 0.60f));
+            var glowPanelMat = LairLitMat(new Color(0.05f, 0.12f, 0.22f), 0.0f, 0.60f,
+                new Color(0.30f, 0.65f, 1.00f));
+            var glowDimMat = LairLitMat(new Color(0.05f, 0.10f, 0.18f), 0.0f, 0.60f,
+                new Color(0.12f, 0.30f, 0.55f));
             var amberMat = LairUnlitMat(new Color(1.00f, 0.62f, 0.15f));
             var crystalMat = LairLitMat(new Color(0.35f, 0.80f, 1.00f), 0.0f, 0.90f,
                 new Color(0.22f, 0.62f, 1.00f));
@@ -777,6 +782,38 @@ namespace LunarDominion.UI
             ChamberBox(root.transform, "FacadeBandRight",
                 new Vector3(19f, 15.5f, 22.05f), new Vector3(20f, 0.4f, 0.25f), seamMat);
 
+            // WALL PASS (2026-12-04, Patrick: wall first, then
+            // lighting): relief so the facade reads as built
+            // architecture, not a black slab. Pilasters in the
+            // lighter trim stand proud at the slab joints and
+            // mid-spans; emissive panels sit on the centre
+            // slab's face in two columns, with one hero panel
+            // above the boss; dimmer panels on the side slabs;
+            // angled shoulder blocks cap the top corners.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                ChamberBox(root.transform, side < 0 ? "FacadePilasterCL" : "FacadePilasterCR",
+                    new Vector3(side * 8.6f, 12.5f, 20.9f), new Vector3(1.8f, 25f, 1.0f), trimMat);
+                ChamberBox(root.transform, side < 0 ? "FacadePilasterML" : "FacadePilasterMR",
+                    new Vector3(side * 19f, 11f, 21.8f), new Vector3(1.8f, 22f, 1.0f), trimMat);
+                ChamberBox(root.transform, side < 0 ? "FacadePilasterOL" : "FacadePilasterOR",
+                    new Vector3(side * 28.6f, 11f, 21.8f), new Vector3(1.8f, 22f, 1.0f), trimMat);
+                for (int row = 0; row < 3; row++)
+                {
+                    float py = 6.5f + row * 4.5f;
+                    if (row == 2) py = 19.8f;
+                    ChamberBox(root.transform, (side < 0 ? "FacadeGlowL" : "FacadeGlowR") + row,
+                        new Vector3(side * 5.2f, py, 21.2f), new Vector3(2.6f, 3.4f, 0.3f), glowPanelMat);
+                }
+                ChamberBox(root.transform, side < 0 ? "FacadeGlowDimL" : "FacadeGlowDimR",
+                    new Vector3(side * 19f, 8.5f, 22.1f), new Vector3(4.5f, 6f, 0.3f), glowDimMat);
+                var shoulder = ChamberBox(root.transform, side < 0 ? "ShoulderBlockL" : "ShoulderBlockR",
+                    new Vector3(side * 24f, 24.5f, 22.6f), new Vector3(10f, 3.2f, 1.7f), trimMat);
+                shoulder.transform.localRotation = Quaternion.Euler(0f, 0f, -side * 35f);
+            }
+            ChamberBox(root.transform, "FacadeHeroPanel",
+                new Vector3(0f, 20.5f, 21.2f), new Vector3(5.5f, 4.5f, 0.3f), glowPanelMat);
+
             // Upper tier: stepped back and darker, so the
             // facade's top fades into the dark instead of
             // ending in a hard edge.
@@ -789,6 +826,19 @@ namespace LunarDominion.UI
             // ambience's ceiling shafts a surface to fall from.
             ChamberBox(root.transform, "ChamberCeiling",
                 new Vector3(0f, 38f, -1f), new Vector3(62f, 1.5f, 58f), darkMat);
+
+            // Ceiling structure (wall pass): cross beams under
+            // the slab and a dim glow spine down the centre, so
+            // the top of the frame has architecture when the
+            // camera tilts up the walls.
+            float[] beamZ = { -16f, -2f, 12f, 24f };
+            for (int b = 0; b < beamZ.Length; b++)
+            {
+                ChamberBox(root.transform, "CeilingBeam" + b,
+                    new Vector3(0f, 36.6f, beamZ[b]), new Vector3(58f, 1.6f, 2.2f), darkMat);
+            }
+            ChamberBox(root.transform, "CeilingSpine",
+                new Vector3(0f, 37.1f, 0f), new Vector3(1.2f, 0.3f, 56f), seamDimMat);
 
             // Side walls: three panel segments per side,
             // stepping inward toward the back — buttresses, not
@@ -803,6 +853,14 @@ namespace LunarDominion.UI
                     ChamberBox(root.transform, (side < 0 ? "WallL" : "WallR") + i,
                         new Vector3(side * segX[i], 12f, segZ[i]),
                         new Vector3(1.6f, 24f, 17f), panelMat);
+                    // Horizontal seam strips on the inner face
+                    // (wall pass): a panel grid, not one line.
+                    for (int strip = 0; strip < 2; strip++)
+                    {
+                        ChamberBox(root.transform, (side < 0 ? "WallStripL" : "WallStripR") + i + "_" + strip,
+                            new Vector3(side * (segX[i] - 0.93f), strip == 0 ? 7.5f : 17f, segZ[i]),
+                            new Vector3(0.25f, 0.35f, 16.6f), seamDimMat);
+                    }
                 }
                 for (int j = 0; j < 2; j++)
                 {
@@ -873,8 +931,8 @@ namespace LunarDominion.UI
             // Crystal clusters at the wall bases (Crystal_XX
             // roots: the ambience lights the clusters cyan and
             // that light pools on the metallic floor there).
-            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 6, 101, shardMesh, crystalMat);
-            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 6, 202, shardMesh, crystalMat);
+            AddCrystalCluster(root.transform, "Crystal_01", new Vector3(-16.5f, 0f, 21.0f), 8, 101, shardMesh, crystalMat, 1.6f);
+            AddCrystalCluster(root.transform, "Crystal_02", new Vector3(16.5f, 0f, 21.0f), 8, 202, shardMesh, crystalMat, 1.6f);
             AddCrystalCluster(root.transform, "Crystal_03", new Vector3(-25.3f, 0f, 8f), 5, 303, shardMesh, crystalMat);
             AddCrystalCluster(root.transform, "Crystal_04", new Vector3(25.3f, 0f, 8f), 5, 404, shardMesh, crystalMat);
             AddCrystalCluster(root.transform, "Crystal_05", new Vector3(-24.0f, 0f, -14f), 4, 505, shardMesh, crystalMat);
@@ -929,7 +987,8 @@ namespace LunarDominion.UI
         }
 
         private static void AddCrystalCluster(Transform parent, string name,
-            Vector3 pos, int shards, int seed, Mesh shardMesh, Material mat)
+            Vector3 pos, int shards, int seed, Mesh shardMesh, Material mat,
+            float scale = 1f)
         {
             var cluster = new GameObject(name);
             cluster.transform.SetParent(parent, false);
@@ -939,8 +998,8 @@ namespace LunarDominion.UI
                 float a = (i / (float)shards) * Mathf.PI * 2f
                         + ChamberRand(seed + i * 3) * 0.7f;
                 float tilt = 8f + ChamberRand(seed + i * 3 + 1) * 20f;
-                float h = 2.0f + ChamberRand(seed + i * 3 + 2) * 2.4f;
-                float r = i == 0 ? 0f : 0.5f + ChamberRand(seed + i * 7) * 0.7f;
+                float h = (2.0f + ChamberRand(seed + i * 3 + 2) * 2.4f) * scale;
+                float r = i == 0 ? 0f : (0.5f + ChamberRand(seed + i * 7) * 0.7f) * scale;
                 var shard = new GameObject("Shard");
                 shard.transform.SetParent(cluster.transform, false);
                 shard.transform.localPosition = new Vector3(
@@ -950,8 +1009,11 @@ namespace LunarDominion.UI
                 shard.transform.localRotation = Quaternion.Euler(
                     Mathf.Sin(a) * tilt, 0f, -Mathf.Cos(a) * tilt);
                 // The shard mesh spans y -1..1: scale y by h/2
-                // gives a shard h tall.
-                shard.transform.localScale = new Vector3(0.55f, h * 0.5f, 0.55f);
+                // gives a shard h tall. Girth grows with the
+                // square root of the cluster scale so the big
+                // facade shards read massive, not skinny.
+                float girth = 0.55f * Mathf.Sqrt(scale);
+                shard.transform.localScale = new Vector3(girth, h * 0.5f, girth);
                 var filter = shard.AddComponent<MeshFilter>();
                 filter.sharedMesh = shardMesh;
                 var renderer = shard.AddComponent<MeshRenderer>();
