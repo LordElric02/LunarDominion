@@ -1058,8 +1058,22 @@ namespace LunarDominion.UI
         // dimmed so the mech pops against them.
         private static void BuildWallBackdrop(Transform parent, Texture2D tex)
         {
-            BuildBackdropQuad(parent, "LairWallBackdrop", tex,
+            var go = BuildBackdropQuad(parent, "LairWallBackdrop", tex,
                 new Vector3(0f, 16.5f, 23.6f), Vector3.zero, new Vector3(92f, 40f, 1f));
+            // Crop into the painting's central band (Patrick,
+            // 2026-12-04: the full image "shows the entire
+            // scene"): the painting's own floor strip and
+            // ceiling ring fall outside the sampled region,
+            // so the quad reads as the room's back wall
+            // continuing past the frame, not a framed
+            // picture — and the painted pillars grow to
+            // tower over the mech, like the reference.
+            var rend = go.GetComponent<Renderer>();
+            if (rend != null && rend.sharedMaterial != null)
+            {
+                rend.sharedMaterial.SetTextureScale("_BaseMap", new Vector2(0.80f, 0.74f));
+                rend.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0.10f, 0.06f));
+            }
         }
 
         private static void BuildSideBackdrops(Transform parent, Texture2D tex)
@@ -1076,7 +1090,7 @@ namespace LunarDominion.UI
                 new Vector3(0f, 35.5f, -2f), new Vector3(90f, 0f, 0f), new Vector3(64f, 60f, 1f));
         }
 
-        private static void BuildBackdropQuad(Transform parent, string name, Texture2D tex,
+        private static GameObject BuildBackdropQuad(Transform parent, string name, Texture2D tex,
             Vector3 pos, Vector3 euler, Vector3 scale)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -1101,6 +1115,7 @@ namespace LunarDominion.UI
             if (mat.HasProperty("_BaseColor"))
                 mat.SetColor("_BaseColor", new Color(0.92f, 0.95f, 1.0f, 1f));
             go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
         }
 
         // Adopt a baked scene surface (wall / ceiling) into
