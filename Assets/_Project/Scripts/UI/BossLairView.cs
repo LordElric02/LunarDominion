@@ -756,6 +756,15 @@ namespace LunarDominion.UI
                 new Color(1.00f, 0.62f, 0.12f));
             var shardMesh = CrystalShardMesh();
 
+            // Baked wall / ceiling terrains (Lair Terrain menu
+            // steps 3-4) are adopted like the floor: a scene
+            // surface with valid data replaces the generated
+            // slabs below — its heightfield draws the facade
+            // structures (ribs, panels, arch / coffers) and it
+            // paints with the floor's metallic layers.
+            bool wallBaked = AdoptLairSurface(root.transform, "LairWallBack");
+            bool ceilingBaked = AdoptLairSurface(root.transform, "LairCeiling");
+
             // Floor skirt: a dark slab under the whole chamber
             // so the ground beyond the terrain patch (x +-28,
             // z -24..+20) never shows void.
@@ -764,7 +773,13 @@ namespace LunarDominion.UI
 
             // Back facade (z +23): side slabs + a taller centre
             // slab stepped forward, glow seams on the centre
-            // slab's edges, a light band across each slab.
+            // slab's edges, a light band across each slab. The
+            // whole generated facade (slabs, seams, and the
+            // wall-pass relief boxes after them) is skipped
+            // when the baked wall terrain is adopted — the
+            // terrain draws those structures itself.
+            if (!wallBaked)
+            {
             ChamberBox(root.transform, "FacadeLeft",
                 new Vector3(-19f, 11f, 23f), new Vector3(20f, 22f, 1.6f), panelMat);
             ChamberBox(root.transform, "FacadeRight",
@@ -813,6 +828,7 @@ namespace LunarDominion.UI
             }
             ChamberBox(root.transform, "FacadeHeroPanel",
                 new Vector3(0f, 20.5f, 21.2f), new Vector3(5.5f, 4.5f, 0.3f), glowPanelMat);
+            }
 
             // Upper tier: stepped back and darker, so the
             // facade's top fades into the dark instead of
@@ -824,18 +840,21 @@ namespace LunarDominion.UI
 
             // Ceiling slab: mostly out of frame; gives the
             // ambience's ceiling shafts a surface to fall from.
+            // The generated ceiling slab + beams are skipped
+            // when the baked ceiling terrain is adopted (it
+            // draws its own coffered grid); the glow spine is
+            // kept either way.
+            if (!ceilingBaked)
+            {
             ChamberBox(root.transform, "ChamberCeiling",
                 new Vector3(0f, 38f, -1f), new Vector3(62f, 1.5f, 58f), darkMat);
 
-            // Ceiling structure (wall pass): cross beams under
-            // the slab and a dim glow spine down the centre, so
-            // the top of the frame has architecture when the
-            // camera tilts up the walls.
             float[] beamZ = { -16f, -2f, 12f, 24f };
             for (int b = 0; b < beamZ.Length; b++)
             {
                 ChamberBox(root.transform, "CeilingBeam" + b,
                     new Vector3(0f, 36.6f, beamZ[b]), new Vector3(58f, 1.6f, 2.2f), darkMat);
+            }
             }
             ChamberBox(root.transform, "CeilingSpine",
                 new Vector3(0f, 37.1f, 0f), new Vector3(1.2f, 0.3f, 56f), seamDimMat);
@@ -999,6 +1018,20 @@ namespace LunarDominion.UI
             fill.range = 58f;
 
             return root;
+        }
+
+        // Adopt a baked scene surface (wall / ceiling) into
+        // the chamber, mirroring the floor's adoption rule:
+        // the object must exist and carry a Terrain with data,
+        // otherwise the generated slabs stand.
+        private static bool AdoptLairSurface(Transform parent, string name)
+        {
+            var go = GameObject.Find(name);
+            if (go == null) return false;
+            var terrain = go.GetComponent<Terrain>();
+            if (terrain == null || terrain.terrainData == null) return false;
+            go.transform.SetParent(parent, true);
+            return true;
         }
 
         private static GameObject ChamberBox(Transform parent, string name,
