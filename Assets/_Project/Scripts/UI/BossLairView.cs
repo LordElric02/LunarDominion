@@ -1162,6 +1162,84 @@ namespace LunarDominion.UI
             go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
+        private static List<GameObject> _crystalKit;
+
+        // The kit crystal models (SM_Crystal_Type1..6, in
+        // Resources/Models). Whichever types are present are
+        // used; an empty list keeps the shard-mesh fallback.
+        private static List<GameObject> CrystalKitPrefabs()
+        {
+            if (_crystalKit != null) return _crystalKit;
+            _crystalKit = new List<GameObject>();
+            for (int t = 1; t <= 6; t++)
+            {
+                var prefab = Resources.Load<GameObject>("Models/SM_Crystal_Type" + t);
+                if (prefab != null) _crystalKit.Add(prefab);
+            }
+            return _crystalKit;
+        }
+
+        private static Material _crystalKitMat;
+
+        // The kit's blue crystal material, built from its
+        // own texture set in Resources/Textures/Crystals
+        // (BaseColor confirmed; Normal used when present),
+        // with a soft cyan emission so the clusters glow
+        // like the shard crystals they replace.
+        private static Material CrystalKitMaterial()
+        {
+            if (_crystalKitMat != null) return _crystalKitMat;
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var baseTex = Resources.Load<Texture2D>("Textures/Crystals/Crystals_Blue_BaseColor");
+            if (baseTex != null && mat.HasProperty("_BaseMap"))
+                mat.SetTexture("_BaseMap", baseTex);
+            if (mat.HasProperty("_BaseColor"))
+                mat.SetColor("_BaseColor", new Color(0.85f, 0.92f, 1.0f));
+            var nrm = Resources.Load<Texture2D>("Textures/Crystals/Crystals_Blue_Normal");
+            if (nrm != null && mat.HasProperty("_BumpMap"))
+            {
+                mat.SetTexture("_BumpMap", nrm);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.05f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.55f);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", new Color(0.10f, 0.30f, 0.55f));
+                mat.EnableKeyword("_EMISSION");
+            }
+            _crystalKitMat = mat;
+            return mat;
+        }
+
+        // Uniform-scale an instantiated kit crystal so its
+        // bounds stand targetH tall, base resting at the
+        // cluster's floor (the arena floor is world y 0).
+        private static void FitCrystalHeight(GameObject inst, float targetH)
+        {
+            Bounds b = default(Bounds);
+            bool any = false;
+            foreach (var rend in inst.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { b = rend.bounds; any = true; }
+                else b.Encapsulate(rend.bounds);
+            }
+            if (!any || b.size.y < 0.001f) return;
+            inst.transform.localScale *= targetH / b.size.y;
+
+            Bounds b2 = default(Bounds);
+            any = false;
+            foreach (var rend in inst.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { b2 = rend.bounds; any = true; }
+                else b2.Encapsulate(rend.bounds);
+            }
+            if (!any) return;
+            var p = inst.transform.localPosition;
+            p.y -= b2.min.y;
+            inst.transform.localPosition = p;
+        }
+
         private static void AddCrystalCluster(Transform parent, string name,
             Vector3 pos, int shards, int seed, Mesh shardMesh, Material mat,
             float scale = 1f)
@@ -1169,6 +1247,43 @@ namespace LunarDominion.UI
             var cluster = new GameObject(name);
             cluster.transform.SetParent(parent, false);
             cluster.transform.localPosition = pos;
+
+            // Kit crystals (Patrick, 2026-12-04): clusters
+            // are built from MIXED kit types at varied yaw
+            // and size — no two clusters alike, which the
+            // painted crystals could never do. The cluster
+            // root keeps its Crystal_XX name, so the
+            // ambience's crystal lights keep working.
+            var kit = CrystalKitPrefabs();
+            if (kit.Count > 0)
+            {
+                var kitMat = CrystalKitMaterial();
+                int pieces = Mathf.Max(3, shards / 2);
+                for (int i = 0; i < pieces; i++)
+                {
+                    var inst = UnityEngine.Object.Instantiate(kit[(seed + i * 2) % kit.Count]);
+                    inst.name = "KitCrystal";
+                    inst.transform.SetParent(cluster.transform, false);
+                    float a = (i / (float)pieces) * Mathf.PI * 2f
+                            + ChamberRand(seed + i * 3) * 0.7f;
+                    float r = i == 0 ? 0f : (0.5f + ChamberRand(seed + i * 7) * 0.7f) * scale;
+                    float targetH = (2.0f + ChamberRand(seed + i * 3 + 2) * 2.4f) * scale;
+                    inst.transform.localPosition = new Vector3(
+                        Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                    inst.transform.localRotation = Quaternion.Euler(
+                        0f, ChamberRand(seed + i * 5) * 360f, 0f);
+                    FitCrystalHeight(inst, targetH);
+                    if (kitMat != null)
+                    {
+                        foreach (var rend in inst.GetComponentsInChildren<Renderer>())
+                            rend.sharedMaterial = kitMat;
+                    }
+                    foreach (var col in inst.GetComponentsInChildren<Collider>())
+                        UnityEngine.Object.Destroy(col);
+                }
+                return;
+            }
+
             for (int i = 0; i < shards; i++)
             {
                 float a = (i / (float)shards) * Mathf.PI * 2f
