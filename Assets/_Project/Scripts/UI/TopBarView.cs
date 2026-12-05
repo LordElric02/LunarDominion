@@ -5,6 +5,7 @@ using LunarDominion.Accounts;
 using LunarDominion.Core;
 using LunarDominion.Progression;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace LunarDominion.UI
@@ -29,9 +30,6 @@ namespace LunarDominion.UI
         private readonly List<Button> _plusButtons = new List<Button>();
         private GameObject _tooltip;
         private Text _tooltipText;
-        private readonly List<RectTransform> _hoverRects = new List<RectTransform>();
-        private readonly List<string> _hoverNames = new List<string>();
-        private int _hoverIndex = -1;
         private Button _inboxButton;
         private Button _shopButton;
         private GameObject _inboxBadge;
@@ -182,8 +180,9 @@ namespace LunarDominion.UI
             // Storefront icon (Patrick's pick, 2026-11-30)
             // replaces the SHOP text when installed.
             AddButtonIcon(_shopButton, "Textures/ShopIcon");
-            _hoverRects.Add(shopRt);
-            _hoverNames.Add("Shop");
+            var shopFwd = _shopButton.gameObject.AddComponent<HoverForwarder>();
+            shopFwd.OnEnter = () => ShowTip("Shop", shopRt);
+            shopFwd.OnExit = HideTip;
             // Inbox button, right of the shop button (Patrick
             // 2026-11-15). The label carries the unread count when
             // there is one; Refresh keeps it current.
@@ -200,8 +199,9 @@ namespace LunarDominion.UI
             // installed; the unread count moves to a red
             // disc badge on the button's top-right corner.
             _inboxHasIcon = AddButtonIcon(_inboxButton, "Textures/InboxIcon");
-            _hoverRects.Add(inboxRt);
-            _hoverNames.Add("Inbox");
+            var inboxFwd = _inboxButton.gameObject.AddComponent<HoverForwarder>();
+            inboxFwd.OnEnter = () => ShowTip("Inbox", inboxRt);
+            inboxFwd.OnExit = HideTip;
             if (_inboxHasIcon)
             {
                 _inboxBadge = new GameObject("InboxBadge");
@@ -296,10 +296,20 @@ namespace LunarDominion.UI
                 new Vector2(anchors.x, anchors.y),
                 new Vector2(anchors.width, anchors.height),
                 Vector2.zero, Vector2.zero);
+            // The plate raycasts so it can take pointer-
+            // enter/exit for the hover name (the first
+            // version polled RectangleContainsScreenPoint
+            // from Update and never fired in Play — the
+            // EventSystem route is the one the buttons
+            // already prove). Cost: a drag starting on a
+            // chip no longer pans the base; the buttons
+            // already behave that way.
             var plateImg = plate.GetComponent<Image>();
-            if (plateImg != null) plateImg.raycastTarget = false;
-            _hoverRects.Add(plate.GetComponent<RectTransform>());
-            _hoverNames.Add(hoverName);
+            if (plateImg != null) plateImg.raycastTarget = true;
+            var plateRt = plate.GetComponent<RectTransform>();
+            var fwd = plate.AddComponent<HoverForwarder>();
+            fwd.OnEnter = () => ShowTip(hoverName, plateRt);
+            fwd.OnExit = HideTip;
 
             hasIcon = false;
             var tex = Resources.Load<Texture2D>(iconPath);
@@ -356,44 +366,46 @@ namespace LunarDominion.UI
 
         // Hover names (Patrick 2026-12-04): the chips show
         // icons + numbers, so the resource NAME appears in
-        // a tag under the bar while the mouse is over the
+        // a tag under the bar while the pointer is over the
         // chip (the Shop / Inbox buttons are targets too).
-        // Driven from the mouse position each frame — no
-        // raycast blockers, so drags starting on the bar
-        // still reach the scene. Mouse only: touch devices
-        // simply never trigger it.
-        private void Update()
+        // v1 polled the mouse rect from Update and never
+        // fired in Play; v2 uses pointer enter/exit events
+        // forwarded from the plates and buttons.
+        private void ShowTip(string name, RectTransform target)
         {
-            if (_tooltip == null || !Input.mousePresent) return;
-            int hit = -1;
-            Vector3 mouse = Input.mousePosition;
-            for (int i = 0; i < _hoverRects.Count; i++)
-            {
-                var rt = _hoverRects[i];
-                if (rt != null && rt.gameObject.activeInHierarchy &&
-                    RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, null))
-                {
-                    hit = i;
-                    break;
-                }
-            }
-            if (hit == _hoverIndex) return;
-            _hoverIndex = hit;
-            if (hit < 0)
-            {
-                _tooltip.SetActive(false);
-                return;
-            }
-            var target = _hoverRects[hit];
-            _tooltipText.text = _hoverNames[hit];
+            if (_tooltip == null || target == null) return;
+            _tooltipText.text = name;
             float cx = (target.anchorMin.x + target.anchorMax.x) * 0.5f;
-            float w = _hoverNames[hit].Length * 0.0075f + 0.025f;
+            float w = name.Length * 0.0075f + 0.025f;
             var trt = _tooltip.GetComponent<RectTransform>();
             trt.anchorMin = new Vector2(cx - w * 0.5f, -0.54f);
             trt.anchorMax = new Vector2(cx + w * 0.5f, -0.08f);
             trt.offsetMin = Vector2.zero;
             trt.offsetMax = Vector2.zero;
             _tooltip.SetActive(true);
+        }
+
+        private void HideTip()
+        {
+            if (_tooltip != null) _tooltip.SetActive(false);
+        }
+
+        // Pointer enter/exit forwarded to the view (the
+        // plates and buttons call ShowTip / HideTip).
+        private class HoverForwarder : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            public Action OnEnter;
+            public Action OnExit;
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                OnEnter?.Invoke();
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                OnExit?.Invoke();
+            }
         }
 
         private static string Fmt(int v)
