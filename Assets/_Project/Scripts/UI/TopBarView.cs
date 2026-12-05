@@ -137,14 +137,17 @@ namespace LunarDominion.UI
             _heliumText = UIHelpers.LabelInRect(bar, "Helium", "", 30,
                 UIHelpers.Hex("#5AD1E6"), new Rect(0.615f, 0.05f, 0.8025f, 0.95f), TextAnchor.MiddleCenter);
             _energyText = UIHelpers.LabelInRect(bar, "Energy", "", 30,
-                UIHelpers.Hex("#FFD166"), new Rect(0.8025f, 0.05f, 0.845f, 0.95f), TextAnchor.MiddleCenter);
+                UIHelpers.Hex("#FFD166"), new Rect(0.8025f, 0.05f, 0.8725f, 0.95f), TextAnchor.MiddleCenter);
             // Shop button, right of the energy chip (2026-11-30);
             // the energy chip gave up its right edge for it.
+            // Square since 2026-12-04 (Patrick's icon-with-
+            // badge reference): side = the buttons' height,
+            // 0.72 x 140 = 100.8 units = 0.0525 of the bar.
             _shopButton = UIHelpers.Button(bar, "Shop", "SHOP", 22,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var shopRt = _shopButton.GetComponent<RectTransform>();
-            shopRt.anchorMin = new Vector2(0.85f, 0.14f);
-            shopRt.anchorMax = new Vector2(0.9175f, 0.86f);
+            shopRt.anchorMin = new Vector2(0.88f, 0.14f);
+            shopRt.anchorMax = new Vector2(0.9325f, 0.86f);
             shopRt.offsetMin = Vector2.zero;
             shopRt.offsetMax = Vector2.zero;
             _shopButton.onClick.AddListener(() => OnShopClicked?.Invoke());
@@ -157,7 +160,7 @@ namespace LunarDominion.UI
             _inboxButton = UIHelpers.Button(bar, "Inbox", "INBOX", 22,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var inboxRt = _inboxButton.GetComponent<RectTransform>();
-            inboxRt.anchorMin = new Vector2(0.9225f, 0.14f);
+            inboxRt.anchorMin = new Vector2(0.9375f, 0.14f);
             inboxRt.anchorMax = new Vector2(0.99f, 0.86f);
             inboxRt.offsetMin = Vector2.zero;
             inboxRt.offsetMax = Vector2.zero;
@@ -200,18 +203,21 @@ namespace LunarDominion.UI
             var iconGo = new GameObject("Icon");
             iconGo.transform.SetParent(button.transform, false);
             var rt = iconGo.AddComponent<RectTransform>();
-            // Fill the whole button (Patrick 2026-11-30):
-            // the art's subject sits in its central band
-            // (measured: middle ~42% vertically), so the
-            // image samples that band — the glyph fills
-            // the wide button without stretching.
-            rt.anchorMin = new Vector2(0.015f, 0.03f);
-            rt.anchorMax = new Vector2(0.985f, 0.97f);
+            // Fill the whole button. The 2026-12-04 icon
+            // art is a full-frame button (blue rounded
+            // square, transparent corners, glyph centred),
+            // so the image samples the FULL frame — the
+            // old central-band crop was tuned for the
+            // previous wide art and would clip the glyph.
+            // The buttons are square now (100.8 x 100.8
+            // units), so the square art is undistorted.
+            rt.anchorMin = new Vector2(0.02f, 0.02f);
+            rt.anchorMax = new Vector2(0.98f, 0.98f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var img = iconGo.AddComponent<RawImage>();
             img.texture = tex;
-            img.uvRect = new Rect(0.04f, 0.29f, 0.92f, 0.42f);
+            img.uvRect = new Rect(0f, 0f, 1f, 1f);
             img.raycastTarget = false;
             var label = button.GetComponentInChildren<Text>();
             if (label != null) label.text = "";
