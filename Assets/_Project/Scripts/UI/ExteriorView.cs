@@ -1078,12 +1078,16 @@ namespace LunarDominion.UI
             // Patrick's direction: the original caps (draw to 900,
             // billboard from 120, 250 full meshes) made whole
             // patches of flora pop out while flying/panning the
-            // map at height. Now trees draw to 2400 (into the fog
-            // band), billboard from 250, and up to 500 render as
-            // full meshes; the S24 Ultra perf re-check with these
-            // numbers is still owed (Phase 6 passed on the old
-            // caps).
-            terrain.treeDistance = 2400f;
+            // map at height. Raised again 2026-12-04 (Patrick's
+            // lair-glide video: trees still vanished mid-glide
+            // while the rocks — plain meshes with no distance
+            // cap — stayed): the world is 3360 x 2880, diagonal
+            // ~4,425, so trees now draw to 4500 and never cull
+            // inside the world; billboard from 250 and the
+            // 500 full-mesh cap are unchanged. The S24 Ultra
+            // perf re-check is still owed (Phase 6 passed on
+            // the original caps).
+            terrain.treeDistance = 4500f;
             terrain.treeBillboardDistance = 250f;
             terrain.treeMaximumFullLODCount = 500;
             var terrainMat = Resources.Load<Material>(TerrainMaterialPath);
