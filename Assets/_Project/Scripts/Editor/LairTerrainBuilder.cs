@@ -32,7 +32,7 @@ namespace LunarDominion.Editor
         private const float PatchX = 56f;
         private const float PatchZ = 44f;
         private const float PatchY = 6f;
-        private const int HeightmapResolution = 129;
+        private const int HeightmapResolution = 257;
         private const int AlphamapResolution = 128;
 
         // Resources/Terrain/, alongside the base terrain's assets.
@@ -93,7 +93,7 @@ namespace LunarDominion.Editor
                         h = t * (2.3f + Noise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
                     float groove = SigilGroove(lx, lz);
-                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.10f);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.22f);
                     heights[j, i] = Mathf.Clamp01(h / PatchY);
                 }
             }
@@ -117,7 +117,7 @@ namespace LunarDominion.Editor
                                        + (lz / 16f) * (lz / 16f));
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
                     float groove = SigilGroove(lx, lz);
-                    if (groove > 0f) basalt *= 1f - 0.8f * groove;
+                    if (groove > 0f) basalt *= 1f - groove;
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -585,15 +585,15 @@ namespace LunarDominion.Editor
             float g = 0f;
             float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
             float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.60f));
             if (dBoss > 7f)
-                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.45f));
+                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.60f));
             if (z > -5f && z < 10f)
             {
-                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.45f))
+                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.60f))
                     * Mathf.Clamp01((z + 5f) / 0.8f)
                     * Mathf.Clamp01((10f - z) / 0.8f));
             }

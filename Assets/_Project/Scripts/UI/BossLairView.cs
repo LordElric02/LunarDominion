@@ -1426,7 +1426,7 @@ namespace LunarDominion.UI
 
             const float patchX = 56f, patchZ = 44f, patchY = 6f;
             var data = new TerrainData();
-            data.heightmapResolution = 129;
+            data.heightmapResolution = 257;
             data.size = new Vector3(patchX, patchY, patchZ);
 
             // Heights are [z, x], normalized 0..1. The flat zone
@@ -1450,7 +1450,7 @@ namespace LunarDominion.UI
                         h = t * (2.3f + LairNoise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
                     float groove = LairSigilGroove(lx, lz);
-                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.10f);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.22f);
                     heights[j, i] = Mathf.Clamp01(h / patchY);
                 }
             }
@@ -1478,7 +1478,7 @@ namespace LunarDominion.UI
                                        + (lz / 16f) * (lz / 16f));
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
                     float groove = LairSigilGroove(lx, lz);
-                    if (groove > 0f) basalt *= 1f - 0.8f * groove;
+                    if (groove > 0f) basalt *= 1f - groove;
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -1556,15 +1556,15 @@ namespace LunarDominion.UI
             float g = 0f;
             float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
             float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.60f));
             if (dBoss > 7f)
-                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.45f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.45f));
+                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.60f));
             if (z > -5f && z < 10f)
             {
-                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.45f))
+                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.60f))
                     * Mathf.Clamp01((z + 5f) / 0.8f)
                     * Mathf.Clamp01((10f - z) / 0.8f));
             }
@@ -3631,17 +3631,17 @@ namespace LunarDominion.UI
             // the detail still lives in the Heroes screen.
             // Enlarged 2026-12-04 (Patrick, with a Raid-style
             // reference: "make the hero portraits larger,
-            // they're too small"): the row grows from
-            // 0.225 x 0.150 to 0.375 x 0.240 of the screen —
-            // each card goes from ~98x134 to ~167x243 px at
-            // 1080p. The fan's leftmost button sits at
-            // x ~0.755, so the wider row stays clear of it,
-            // and the log's band is higher than 0.24.
+            // they're too small"): each card ~167x243 px at
+            // 1080p. Moved the same day (Patrick): the row
+            // now sits UPPER RIGHT, under and right of the
+            // boss intent icons (x 0.625-0.985, y
+            // 0.615-0.845) — clear of the action fan below
+            // it (fan tops out around y 0.52).
             var portraits = new GameObject("TurnPortraits");
             portraits.transform.SetParent(_turnHud.transform, false);
             var portraitsRt = portraits.AddComponent<RectTransform>();
-            portraitsRt.anchorMin = new Vector2(0.015f, 0.015f);
-            portraitsRt.anchorMax = new Vector2(0.375f, 0.240f);
+            portraitsRt.anchorMin = new Vector2(0.625f, 0.615f);
+            portraitsRt.anchorMax = new Vector2(0.985f, 0.845f);
             portraitsRt.offsetMin = Vector2.zero;
             portraitsRt.offsetMax = Vector2.zero;
             for (int i = 0; i < 4; i++)
@@ -3655,20 +3655,27 @@ namespace LunarDominion.UI
                 var portraitGo = new GameObject("Portrait" + i);
                 portraitGo.transform.SetParent(frame.transform, false);
                 var prt = portraitGo.AddComponent<RectTransform>();
-                prt.anchorMin = new Vector2(0.07f, 0.16f);
-                prt.anchorMax = new Vector2(0.93f, 0.93f);
+                prt.anchorMin = new Vector2(0.035f, 0.145f);
+                prt.anchorMax = new Vector2(0.965f, 0.965f);
                 prt.offsetMin = Vector2.zero;
                 prt.offsetMax = Vector2.zero;
                 var raw = portraitGo.AddComponent<RawImage>();
                 raw.raycastTarget = false;
+                // Face zoom (Patrick, 2026-12-04): the
+                // portraits are head-and-shoulders paintings;
+                // sample the face band only (UV x 0.24-0.76,
+                // y 0.30-0.98) so the faces read at card size.
+                // The frame border is halved the same day:
+                // portrait inset 7% -> 3.5% of the card.
+                raw.uvRect = new Rect(0.24f, 0.30f, 0.52f, 0.68f);
                 _portraitImages[i] = raw;
                 PlatePiece(frame.transform, "PortraitHpBg" + i,
                     new Color(0f, 0f, 0f, 0.55f),
-                    new Vector2(0.07f, 0.045f), new Vector2(0.93f, 0.13f),
+                    new Vector2(0.035f, 0.045f), new Vector2(0.965f, 0.13f),
                     Vector2.zero, Vector2.zero);
                 _portraitHpFills[i] = PlatePiece(frame.transform, "PortraitHp" + i,
                     UIHelpers.Hex("#66BB6A"),
-                    new Vector2(0.07f, 0.045f), new Vector2(0.93f, 0.13f),
+                    new Vector2(0.035f, 0.045f), new Vector2(0.965f, 0.13f),
                     Vector2.zero, Vector2.zero);
                 var slash = PlatePiece(frame.transform, "PortraitSlash" + i,
                     new Color(0.85f, 0.1f, 0.08f, 0.85f),
@@ -3683,11 +3690,11 @@ namespace LunarDominion.UI
                 // backing plate, carrying the hero's level.
                 PlatePiece(frame.transform, "PortraitLevelBg" + i,
                     new Color(0f, 0f, 0f, 0.55f),
-                    new Vector2(0.07f, 0.79f), new Vector2(0.70f, 0.95f),
+                    new Vector2(0.035f, 0.795f), new Vector2(0.665f, 0.955f),
                     Vector2.zero, Vector2.zero);
                 _portraitLevels[i] = UIHelpers.LabelInRect(frame.gameObject,
                     "PortraitLevel" + i, "Lv 1", 22, Color.white,
-                    new Rect(0.12f, 0.79f, 0.70f, 0.95f), TextAnchor.MiddleLeft);
+                    new Rect(0.075f, 0.795f, 0.665f, 0.955f), TextAnchor.MiddleLeft);
                 _portraitLevels[i].raycastTarget = false;
             }
 
