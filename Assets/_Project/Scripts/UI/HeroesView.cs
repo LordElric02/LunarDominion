@@ -13,8 +13,9 @@ namespace LunarDominion.UI
     /// Patrick picked Option A from the mockups): one hero large on
     /// stage with their full portrait, arrows and name dots to move
     /// through the roster, and all the details in a band below —
-    /// stat tiles, XP bar, skill chips, and either the gear line +
-    /// GEAR button (recruited) or the cost + RECRUIT button (not
+    /// stat tiles, XP bar, and either the gear line + GEAR and
+    /// SKILLS buttons (recruited) or the cost + RECRUIT and SKILLS
+    /// buttons (not
     /// recruited, gate reason included). Heroes ONLY — no regular
     /// army units. Display only: it asks RecruitmentService for
     /// status/cost/reason and shows the answer. The roster is read
@@ -85,7 +86,8 @@ namespace LunarDominion.UI
             _guideTarget = null;
             if (_tourGuidance && _controller != null && _controller.State != null)
             {
-                bool panelOpen = _gearPanel != null && _gearPanel.IsOpen;
+                bool panelOpen = (_gearPanel != null && _gearPanel.IsOpen)
+                    || (_skillsPanel != null && _skillsPanel.IsOpen);
                 if (!panelOpen)
                 {
                     var state = _controller.State;
@@ -143,7 +145,8 @@ namespace LunarDominion.UI
         private Image _xpFillImg;
         private Text _xpLabel;
         private Text _statusLine;
-        private GameObject _skillsContent;
+        private Button _skillsButton;
+        private HeroSkillsView _skillsPanel;
         private Text _actionLeftText;
         private Button _gearButton;
         private Button _recruitButton;
@@ -197,6 +200,8 @@ namespace LunarDominion.UI
             // this panel) and is closed by Hide().
             _gearPanel = new GearPanelView();
             _gearPanel.Build(canvas.gameObject, _controller, Refresh);
+            _skillsPanel = new HeroSkillsView();
+            _skillsPanel.Build(canvas.gameObject);
 
             _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "▼", 44,
                 UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
@@ -310,24 +315,16 @@ namespace LunarDominion.UI
                 new Rect(0.03f, 0.545f, 0.97f, 0.665f), TextAnchor.MiddleLeft);
             _statusLine.verticalOverflow = VerticalWrapMode.Overflow;
 
-            // Skills: caption + a content strip the chips are
-            // rebuilt into per hero.
-            var skillsCap = UIHelpers.LabelInRect(details, "SkillsCap", "SKILLS", 16, UIHelpers.Hex("#8FA3B8"),
-                new Rect(0.03f, 0.355f, 0.095f, 0.505f), TextAnchor.MiddleLeft);
-            skillsCap.verticalOverflow = VerticalWrapMode.Overflow;
-            _skillsContent = UIHelpers.Panel(details, "SkillsContent", UIHelpers.Hex("#0D2142"),
-                new Vector2(0.105f, 0.33f), new Vector2(0.97f, 0.53f), Vector2.zero, Vector2.zero);
-
             // Action row: left text (gear summary when recruited,
             // cost when not) + the GEAR or RECRUIT button.
             _actionLeftText = UIHelpers.LabelInRect(details, "ActionLeft", "", 21, UIHelpers.Hex("#C0C8D0"),
-                new Rect(0.03f, 0.05f, 0.70f, 0.31f), TextAnchor.MiddleLeft);
+                new Rect(0.03f, 0.16f, 0.685f, 0.42f), TextAnchor.MiddleLeft);
             _actionLeftText.verticalOverflow = VerticalWrapMode.Overflow;
             _gearButton = UIHelpers.Button(details, "GearButton", "GEAR", 22,
                 UIHelpers.Hex("#1D4E79"), Color.white);
             var gearRt = _gearButton.GetComponent<RectTransform>();
-            gearRt.anchorMin = new Vector2(0.72f, 0.05f);
-            gearRt.anchorMax = new Vector2(0.97f, 0.31f);
+            gearRt.anchorMin = new Vector2(0.85f, 0.16f);
+            gearRt.anchorMax = new Vector2(0.97f, 0.42f);
             gearRt.offsetMin = Vector2.zero;
             gearRt.offsetMax = Vector2.zero;
             _gearButton.onClick.AddListener(() =>
@@ -341,13 +338,29 @@ namespace LunarDominion.UI
             _recruitButton = UIHelpers.Button(details, "RecruitButton", "RECRUIT", 22,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var recRt = _recruitButton.GetComponent<RectTransform>();
-            recRt.anchorMin = new Vector2(0.72f, 0.05f);
-            recRt.anchorMax = new Vector2(0.97f, 0.31f);
+            recRt.anchorMin = new Vector2(0.85f, 0.16f);
+            recRt.anchorMax = new Vector2(0.97f, 0.42f);
             recRt.offsetMin = Vector2.zero;
             recRt.offsetMax = Vector2.zero;
             _recruitButton.onClick.AddListener(() =>
             {
                 if (_selectedDef != null) OnRecruitClicked(_selectedDef);
+            });
+
+            // SKILLS sits left of GEAR/RECRUIT and is always
+            // available — a skillset matters most BEFORE
+            // recruiting. Opens the HeroSkillsView overlay.
+            _skillsButton = UIHelpers.Button(details, "SkillsButton", "SKILLS", 22,
+                UIHelpers.Hex("#1D4E79"), Color.white);
+            var skRt = _skillsButton.GetComponent<RectTransform>();
+            skRt.anchorMin = new Vector2(0.715f, 0.16f);
+            skRt.anchorMax = new Vector2(0.845f, 0.42f);
+            skRt.offsetMin = Vector2.zero;
+            skRt.offsetMax = Vector2.zero;
+            _skillsButton.onClick.AddListener(() =>
+            {
+                if (_selectedDef != null && _skillsPanel != null)
+                    _skillsPanel.Open(_selectedDef);
             });
         }
 
@@ -518,8 +531,6 @@ namespace LunarDominion.UI
                 _actionLeftText.color = UIHelpers.Hex("#FFD166");
             }
 
-            RebuildSkillChips(def);
-
             // Dots highlight.
             for (int i = 0; i < _dotSquares.Count; i++)
             {
@@ -529,68 +540,6 @@ namespace LunarDominion.UI
             }
 
             UpdateGuideTarget();
-        }
-
-        // Skill cards (2026-12-04, Patrick): the strip used
-        // to show bare name chips — now every action on the
-        // hero's fight fan gets a card with the SAME icon the
-        // fan uses, the name, the cooldown and the catalog
-        // blurb, so a player can learn a skillset here
-        // instead of mid-fight. Attack leads, mirroring the
-        // fan's order.
-        private void RebuildSkillChips(UnitDefinition def)
-        {
-            for (int i = _skillsContent.transform.childCount - 1; i >= 0; i--)
-                Destroy(_skillsContent.transform.GetChild(i).gameObject);
-            var skills = SkillCatalog.ForHero(def.Id);
-            if (skills == null) return;
-
-            var entries = new List<(string Key, string Name, string Blurb, int Cd)>
-            {
-                ("Attack", "Attack", "A standard hit. Always available.", 0),
-            };
-            foreach (var s in skills)
-                entries.Add((s.Id.ToString(), s.Name, s.Blurb, s.Cooldown));
-
-            float cardW = 386f;
-            float x = 0f;
-            foreach (var e in entries)
-            {
-                var card = UIHelpers.Panel(_skillsContent, "Skill" + e.Name, UIHelpers.Hex("#12263F"),
-                    new Vector2(0f, 0f), new Vector2(0f, 1f),
-                    new Vector2(x, 3f), new Vector2(x + cardW, -3f));
-                var tex = Resources.Load<Texture2D>("UI/ActionIcons/" + e.Key);
-                if (tex != null)
-                {
-                    var iconGo = new GameObject("Icon");
-                    iconGo.transform.SetParent(card.transform, false);
-                    var irt = iconGo.AddComponent<RectTransform>();
-                    irt.anchorMin = new Vector2(0f, 0.5f);
-                    irt.anchorMax = new Vector2(0f, 0.5f);
-                    irt.sizeDelta = new Vector2(62f, 62f);
-                    irt.anchoredPosition = new Vector2(36f, 0f);
-                    var raw = iconGo.AddComponent<RawImage>();
-                    raw.texture = tex;
-                    raw.raycastTarget = false;
-                }
-                var name = UIHelpers.LabelInRect(card, "Name", e.Name, 19, Color.white,
-                    new Rect(0.155f, 0.55f, 0.76f, 0.97f), TextAnchor.MiddleLeft);
-                name.fontStyle = FontStyle.Bold;
-                name.verticalOverflow = VerticalWrapMode.Overflow;
-                name.raycastTarget = false;
-                if (e.Cd > 0)
-                {
-                    var cd = UIHelpers.LabelInRect(card, "Cd", "CD " + e.Cd, 14, UIHelpers.Hex("#8FA3B8"),
-                        new Rect(0.78f, 0.55f, 0.97f, 0.97f), TextAnchor.MiddleRight);
-                    cd.verticalOverflow = VerticalWrapMode.Overflow;
-                    cd.raycastTarget = false;
-                }
-                var blurb = UIHelpers.LabelInRect(card, "Blurb", e.Blurb, 15, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(0.155f, 0.04f, 0.97f, 0.52f), TextAnchor.UpperLeft);
-                blurb.verticalOverflow = VerticalWrapMode.Overflow;
-                blurb.raycastTarget = false;
-                x += cardW + 12f;
-            }
         }
 
         // The stats the menus show (2026-11-28): level-scaled,
