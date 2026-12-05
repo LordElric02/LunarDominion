@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using LunarDominion.Accounts;
 using LunarDominion.Core;
 using LunarDominion.Progression;
@@ -19,6 +21,17 @@ namespace LunarDominion.UI
         private Text _alloyText;
         private Text _heliumText;
         private Text _energyText;
+        private Text _energySubText;
+        private bool _bioHasIcon;
+        private bool _alloyHasIcon;
+        private bool _heliumHasIcon;
+        private bool _energyHasIcon;
+        private readonly List<Button> _plusButtons = new List<Button>();
+        private GameObject _tooltip;
+        private Text _tooltipText;
+        private readonly List<RectTransform> _hoverRects = new List<RectTransform>();
+        private readonly List<string> _hoverNames = new List<string>();
+        private int _hoverIndex = -1;
         private Button _inboxButton;
         private Button _shopButton;
         private GameObject _inboxBadge;
@@ -43,6 +56,11 @@ namespace LunarDominion.UI
         public void SetShopVisible(bool visible)
         {
             if (_shopButton != null) _shopButton.gameObject.SetActive(visible);
+            // The chips' + buttons follow the Shop button:
+            // they open the same Shop, so they live and
+            // hide with it (Base tab only).
+            foreach (var b in _plusButtons)
+                if (b != null) b.gameObject.SetActive(visible);
         }
 
         public void SetShopEnabled(bool enabled)
@@ -53,6 +71,8 @@ namespace LunarDominion.UI
             if (img != null) img.color = enabled ? UIHelpers.Hex("#2A3B52") : UIHelpers.Hex("#12161D");
             var label = _shopButton.GetComponentInChildren<Text>();
             if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            foreach (var b in _plusButtons)
+                if (b != null) b.interactable = enabled;
         }
 
         /// <summary>Base view only (Patrick 2026-11-25): the
@@ -125,19 +145,27 @@ namespace LunarDominion.UI
             _nameText.fontStyle = FontStyle.Bold;
             _nameText.raycastTarget = false;
 
-            // Four chips share the remaining 75% in one row (18.75%
-            // each, ~360px per chip — the longest chip, "ALLOY
-            // 1,389,000", is ~250px at font 30). The PWR chip was
-            // removed 2026-11-07 — power may be shown on a player
-            // profile page later, not on this screen.
-            _biomassText = UIHelpers.LabelInRect(bar, "Biomass", "", 30,
-                UIHelpers.Hex("#7ED957"), new Rect(0.24f, 0.05f, 0.4275f, 0.95f), TextAnchor.MiddleCenter);
-            _alloyText = UIHelpers.LabelInRect(bar, "Alloy", "", 30,
-                UIHelpers.Hex("#C0C8D0"), new Rect(0.4275f, 0.05f, 0.615f, 0.95f), TextAnchor.MiddleCenter);
-            _heliumText = UIHelpers.LabelInRect(bar, "Helium", "", 30,
-                UIHelpers.Hex("#5AD1E6"), new Rect(0.615f, 0.05f, 0.8025f, 0.95f), TextAnchor.MiddleCenter);
-            _energyText = UIHelpers.LabelInRect(bar, "Energy", "", 30,
-                UIHelpers.Hex("#FFD166"), new Rect(0.8025f, 0.05f, 0.8725f, 0.95f), TextAnchor.MiddleCenter);
+            // Resource chips (2026-12-04, Patrick's HUD
+            // reference): a dark plate with the resource
+            // icon and the NUMBER only — the name moved to
+            // the hover tooltip (see Update), and a +
+            // button opens the Shop. The energy chip is
+            // the widest: its value is "current / cap" and
+            // it carries the refill countdown underneath.
+            // (The PWR chip was removed 2026-11-07.)
+            _biomassText = BuildChip(bar, "BiomassChip", "Textures/BiomassIcon",
+                new Rect(0.245f, 0.10f, 0.390f, 0.90f), UIHelpers.Hex("#7ED957"),
+                "Biomass", false, out _bioHasIcon, out _);
+            _alloyText = BuildChip(bar, "AlloyChip", "Textures/AlloyIcon",
+                new Rect(0.395f, 0.10f, 0.540f, 0.90f), UIHelpers.Hex("#C0C8D0"),
+                "Alloy", false, out _alloyHasIcon, out _);
+            _heliumText = BuildChip(bar, "HeliumChip", "Textures/HeliumIcon",
+                new Rect(0.545f, 0.10f, 0.690f, 0.90f), UIHelpers.Hex("#5AD1E6"),
+                "Helium-3", false, out _heliumHasIcon, out _);
+            _energyText = BuildChip(bar, "EnergyChip", "Textures/EnergyIcon",
+                new Rect(0.695f, 0.10f, 0.8725f, 0.90f), UIHelpers.Hex("#FFD166"),
+                "Energy", true, out _energyHasIcon, out _energySubText);
+            _energyText.fontSize = 25;
             // Shop button, right of the energy chip (2026-11-30);
             // the energy chip gave up its right edge for it.
             // Square since 2026-12-04 (Patrick's icon-with-
@@ -154,6 +182,8 @@ namespace LunarDominion.UI
             // Storefront icon (Patrick's pick, 2026-11-30)
             // replaces the SHOP text when installed.
             AddButtonIcon(_shopButton, "Textures/ShopIcon");
+            _hoverRects.Add(shopRt);
+            _hoverNames.Add("Shop");
             // Inbox button, right of the shop button (Patrick
             // 2026-11-15). The label carries the unread count when
             // there is one; Refresh keeps it current.
@@ -170,6 +200,8 @@ namespace LunarDominion.UI
             // installed; the unread count moves to a red
             // disc badge on the button's top-right corner.
             _inboxHasIcon = AddButtonIcon(_inboxButton, "Textures/InboxIcon");
+            _hoverRects.Add(inboxRt);
+            _hoverNames.Add("Inbox");
             if (_inboxHasIcon)
             {
                 _inboxBadge = new GameObject("InboxBadge");
@@ -195,6 +227,19 @@ namespace LunarDominion.UI
                 _inboxBadgeText.raycastTarget = false;
                 _inboxBadge.SetActive(false);
             }
+            // Hover name tag (Patrick 2026-12-04): built
+            // last so it draws over the bar; Update moves
+            // and shows it. Hidden until the first hover.
+            _tooltip = UIHelpers.Panel(bar, "HoverTip",
+                new Color(0.03f, 0.06f, 0.11f, 0.95f),
+                Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            var tipImg = _tooltip.GetComponent<Image>();
+            if (tipImg != null) tipImg.raycastTarget = false;
+            _tooltipText = UIHelpers.LabelInRect(_tooltip, "TipText", "", 20,
+                Color.white, new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _tooltipText.fontStyle = FontStyle.Bold;
+            _tooltipText.raycastTarget = false;
+            _tooltip.SetActive(false);
             BuildNameEditor(canvas);
             Refresh();
         }
@@ -229,6 +274,131 @@ namespace LunarDominion.UI
             var label = button.GetComponentInChildren<Text>();
             if (label != null) label.text = "";
             return true;
+        }
+
+        // One resource chip: a dark plate holding the
+        // resource icon (when installed), the value label,
+        // an optional sub-line (the energy refill
+        // countdown) and a + button that opens the Shop.
+        // The plate registers as a hover target for the
+        // name tooltip. Without the icon texture the value
+        // keeps its text prefix (see Refresh), so a
+        // code-only pull stays safe. The anchors Rect
+        // uses the LabelInRect corner convention:
+        // (anchorMin.x, anchorMin.y, anchorMax.x,
+        // anchorMax.y).
+        private Text BuildChip(GameObject parent, string name, string iconPath,
+            Rect anchors, Color valueColor, string hoverName, bool withSub,
+            out bool hasIcon, out Text subText)
+        {
+            var plate = UIHelpers.Panel(parent, name,
+                new Color(0.05f, 0.09f, 0.16f, 0.88f),
+                new Vector2(anchors.x, anchors.y),
+                new Vector2(anchors.width, anchors.height),
+                Vector2.zero, Vector2.zero);
+            var plateImg = plate.GetComponent<Image>();
+            if (plateImg != null) plateImg.raycastTarget = false;
+            _hoverRects.Add(plate.GetComponent<RectTransform>());
+            _hoverNames.Add(hoverName);
+
+            hasIcon = false;
+            var tex = Resources.Load<Texture2D>(iconPath);
+            if (tex != null)
+            {
+                hasIcon = true;
+                var iconGo = new GameObject("Icon");
+                iconGo.transform.SetParent(plate.transform, false);
+                var irt = iconGo.AddComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0f, 0.5f);
+                irt.anchorMax = new Vector2(0f, 0.5f);
+                irt.sizeDelta = new Vector2(58f, 58f);
+                irt.anchoredPosition = new Vector2(38f, 0f);
+                var raw = iconGo.AddComponent<RawImage>();
+                raw.texture = tex;
+                raw.raycastTarget = false;
+            }
+
+            float left = hasIcon ? 72f : 10f;
+            var value = UIHelpers.Label(plate, "Value", "", 28, valueColor, TextAnchor.MiddleLeft);
+            value.raycastTarget = false;
+            value.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var vrt = value.GetComponent<RectTransform>();
+            vrt.anchorMin = Vector2.zero;
+            vrt.anchorMax = Vector2.one;
+            vrt.offsetMin = new Vector2(left, withSub ? 54f : 4f);
+            vrt.offsetMax = new Vector2(-50f, -4f);
+
+            subText = null;
+            if (withSub)
+            {
+                subText = UIHelpers.Label(plate, "Sub", "", 15,
+                    new Color(0.72f, 0.78f, 0.90f), TextAnchor.MiddleLeft);
+                subText.raycastTarget = false;
+                subText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var srt = subText.GetComponent<RectTransform>();
+                srt.anchorMin = Vector2.zero;
+                srt.anchorMax = Vector2.one;
+                srt.offsetMin = new Vector2(left, 6f);
+                srt.offsetMax = new Vector2(-50f, -88f);
+            }
+
+            var plus = UIHelpers.Button(plate, "Plus", "+", 22,
+                UIHelpers.Hex("#1D5FBF"), Color.white);
+            var prt = plus.GetComponent<RectTransform>();
+            prt.anchorMin = new Vector2(1f, 0.5f);
+            prt.anchorMax = new Vector2(1f, 0.5f);
+            prt.sizeDelta = new Vector2(34f, 34f);
+            prt.anchoredPosition = new Vector2(-25f, 0f);
+            plus.onClick.AddListener(() => OnShopClicked?.Invoke());
+            _plusButtons.Add(plus);
+            return value;
+        }
+
+        // Hover names (Patrick 2026-12-04): the chips show
+        // icons + numbers, so the resource NAME appears in
+        // a tag under the bar while the mouse is over the
+        // chip (the Shop / Inbox buttons are targets too).
+        // Driven from the mouse position each frame — no
+        // raycast blockers, so drags starting on the bar
+        // still reach the scene. Mouse only: touch devices
+        // simply never trigger it.
+        private void Update()
+        {
+            if (_tooltip == null || !Input.mousePresent) return;
+            int hit = -1;
+            Vector3 mouse = Input.mousePosition;
+            for (int i = 0; i < _hoverRects.Count; i++)
+            {
+                var rt = _hoverRects[i];
+                if (rt != null && rt.gameObject.activeInHierarchy &&
+                    RectTransformUtility.RectangleContainsScreenPoint(rt, mouse, null))
+                {
+                    hit = i;
+                    break;
+                }
+            }
+            if (hit == _hoverIndex) return;
+            _hoverIndex = hit;
+            if (hit < 0)
+            {
+                _tooltip.SetActive(false);
+                return;
+            }
+            var target = _hoverRects[hit];
+            _tooltipText.text = _hoverNames[hit];
+            float cx = (target.anchorMin.x + target.anchorMax.x) * 0.5f;
+            float w = _hoverNames[hit].Length * 0.0075f + 0.025f;
+            var trt = _tooltip.GetComponent<RectTransform>();
+            trt.anchorMin = new Vector2(cx - w * 0.5f, -0.54f);
+            trt.anchorMax = new Vector2(cx + w * 0.5f, -0.08f);
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+            _tooltip.SetActive(true);
+        }
+
+        private static string Fmt(int v)
+        {
+            return v.ToString("N0", CultureInfo.InvariantCulture);
         }
 
         // A soft-edged white disc sprite (tinted red for
@@ -393,15 +563,42 @@ namespace LunarDominion.UI
         {
             if (_controller == null || _biomassText == null) return;
             var s = _controller.State;
-            _biomassText.text = $"BIO {s.Biomass}";
-            _alloyText.text = $"ALLOY {s.Alloy}";
-            _heliumText.text = $"He-3 {s.Helium3}";
-            // Energy economy (2026-11-28): the bar number,
-            // with a +reserve suffix when the reserve holds
-            // anything — the reserve is spent after the bar.
-            _energyText.text = s.EnergyReserve > 0
-                ? $"NRG {s.Energy} +{s.EnergyReserve}"
-                : $"NRG {s.Energy}";
+            _biomassText.text = _bioHasIcon ? Fmt(s.Biomass) : $"BIO {Fmt(s.Biomass)}";
+            _alloyText.text = _alloyHasIcon ? Fmt(s.Alloy) : $"ALLOY {Fmt(s.Alloy)}";
+            _heliumText.text = _heliumHasIcon ? Fmt(s.Helium3) : $"He-3 {Fmt(s.Helium3)}";
+            // Energy (2026-12-04 HUD pass): icon mode shows
+            // "current / cap" with the reserve appended when
+            // it holds anything (the reserve is spent after
+            // the bar); the sub-line counts down to the
+            // midnight refill — Refresh runs ~1/second, so
+            // the countdown ticks. Text mode keeps the old
+            // NRG form.
+            int cap = _controller.Balance.MaxEnergyFor(s.NexusLevel);
+            if (_energyHasIcon)
+            {
+                _energyText.text = s.EnergyReserve > 0
+                    ? $"{Fmt(s.Energy)} / {Fmt(cap)} +{Fmt(s.EnergyReserve)}"
+                    : $"{Fmt(s.Energy)} / {Fmt(cap)}";
+            }
+            else
+            {
+                _energyText.text = s.EnergyReserve > 0
+                    ? $"NRG {s.Energy} +{s.EnergyReserve}"
+                    : $"NRG {s.Energy}";
+            }
+            if (_energySubText != null)
+            {
+                if (s.Energy >= cap)
+                {
+                    _energySubText.text = "Full";
+                }
+                else
+                {
+                    var now = DateTime.Now;
+                    var span = now.Date.AddDays(1) - now;
+                    _energySubText.text = $"Refills {span.Hours:00}:{span.Minutes:00}:{span.Seconds:00}";
+                }
+            }
             // Refresh() already runs on every OnStateChanged (Bootstrap
             // RefreshAll, once a second plus every NotifyChanged), so
             // the level updates after upgrades and research
