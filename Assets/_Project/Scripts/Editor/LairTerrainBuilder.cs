@@ -83,15 +83,13 @@ namespace LunarDominion.Editor
                 {
                     float lx = (i / (float)(res - 1) - 0.5f) * PatchX;
                     float lz = (j / (float)(res - 1) - 0.5f) * PatchZ - 2f;
-                    float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
-                                       + (lz / 16f) * (lz / 16f));
+                    // FLAT deck (Patrick, 2026-12-04: "go back
+                    // to the flat surface"): no rim rise, no
+                    // noise — one level plane wall to wall.
+                    // The deck sits at height 0, so the panel
+                    // seams read through their matte inlay
+                    // (below) rather than a carved depth.
                     float h = 0f;
-                    if (r > 1f)
-                    {
-                        float t = Mathf.Clamp01((r - 1f) / 0.55f);
-                        t = t * t * (3f - 2f * t);
-                        h = t * (2.3f + Noise(lx * 0.16f, lz * 0.16f) * 0.55f);
-                    }
                     float groove = PanelGroove(lx, lz);
                     if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.12f);
                     heights[j, i] = Mathf.Clamp01(h / PatchY);
@@ -113,12 +111,10 @@ namespace LunarDominion.Editor
                 {
                     float lx = (i / (float)(AlphamapResolution - 1) - 0.5f) * PatchX;
                     float lz = (j / (float)(AlphamapResolution - 1) - 0.5f) * PatchZ - 2f;
-                    float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
-                                       + (lz / 16f) * (lz / 16f));
-                    float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
+                    float basalt = 1f;
                     float groove = PanelGroove(lx, lz);
                     if (groove > 0f) basalt *= 1f - groove;
-                    float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
+                    float dust = 0f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
                     if (sum <= 0f) { rock = 1f; sum = 1f; }
@@ -580,15 +576,10 @@ namespace LunarDominion.Editor
         // read at fight distance): the platform is a
         // constructed deck of 7 x 7 panels. Seams run on x
         // multiples of 7 and on (z + 5) multiples of 7,
-        // 0.40 half-width, fading out before the rim so
-        // the slope stays clean. Returns a 0..1 mask.
+        // 0.40 half-width, running across the whole
+        // deck. Returns a 0..1 mask.
         private static float PanelGroove(float x, float z)
         {
-            float ex = x / 21f;
-            float ez = (z + 2f) / 16f;
-            float r = Mathf.Sqrt(ex * ex + ez * ez);
-            float mask = 1f - Mathf.Clamp01((r - 0.92f) / 0.12f);
-            if (mask <= 0f) return 0f;
             float fx = ((x % 7f) + 7f) % 7f;
             float dx = Mathf.Min(fx, 7f - fx);
             float fz = (((z + 5f) % 7f) + 7f) % 7f;
@@ -596,7 +587,7 @@ namespace LunarDominion.Editor
             float g = Mathf.Max(
                 1f - Mathf.Clamp01(dx / 0.40f),
                 1f - Mathf.Clamp01(dz / 0.40f));
-            return g * mask;
+            return g;
         }
     }
 }
