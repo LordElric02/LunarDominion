@@ -169,17 +169,21 @@ namespace LunarDominion.Boss
             {
                 case BossShot.HeroStrike:
                 {
-                    // Low angle behind the acting hero, looking up
-                    // past them at the boss; a slight Dutch roll
-                    // that the return home eases back out.
+                    // Over the acting hero's shoulder at the
+                    // boss; a slight Dutch roll that the return
+                    // home eases back out. Raised 2026-12-04:
+                    // the old offset (y 1.9) was shoulder height
+                    // on the x1 heroes — at x2 it sat at the
+                    // hero's waist and the back filled the frame,
+                    // then the lunge left a floor-level camera.
                     Vector3 h = heroAnchor != null
                         ? heroAnchor.position
                         : new Vector3(500f, 0f, -2f);
                     target = new Pose
                     {
-                        Pos = h + new Vector3(-2.4f, 1.9f, -4.6f),
+                        Pos = h + new Vector3(-3.0f, 5.2f, -6.2f),
                         Aim = boss + Vector3.up * 8.0f,
-                        Fov = _home.Fov - 8f,
+                        Fov = _home.Fov - 5f,
                         Roll = 4f,
                     };
                     blend = 0.22f;
@@ -242,10 +246,14 @@ namespace LunarDominion.Boss
                 {
                     // Tracks in toward the boss's core: Thermal
                     // Sweep, the Seismic Slam charge, drone launch.
+                    // Pulled back 2026-12-04 (13.5 -> 20 units):
+                    // at the old distance the BandC mech
+                    // overflowed the frame into a wall of metal
+                    // and the sweep itself was unreadable.
                     target = new Pose
                     {
-                        Pos = boss + new Vector3(5.5f, 4.2f, -13.5f),
-                        Aim = boss + Vector3.up * 8.5f,
+                        Pos = boss + new Vector3(7.0f, 6.5f, -20.0f),
+                        Aim = boss + Vector3.up * 7.5f,
                         Fov = _home.Fov - 6f,
                         Roll = 0f,
                     };

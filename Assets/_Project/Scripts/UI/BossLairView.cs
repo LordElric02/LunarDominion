@@ -1450,7 +1450,7 @@ namespace LunarDominion.UI
                         h = t * (2.3f + LairNoise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
                     float groove = LairSigilGroove(lx, lz);
-                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.22f);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.35f);
                     heights[j, i] = Mathf.Clamp01(h / patchY);
                 }
             }
@@ -1459,7 +1459,7 @@ namespace LunarDominion.UI
             data.terrainLayers = new[]
             {
                 MakeLairLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
-                MakeLairLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
+                MakeLairLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.35f, 0.45f),
                 MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
 
@@ -1556,15 +1556,15 @@ namespace LunarDominion.UI
             float g = 0f;
             float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
             float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.60f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.60f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.75f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.75f));
             if (dBoss > 7f)
-                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.60f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.60f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.60f));
+                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.75f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.75f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.75f));
             if (z > -5f && z < 10f)
             {
-                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.60f))
+                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.75f))
                     * Mathf.Clamp01((z + 5f) / 0.8f)
                     * Mathf.Clamp01((10f - z) / 0.8f));
             }
