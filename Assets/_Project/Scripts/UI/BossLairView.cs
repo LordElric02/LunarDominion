@@ -1486,7 +1486,7 @@ namespace LunarDominion.UI
                         // separate plates, not one sheet.
                         int px = Mathf.FloorToInt(lx / 7f);
                         int pz = Mathf.FloorToInt((lz + 5f) / 7f);
-                        if (((px + pz) & 1) == 0) basalt *= 0.86f;
+                        if (((px + pz) & 1) == 0) basalt *= 0.94f;
                     }
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
@@ -1599,7 +1599,7 @@ namespace LunarDominion.UI
                     float n = LairNoise(x * 0.11f + seed, y * 0.11f - seed);
                     float b = LairNoise(x * 0.027f + seed * 2f, y * 0.027f - seed);
                     float streak = Mathf.Sin(x * 0.85f + n * 2.5f) * 0.5f;
-                    float m = 1f + n * 0.10f + b * 0.20f + streak * 0.05f;
+                    float m = 1f + n * 0.10f + b * 0.12f + streak * 0.05f;
                     pixels[y * S + x] = new Color(
                         baseColor.r * m, baseColor.g * m, baseColor.b * m, 1f);
                 }
