@@ -175,15 +175,22 @@ namespace LunarDominion.UI
                 _inboxBadge = new GameObject("InboxBadge");
                 _inboxBadge.transform.SetParent(_inboxButton.transform, false);
                 var badgeRt = _inboxBadge.AddComponent<RectTransform>();
-                badgeRt.anchorMin = new Vector2(0.78f, 0.52f);
-                badgeRt.anchorMax = new Vector2(1.02f, 1.10f);
+                // Centred on the button's top-right
+                // corner, half in / half out (Patrick's
+                // reference). Equal fractions on a square
+                // button make the disc a true circle —
+                // the old (0.78, 0.52)-(1.02, 1.10) rect
+                // was 24 x 58 units on the square button,
+                // a tall sliver the count barely fit in.
+                badgeRt.anchorMin = new Vector2(0.83f, 0.83f);
+                badgeRt.anchorMax = new Vector2(1.17f, 1.17f);
                 badgeRt.offsetMin = Vector2.zero;
                 badgeRt.offsetMax = Vector2.zero;
                 var badgeImg = _inboxBadge.AddComponent<Image>();
                 badgeImg.sprite = DiscSprite();
                 badgeImg.color = UIHelpers.Hex("#D32F2F");
                 badgeImg.raycastTarget = false;
-                _inboxBadgeText = UIHelpers.LabelInRect(_inboxBadge, "Count", "", 17, Color.white,
+                _inboxBadgeText = UIHelpers.LabelInRect(_inboxBadge, "Count", "", 20, Color.white,
                     new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
                 _inboxBadgeText.raycastTarget = false;
                 _inboxBadge.SetActive(false);
