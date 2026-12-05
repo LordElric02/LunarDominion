@@ -201,16 +201,16 @@ namespace LunarDominion.UI
             // it carries the refill countdown underneath.
             // (The PWR chip was removed 2026-11-07.)
             _biomassText = BuildChip(bar, "BiomassChip", "Textures/BiomassIcon",
-                new Rect(0.245f, 0.10f, 0.390f, 0.90f), UIHelpers.Hex("#7ED957"),
+                new Rect(0.205f, 0.10f, 0.335f, 0.90f), UIHelpers.Hex("#7ED957"),
                 "Biomass", false, out _bioHasIcon, out _);
             _alloyText = BuildChip(bar, "AlloyChip", "Textures/AlloyIcon",
-                new Rect(0.395f, 0.10f, 0.540f, 0.90f), UIHelpers.Hex("#C0C8D0"),
+                new Rect(0.340f, 0.10f, 0.470f, 0.90f), UIHelpers.Hex("#C0C8D0"),
                 "Alloy", false, out _alloyHasIcon, out _);
             _heliumText = BuildChip(bar, "HeliumChip", "Textures/HeliumIcon",
-                new Rect(0.545f, 0.10f, 0.690f, 0.90f), UIHelpers.Hex("#5AD1E6"),
+                new Rect(0.475f, 0.10f, 0.605f, 0.90f), UIHelpers.Hex("#5AD1E6"),
                 "Helium-3", false, out _heliumHasIcon, out _);
             _energyText = BuildChip(bar, "EnergyChip", "Textures/EnergyIcon",
-                new Rect(0.695f, 0.10f, 0.8725f, 0.90f), UIHelpers.Hex("#FFD166"),
+                new Rect(0.610f, 0.10f, 0.765f, 0.90f), UIHelpers.Hex("#FFD166"),
                 "Energy", true, out _energyHasIcon, out _energySubText);
             _energyText.fontSize = 25;
             // Shop button, right of the energy chip (2026-11-30);
@@ -221,8 +221,8 @@ namespace LunarDominion.UI
             _shopButton = UIHelpers.Button(bar, "Shop", "SHOP", 22,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var shopRt = _shopButton.GetComponent<RectTransform>();
-            shopRt.anchorMin = new Vector2(0.88f, 0.14f);
-            shopRt.anchorMax = new Vector2(0.9325f, 0.86f);
+            shopRt.anchorMin = new Vector2(0.7725f, 0.14f);
+            shopRt.anchorMax = new Vector2(0.825f, 0.86f);
             shopRt.offsetMin = Vector2.zero;
             shopRt.offsetMax = Vector2.zero;
             _shopButton.onClick.AddListener(() => OnShopClicked?.Invoke());
@@ -238,8 +238,8 @@ namespace LunarDominion.UI
             _inboxButton = UIHelpers.Button(bar, "Inbox", "INBOX", 22,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var inboxRt = _inboxButton.GetComponent<RectTransform>();
-            inboxRt.anchorMin = new Vector2(0.9375f, 0.14f);
-            inboxRt.anchorMax = new Vector2(0.99f, 0.86f);
+            inboxRt.anchorMin = new Vector2(0.830f, 0.14f);
+            inboxRt.anchorMax = new Vector2(0.8825f, 0.86f);
             inboxRt.offsetMin = Vector2.zero;
             inboxRt.offsetMax = Vector2.zero;
             _inboxButton.onClick.AddListener(() => OnInboxClicked?.Invoke());
