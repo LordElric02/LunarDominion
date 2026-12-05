@@ -8,8 +8,8 @@ namespace LunarDominion.UI
 {
     /// <summary>Leaderboards: the ranked-stats screen, a
     /// bottom-nav tab. First category: Robot Lair Damage.
-    /// CLOUD BOARD (2026-11-25): on Show the view pushes the
-    /// player's current career totals, then fetches the public
+    /// CLOUD BOARD (2026-11-25): on Show the view fetches the
+    /// public
     /// top-25 from Firestore (leaderboards_robotLairDamage,
     /// ordered by score) and renders it in two columns with the
     /// player's own row in gold and their true rank on the entry
@@ -86,10 +86,13 @@ namespace LunarDominion.UI
                 "Points per fight = (boss damage + drone damage) x boss level — counted on every finished fight, win or lose.";
         }
 
-        /// <summary>Push-then-fetch: the push keeps the player's
-        /// own row current (it otherwise refreshes at sign-in),
-        /// the fetch paints the board. Both fail soft — any
-        /// problem leaves the local entry standing alone.</summary>
+        /// <summary>Fetch-only (2026-12-05, Patrick): opening
+        /// the board never writes. Rows are pushed by
+        /// BossLairView when a lair fight banks points, and
+        /// AccountManager refuses a zero career — so accounts
+        /// that have not fought have no row, and no career can
+        /// be re-pushed under a different sign-in. A failed
+        /// fetch leaves the local entry standing alone.</summary>
         private async void LoadBoard()
         {
             int token = ++_fetchToken;
@@ -101,7 +104,6 @@ namespace LunarDominion.UI
             _statusText.text = "Loading online rankings…";
             try
             {
-                await AccountManager.PushLairDamageAsync();
                 var top = await AccountManager.Leaderboard.FetchTopLairDamageAsync(BoardSize);
                 if (token != _fetchToken || top == null) return;
                 if (top.Count == 0)

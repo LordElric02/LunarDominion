@@ -181,7 +181,11 @@ namespace LunarDominion.Accounts
                 if (!HasPendingConflict)
                 {
                     await CloudSaves.PushProfileAsync(uid, state.EffectiveUsername);
-                    await PushLairDamageAsync();
+                    // No leaderboard push at sign-in (2026-12-05,
+                    // Patrick): board rows are written only when
+                    // a lair fight banks points (BossLairView),
+                    // so a borrowed local career can no longer
+                    // land under a different sign-in's UID.
                 }
             }
             catch (Exception e)
@@ -409,6 +413,10 @@ namespace LunarDominion.Accounts
         {
             if (!CloudAvailable || _controller == null) return false;
             var s = _controller.State;
+            // Earned rows only (2026-12-05, Patrick): a zero
+            // career never reaches the board — an account that
+            // has not fought in the lair gets no document.
+            if (s.LairDamageScore <= 0) return false;
             var entry = new LeaderboardEntry
             {
                 Uid = Accounts.CurrentUid,

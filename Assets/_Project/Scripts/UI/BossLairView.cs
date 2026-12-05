@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using LunarDominion.Accounts;
 using LunarDominion.Boss;
 using LunarDominion.Core;
 using LunarDominion.Expeditions;
@@ -34,6 +35,10 @@ namespace LunarDominion.UI
         public event Action OnCloseClicked;
 
         public bool IsVisible => _visible;
+
+        // Injected by the Bootstrap (same pattern as
+        // LeaderboardsView): the fight-end leaderboard push.
+        public AccountManager AccountManager { get; set; }
 
         private GameController _controller;
         private GameObject _sceneRoot;
@@ -5378,6 +5383,13 @@ namespace LunarDominion.UI
                 result.LeaderboardPoints = LeaderboardService.AwardLairDamage(
                     _controller.State, _selectedBossLevel,
                     result.BossDamageDealt, result.DroneDamageDealt);
+                // The ONLY leaderboard push (2026-12-05,
+                // Patrick): a finished fight banks points, then
+                // the career goes up. Fire-and-forget — the
+                // result flow never waits on the network, and
+                // AccountManager refuses a zero career.
+                if (AccountManager != null)
+                    _ = AccountManager.PushLairDamageAsync();
             }
             EndTurnUiCleanup();
             if (_headerGo != null) _headerGo.SetActive(true);
