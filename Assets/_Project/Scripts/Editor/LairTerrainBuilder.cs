@@ -101,9 +101,9 @@ namespace LunarDominion.Editor
 
             data.terrainLayers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
-                GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.35f, 0.45f),
-                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
+                GetOrCreateLayer("LairBasalt", new Color(0.30f, 0.34f, 0.42f), 1701, 0.85f, 0.82f, 10f, true),
+                GetOrCreateLayer("LairRock", new Color(0.22f, 0.26f, 0.34f), 1702, 0.35f, 0.45f),
+                GetOrCreateLayer("LairDust", new Color(0.30f, 0.36f, 0.46f), 1703, 0.35f, 0.55f),
             };
 
             var alpha = new float[AlphamapResolution, AlphamapResolution, 3];
@@ -118,15 +118,6 @@ namespace LunarDominion.Editor
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
                     float groove = PanelGroove(lx, lz);
                     if (groove > 0f) basalt *= 1f - groove;
-                    if (r < 1f)
-                    {
-                        // Panel checker: alternate panels take
-                        // a rock wash so the deck reads as
-                        // separate plates, not one sheet.
-                        int px = Mathf.FloorToInt(lx / 7f);
-                        int pz = Mathf.FloorToInt((lz + 5f) / 7f);
-                        if (((px + pz) & 1) == 0) basalt *= 0.94f;
-                    }
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -217,9 +208,9 @@ namespace LunarDominion.Editor
 
             var layers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
-                GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.35f, 0.45f),
-                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
+                GetOrCreateLayer("LairBasalt", new Color(0.30f, 0.34f, 0.42f), 1701, 0.85f, 0.82f, 10f, true),
+                GetOrCreateLayer("LairRock", new Color(0.22f, 0.26f, 0.34f), 1702, 0.35f, 0.45f),
+                GetOrCreateLayer("LairDust", new Color(0.30f, 0.36f, 0.46f), 1703, 0.35f, 0.55f),
             };
 
             BakeSurface(WallDataPath, new Vector3(58f, 2.2f, 26f), 257, 256, layers,

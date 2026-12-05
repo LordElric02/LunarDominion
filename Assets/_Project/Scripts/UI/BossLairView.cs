@@ -691,6 +691,7 @@ namespace LunarDominion.UI
             _ambience.Build(chamber.transform);
 
             BuildLairTerrain();
+            BuildFloorChannels(_arenaRoot.transform);
 
             // Controller events -> HUD / ambience (subscribed once).
             _aresController.OnHealthChanged += (current, max) =>
@@ -1403,6 +1404,71 @@ namespace LunarDominion.UI
         // removed Terrain.CreateGameObject, and an explicit URP
         // terrain material is required or it renders magenta —
         // the transplant builder's verified pattern.
+        // FLOOR CHANNELS (Patrick, 2026-12-04 — from his
+        // reference image: dark metal plates with glowing
+        // circuit channels): unlit cyan strips laid on the
+        // deck — two rings around the fight-ring centre, a
+        // boss medallion ring, the centre lane channel and
+        // four diagonal radials. Three rounds of terrain
+        // paint could not make a floor pattern read at
+        // fight distance; emissive geometry can. The deck
+        // went dark gunmetal the same day — glow lines
+        // need a dark ground (the silver mirror washed
+        // every pattern out).
+        private void BuildFloorChannels(Transform parent)
+        {
+            var root = new GameObject("FloorChannels");
+            root.transform.SetParent(parent, false);
+            var glow = LairUnlitMat(new Color(0.35f, 0.75f, 1.0f));
+            AddChannelRing(root.transform, glow, 0f, -5f, 6.5f);
+            AddChannelRing(root.transform, glow, 0f, -5f, 11f);
+            AddChannelRing(root.transform, glow, 0f, 10f, 3.6f);
+            // Centre lane channel, hero line to the medallion.
+            ChannelBox(root.transform, glow,
+                new Vector3(0f, 0.05f, -4f), new Vector3(0.26f, 0.03f, 24f), 0f);
+            // Diagonal radials between the two rings.
+            for (int k = 0; k < 4; k++)
+            {
+                float a = (45f + 90f * k) * Mathf.Deg2Rad;
+                float dx = Mathf.Cos(a), dz = Mathf.Sin(a);
+                ChannelBox(root.transform, glow,
+                    new Vector3(dx * 8.75f, 0.05f, -5f + dz * 8.75f),
+                    new Vector3(0.26f, 0.03f, 4.5f),
+                    Mathf.Atan2(dx, dz) * Mathf.Rad2Deg);
+            }
+        }
+
+        private void AddChannelRing(Transform parent, Material mat,
+            float cx, float cz, float radius)
+        {
+            int count = Mathf.Max(12, Mathf.RoundToInt(2f * Mathf.PI * radius / 1.1f));
+            float segLen = 2f * Mathf.PI * radius / count;
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i / (float)count) * Mathf.PI * 2f;
+                var p = new Vector3(cx + Mathf.Cos(a) * radius, 0.05f,
+                    cz + Mathf.Sin(a) * radius);
+                float yaw = Mathf.Atan2(-Mathf.Sin(a), Mathf.Cos(a)) * Mathf.Rad2Deg;
+                ChannelBox(parent, mat, p,
+                    new Vector3(0.26f, 0.03f, segLen * 1.06f), yaw);
+            }
+        }
+
+        private void ChannelBox(Transform parent, Material mat,
+            Vector3 pos, Vector3 scale, float yawDeg)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Channel";
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
+            go.transform.localScale = scale;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            var rend = go.GetComponent<MeshRenderer>();
+            if (rend != null) rend.sharedMaterial = mat;
+        }
+
         private void BuildLairTerrain()
         {
             // An Editor-baked terrain wins: the Lunar Dominion/
@@ -1458,9 +1524,9 @@ namespace LunarDominion.UI
 
             data.terrainLayers = new[]
             {
-                MakeLairLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
-                MakeLairLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.35f, 0.45f),
-                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
+                MakeLairLayer("LairBasalt", new Color(0.30f, 0.34f, 0.42f), 1701, 0.85f, 0.82f, 10f, true),
+                MakeLairLayer("LairRock", new Color(0.22f, 0.26f, 0.34f), 1702, 0.35f, 0.45f),
+                MakeLairLayer("LairDust", new Color(0.30f, 0.36f, 0.46f), 1703, 0.35f, 0.55f),
             };
 
             // Splat: basalt platform inside the flat ellipse,
@@ -1479,15 +1545,6 @@ namespace LunarDominion.UI
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
                     float groove = LairPanelGroove(lx, lz);
                     if (groove > 0f) basalt *= 1f - groove;
-                    if (r < 1f)
-                    {
-                        // Panel checker: alternate panels take
-                        // a rock wash so the deck reads as
-                        // separate plates, not one sheet.
-                        int px = Mathf.FloorToInt(lx / 7f);
-                        int pz = Mathf.FloorToInt((lz + 5f) / 7f);
-                        if (((px + pz) & 1) == 0) basalt *= 0.94f;
-                    }
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
