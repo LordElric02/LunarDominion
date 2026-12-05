@@ -99,9 +99,9 @@ namespace LunarDominion.Editor
 
             data.terrainLayers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.96f),
-                GetOrCreateLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.55f, 0.78f),
-                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.25f, 0.48f),
+                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f),
+                GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
+                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
 
             var alpha = new float[AlphamapResolution, AlphamapResolution, 3];
@@ -204,9 +204,9 @@ namespace LunarDominion.Editor
 
             var layers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.96f),
-                GetOrCreateLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.55f, 0.78f),
-                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.25f, 0.48f),
+                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f),
+                GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
+                GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
 
             BakeSurface(WallDataPath, new Vector3(58f, 2.2f, 26f), 257, 256, layers,

@@ -582,8 +582,8 @@ namespace LunarDominion.Boss
             const int S = 64;
             var cube = new Cubemap(S, TextureFormat.RGBA32, false);
             var cols = new Color[S * S];
-            var top = new Color(0.05f, 0.06f, 0.16f);
-            var horizon = new Color(0.45f, 0.55f, 0.80f);
+            var top = new Color(0.10f, 0.13f, 0.24f);
+            var horizon = new Color(0.62f, 0.70f, 0.84f);
             var bottom = new Color(0.02f, 0.02f, 0.03f);
             for (int face = 0; face < 6; face++)
             {
