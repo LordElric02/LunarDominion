@@ -570,7 +570,7 @@ namespace LunarDominion.Boss
             // matte no matter how high the smoothness goes.
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflection = GetLairReflection();
-            RenderSettings.reflectionIntensity = 1.30f;
+            RenderSettings.reflectionIntensity = 1.50f;
             // Post-processing pass: on with the lair, off with
             // ReleaseEnvironment below.
             if (_postVolume != null) _postVolume.enabled = true;

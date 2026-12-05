@@ -1456,9 +1456,9 @@ namespace LunarDominion.UI
 
             data.terrainLayers = new[]
             {
-                MakeLairLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.90f),
-                MakeLairLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.45f, 0.55f),
-                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.15f, 0.30f),
+                MakeLairLayer("LairBasalt", new Color(0.13f, 0.13f, 0.15f), 1701, 0.85f, 0.96f),
+                MakeLairLayer("LairRock", new Color(0.30f, 0.37f, 0.47f), 1702, 0.55f, 0.78f),
+                MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.25f, 0.48f),
             };
 
             // Splat: basalt platform inside the flat ellipse,
