@@ -30,6 +30,7 @@ namespace LunarDominion.UI
         private readonly List<Button> _plusButtons = new List<Button>();
         private GameObject _tooltip;
         private Text _tooltipText;
+        private readonly List<Image> _rankPips = new List<Image>();
         private Button _inboxButton;
         private Button _shopButton;
         private GameObject _inboxBadge;
@@ -142,6 +143,54 @@ namespace LunarDominion.UI
                 Color.white, new Rect(0.01f, 0.05f, 0.24f, 0.95f), TextAnchor.MiddleCenter);
             _nameText.fontStyle = FontStyle.Bold;
             _nameText.raycastTarget = false;
+
+            // Avatar medallion + rank pips (2026-12-04 HUD
+            // pass, Patrick's mockup): the gold-ring
+            // commander portrait at the bar's left, the
+            // name shifted right of it and left-aligned,
+            // and a row of five rank diamonds under the
+            // name (gold pips filled by Refresh: one per
+            // 10 player levels plus the starting pip).
+            // All of it exists only when the medallion
+            // texture is installed — without it the name
+            // block keeps its centred layout, so a
+            // code-only pull changes nothing. The medallion
+            // does not raycast: taps land on the name tap
+            // panel underneath, as before.
+            var avatarTex = Resources.Load<Texture2D>("Textures/AvatarIcon");
+            if (avatarTex != null)
+            {
+                var medGo = new GameObject("AvatarMedallion");
+                medGo.transform.SetParent(bar.transform, false);
+                var mrt = medGo.AddComponent<RectTransform>();
+                mrt.anchorMin = new Vector2(0f, 0.5f);
+                mrt.anchorMax = new Vector2(0f, 0.5f);
+                mrt.sizeDelta = new Vector2(108f, 108f);
+                mrt.anchoredPosition = new Vector2(72f, 0f);
+                var med = medGo.AddComponent<RawImage>();
+                med.texture = avatarTex;
+                med.raycastTarget = false;
+
+                var nrt = _nameText.GetComponent<RectTransform>();
+                nrt.anchorMin = new Vector2(0.072f, 0.34f);
+                nrt.anchorMax = new Vector2(0.245f, 0.80f);
+                nrt.offsetMin = Vector2.zero;
+                nrt.offsetMax = Vector2.zero;
+                _nameText.alignment = TextAnchor.MiddleLeft;
+
+                for (int i = 0; i < 5; i++)
+                {
+                    var pip = UIHelpers.Panel(bar, "RankPip" + i,
+                        new Color(0.25f, 0.28f, 0.35f, 1f),
+                        new Vector2(0.072f, 0.17f), new Vector2(0.072f, 0.17f),
+                        new Vector2(1f + i * 26f, -7.5f), new Vector2(16f + i * 26f, 7.5f));
+                    var prt = pip.GetComponent<RectTransform>();
+                    prt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                    var pipImg = pip.GetComponent<Image>();
+                    if (pipImg != null) pipImg.raycastTarget = false;
+                    _rankPips.Add(pipImg);
+                }
+            }
 
             // Resource chips (2026-12-04, Patrick's HUD
             // reference): a dark plate with the resource
@@ -630,6 +679,15 @@ namespace LunarDominion.UI
 #else
                 _nameText.text = $"{s.EffectiveUsername} ({level})";
 #endif
+                if (_rankPips.Count > 0)
+                {
+                    int filled = Mathf.Clamp(level / 10 + 1, 1, 5);
+                    for (int i = 0; i < _rankPips.Count; i++)
+                        if (_rankPips[i] != null)
+                            _rankPips[i].color = i < filled
+                                ? new Color(0.95f, 0.78f, 0.30f, 1f)
+                                : new Color(0.25f, 0.28f, 0.35f, 1f);
+                }
             }
             if (_inboxButton != null)
             {
