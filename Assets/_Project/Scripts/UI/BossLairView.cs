@@ -1449,8 +1449,8 @@ namespace LunarDominion.UI
                         t = t * t * (3f - 2f * t);
                         h = t * (2.3f + LairNoise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
-                    float groove = LairSigilGroove(lx, lz);
-                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.35f);
+                    float groove = LairPanelGroove(lx, lz);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.12f);
                     heights[j, i] = Mathf.Clamp01(h / patchY);
                 }
             }
@@ -1477,8 +1477,17 @@ namespace LunarDominion.UI
                     float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
                                        + (lz / 16f) * (lz / 16f));
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
-                    float groove = LairSigilGroove(lx, lz);
+                    float groove = LairPanelGroove(lx, lz);
                     if (groove > 0f) basalt *= 1f - groove;
+                    if (r < 1f)
+                    {
+                        // Panel checker: alternate panels take
+                        // a rock wash so the deck reads as
+                        // separate plates, not one sheet.
+                        int px = Mathf.FloorToInt(lx / 7f);
+                        int pz = Mathf.FloorToInt((lz + 5f) / 7f);
+                        if (((px + pz) & 1) == 0) basalt *= 0.86f;
+                    }
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -1542,33 +1551,28 @@ namespace LunarDominion.UI
                  + Mathf.Sin(z * 2.3f + Mathf.Sin(x * 0.9f) * 1.7f) * 0.5f;
         }
 
-        // ARENA SIGIL (Patrick's pick, 2026-12-04): the
-        // pattern carved into the lair floor — concentric
-        // rings around the fight-ring centre (0, -5), a
-        // medallion under the boss (0, 10), and a straight
-        // channel down the centre lane joining them.
-        // Returns a 0..1 groove mask in arena coordinates:
-        // the height recipe carves it 0.10 deep and the
-        // splat recipe inlays it with the rock layer. The
-        // Editor builder's bake mirrors this exactly.
-        private static float LairSigilGroove(float x, float z)
+        // PANEL SEAMS (Patrick's pick, 2026-12-04 —
+        // Option B, replacing the Arena Sigil, which never
+        // read at fight distance): the platform is a
+        // constructed deck of 7 x 7 panels. Seams run on x
+        // multiples of 7 and on (z + 5) multiples of 7,
+        // 0.40 half-width, fading out before the rim so
+        // the slope stays clean. Returns a 0..1 mask.
+        private static float LairPanelGroove(float x, float z)
         {
-            float g = 0f;
-            float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
-            float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.75f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.75f));
-            if (dBoss > 7f)
-                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.75f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.75f));
-            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.75f));
-            if (z > -5f && z < 10f)
-            {
-                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.75f))
-                    * Mathf.Clamp01((z + 5f) / 0.8f)
-                    * Mathf.Clamp01((10f - z) / 0.8f));
-            }
-            return g;
+            float ex = x / 21f;
+            float ez = (z + 2f) / 16f;
+            float r = Mathf.Sqrt(ex * ex + ez * ez);
+            float mask = 1f - Mathf.Clamp01((r - 0.92f) / 0.12f);
+            if (mask <= 0f) return 0f;
+            float fx = ((x % 7f) + 7f) % 7f;
+            float dx = Mathf.Min(fx, 7f - fx);
+            float fz = (((z + 5f) % 7f) + 7f) % 7f;
+            float dz = Mathf.Min(fz, 7f - fz);
+            float g = Mathf.Max(
+                1f - Mathf.Clamp01(dx / 0.40f),
+                1f - Mathf.Clamp01(dz / 0.40f));
+            return g * mask;
         }
 
         // Metallic finish per layer (2026-12-04, Patrick —

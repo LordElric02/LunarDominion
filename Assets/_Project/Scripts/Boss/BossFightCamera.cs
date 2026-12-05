@@ -233,9 +233,9 @@ namespace LunarDominion.Boss
                     // attack — the lunge itself does the travelling.
                     target = new Pose
                     {
-                        Pos = _home.Pos + new Vector3(0f, -1.5f, 2.5f),
+                        Pos = _home.Pos + new Vector3(0f, -0.5f, 1.0f),
                         Aim = boss + Vector3.up * 8.5f,
-                        Fov = _home.Fov - 4f,
+                        Fov = _home.Fov - 2f,
                         Roll = 0f,
                     };
                     blend = 0.22f;
@@ -250,9 +250,14 @@ namespace LunarDominion.Boss
                     // at the old distance the BandC mech
                     // overflowed the frame into a wall of metal
                     // and the sweep itself was unreadable.
+                    // Raised and widened the same day (7, 6.5,
+                    // -20) -> (10.5, 9, -21): the first pull-back
+                    // parked the camera inside the hero line's
+                    // airspace, so the heroes' bars and tags
+                    // filled the foreground during sweeps.
                     target = new Pose
                     {
-                        Pos = boss + new Vector3(7.0f, 6.5f, -20.0f),
+                        Pos = boss + new Vector3(10.5f, 9.0f, -21.0f),
                         Aim = boss + Vector3.up * 7.5f,
                         Fov = _home.Fov - 6f,
                         Roll = 0f,
