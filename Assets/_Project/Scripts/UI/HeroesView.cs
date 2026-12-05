@@ -146,6 +146,7 @@ namespace LunarDominion.UI
         private Text _xpLabel;
         private Text _statusLine;
         private Button _skillsButton;
+        private Text _bioText;
         private HeroSkillsView _skillsPanel;
         private Text _actionLeftText;
         private Button _gearButton;
@@ -254,6 +255,17 @@ namespace LunarDominion.UI
             _classText = UIHelpers.LabelInRect(plate, "Class", "", 19, UIHelpers.Hex("#37C8F0"),
                 new Rect(0.045f, 0.03f, 0.97f, 0.38f), TextAnchor.MiddleLeft);
             _classText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // Hero bio (2026-12-05, Patrick): a plate on
+            // the stage's left with the hero's role and a few
+            // sentences on what they do in a fight. The
+            // portrait keeps the centre, the arrows the edges.
+            var bioPlate = UIHelpers.Panel(stage, "HeroBio", UIHelpers.Hex("#0A1830"),
+                new Vector2(0.085f, 0.10f), new Vector2(0.375f, 0.90f), Vector2.zero, Vector2.zero);
+            _bioText = UIHelpers.LabelInRect(bioPlate, "BioText", "", 20, UIHelpers.Hex("#D7E3F0"),
+                new Rect(0.06f, 0.04f, 0.94f, 0.96f), TextAnchor.UpperLeft);
+            _bioText.verticalOverflow = VerticalWrapMode.Overflow;
+            _bioText.raycastTarget = false;
 
             // Arrows: cycle the roster with wraparound.
             var prevBtn = UIHelpers.Button(stage, "PrevHero", "‹", 46,
@@ -478,6 +490,7 @@ namespace LunarDominion.UI
             _chipText.color = owned ? UIHelpers.Hex("#FFD54A") : UIHelpers.Hex("#FFB74D");
             _nameText.text = def.DisplayName;
             _classText.text = def.Class.ToString().ToUpperInvariant() + " ★ HERO";
+            if (_bioText != null) _bioText.text = BioFor(def.Id);
 
             // Details: geared, level-scaled stats (the same
             // numbers the fights use; unrecruited preview Lv 1).
@@ -540,6 +553,31 @@ namespace LunarDominion.UI
             }
 
             UpdateGuideTarget();
+        }
+
+        // Hero bios for the stage's left plate (2026-12-05):
+        // a role line plus what the hero actually does,
+        // written from the SkillCatalog numbers so the text
+        // never promises more than the skills deliver.
+        private static string BioFor(UnitId id)
+        {
+            switch (id)
+            {
+                case UnitId.HeroReyes:
+                    return "<color=#37C8F0><b>COMMANDER — BOSS-KILLER</b></color>\n\n"
+                        + "Elena leads from the front. Rally raises the whole team's attack and Bulwark its defense, and because infantry counters the mech, her own strikes hit Morbius 3 hardest of all — Precision Strike is the biggest single hit your team can land. If one hero belongs in every lair team, it's her.";
+                case UnitId.HeroVega:
+                    return "<color=#37C8F0><b>MARKSMAN — DAMAGE DEALER</b></color>\n\n"
+                        + "Marcus has the highest attack of any hero — and the least health. Deadeye charges his next two shots to 1.5x damage, Piercing Shot ignores the boss's defense entirely, and Suppressing Fire cuts the boss's attack by 20%. Keep him standing and he ends fights.";
+                case UnitId.HeroOkafor:
+                    return "<color=#37C8F0><b>TANK — TEAM PROTECTOR</b></color>\n\n"
+                        + "Obinna is the wall: the toughest hero you can field. Aegis Protocol shields the whole team, Guardian Taunt forces the boss's basic attacks onto him instead of your damage dealers, and Armor Break cracks the boss's defense open for everyone. The team's survival plan starts with him.";
+                case UnitId.HeroWard:
+                    return "<color=#37C8F0><b>MEDIC — TEAM SUPPORT</b></color>\n\n"
+                        + "Elias keeps everyone else standing. Field Treatment heals the most wounded hero, Nano-Weave wraps the team in extra defense, and Vitality Serum raises one hero's health for the rest of the fight — one dose each. He barely scratches the boss himself; what he buys the team is time.";
+                default:
+                    return "";
+            }
         }
 
         // The stats the menus show (2026-11-28): level-scaled,
