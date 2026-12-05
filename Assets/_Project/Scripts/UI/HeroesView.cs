@@ -313,10 +313,10 @@ namespace LunarDominion.UI
             // Skills: caption + a content strip the chips are
             // rebuilt into per hero.
             var skillsCap = UIHelpers.LabelInRect(details, "SkillsCap", "SKILLS", 16, UIHelpers.Hex("#8FA3B8"),
-                new Rect(0.03f, 0.375f, 0.095f, 0.50f), TextAnchor.MiddleLeft);
+                new Rect(0.03f, 0.355f, 0.095f, 0.505f), TextAnchor.MiddleLeft);
             skillsCap.verticalOverflow = VerticalWrapMode.Overflow;
             _skillsContent = UIHelpers.Panel(details, "SkillsContent", UIHelpers.Hex("#0D2142"),
-                new Vector2(0.105f, 0.36f), new Vector2(0.97f, 0.515f), Vector2.zero, Vector2.zero);
+                new Vector2(0.105f, 0.33f), new Vector2(0.97f, 0.53f), Vector2.zero, Vector2.zero);
 
             // Action row: left text (gear summary when recruited,
             // cost when not) + the GEAR or RECRUIT button.
@@ -531,26 +531,65 @@ namespace LunarDominion.UI
             UpdateGuideTarget();
         }
 
+        // Skill cards (2026-12-04, Patrick): the strip used
+        // to show bare name chips — now every action on the
+        // hero's fight fan gets a card with the SAME icon the
+        // fan uses, the name, the cooldown and the catalog
+        // blurb, so a player can learn a skillset here
+        // instead of mid-fight. Attack leads, mirroring the
+        // fan's order.
         private void RebuildSkillChips(UnitDefinition def)
         {
             for (int i = _skillsContent.transform.childCount - 1; i >= 0; i--)
                 Destroy(_skillsContent.transform.GetChild(i).gameObject);
             var skills = SkillCatalog.ForHero(def.Id);
             if (skills == null) return;
-            float x = 0f;
-            foreach (var s in skills)
+
+            var entries = new List<(string Key, string Name, string Blurb, int Cd)>
             {
-                float w = 44f + s.Name.Length * 12.5f;
-                var chip = UIHelpers.Panel(_skillsContent, "Skill" + s.Name, UIHelpers.Hex("#12263F"),
-                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(x, -24f), new Vector2(x + w, 24f));
-                // Cyan edge: a slightly larger frame behind is
-                // overkill for a chip; the fill + label carry it.
-                var label = UIHelpers.LabelInRect(chip, "Text", s.Name, 20, UIHelpers.Hex("#90CAF9"),
-                    new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
-                label.verticalOverflow = VerticalWrapMode.Overflow;
-                label.raycastTarget = false;
-                x += w + 12f;
+                ("Attack", "Attack", "A standard hit. Always available.", 0),
+            };
+            foreach (var s in skills)
+                entries.Add((s.Id.ToString(), s.Name, s.Blurb, s.Cooldown));
+
+            float cardW = 386f;
+            float x = 0f;
+            foreach (var e in entries)
+            {
+                var card = UIHelpers.Panel(_skillsContent, "Skill" + e.Name, UIHelpers.Hex("#12263F"),
+                    new Vector2(0f, 0f), new Vector2(0f, 1f),
+                    new Vector2(x, 3f), new Vector2(x + cardW, -3f));
+                var tex = Resources.Load<Texture2D>("UI/ActionIcons/" + e.Key);
+                if (tex != null)
+                {
+                    var iconGo = new GameObject("Icon");
+                    iconGo.transform.SetParent(card.transform, false);
+                    var irt = iconGo.AddComponent<RectTransform>();
+                    irt.anchorMin = new Vector2(0f, 0.5f);
+                    irt.anchorMax = new Vector2(0f, 0.5f);
+                    irt.sizeDelta = new Vector2(62f, 62f);
+                    irt.anchoredPosition = new Vector2(36f, 0f);
+                    var raw = iconGo.AddComponent<RawImage>();
+                    raw.texture = tex;
+                    raw.raycastTarget = false;
+                }
+                var name = UIHelpers.LabelInRect(card, "Name", e.Name, 19, Color.white,
+                    new Rect(0.155f, 0.55f, 0.76f, 0.97f), TextAnchor.MiddleLeft);
+                name.fontStyle = FontStyle.Bold;
+                name.verticalOverflow = VerticalWrapMode.Overflow;
+                name.raycastTarget = false;
+                if (e.Cd > 0)
+                {
+                    var cd = UIHelpers.LabelInRect(card, "Cd", "CD " + e.Cd, 14, UIHelpers.Hex("#8FA3B8"),
+                        new Rect(0.78f, 0.55f, 0.97f, 0.97f), TextAnchor.MiddleRight);
+                    cd.verticalOverflow = VerticalWrapMode.Overflow;
+                    cd.raycastTarget = false;
+                }
+                var blurb = UIHelpers.LabelInRect(card, "Blurb", e.Blurb, 15, UIHelpers.Hex("#C0C8D0"),
+                    new Rect(0.155f, 0.04f, 0.97f, 0.52f), TextAnchor.UpperLeft);
+                blurb.verticalOverflow = VerticalWrapMode.Overflow;
+                blurb.raycastTarget = false;
+                x += cardW + 12f;
             }
         }
 
