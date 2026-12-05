@@ -18,9 +18,11 @@
 #
 # Look: dark gunmetal armour (1024 panel texture, slimmer cut
 # than Reyes) with orange accents — his colour chip in the UI is
-# (1.0, 0.55, 0.15) — a glowing orange visor slit, a hooded cowl
-# instead of a crested helmet, and a long rail rifle with glowing
-# accelerator coils, carried diagonally in both hands.
+# (1.0, 0.55, 0.15) — a bare head built to his portrait (face
+# rework 2026-12-04: greying short crop, stubble, cheek scar;
+# the hood and visor are gone), comm ear pods, and a long rail
+# rifle with glowing accelerator coils, carried diagonally in
+# both hands.
 #
 # Textures: 2 PNGs via the v5 numpy pipeline — pure-Python zlib
 # PNG encoder (never Blender image.save()), Lightmap Pack UVs.
@@ -31,8 +33,8 @@
 # next to the script file (SCRIPT_DIR). Install: copy
 # HeroVega.fbx + the 2 PNGs into Assets/_Project/Resources/
 # Models/ (ignore the .fbm sidecar, never rename the PNGs).
-# The script also renders HeroIcon_Vega.png — copy that one
-# into Assets/_Project/Resources/Textures/ for the Heroes menu.
+# The icon render is skipped (2026-12-04): the Heroes-menu
+# portrait is the painted portrait, not a model render.
 
 import math
 import os
@@ -58,6 +60,12 @@ DARK_SUIT = (0.13, 0.15, 0.19)    # under-suit / joints
 CHROME = (0.62, 0.65, 0.70)
 VISOR = (0.02, 0.04, 0.07)        # dark glossy visor base
 GLOW = (1.00, 0.55, 0.12)         # saturated orange glow
+SKIN = (0.70, 0.53, 0.40)         # weathered light tan (portrait)
+HAIR = (0.40, 0.39, 0.37)         # greying crop — his identifier
+STUBBLE = (0.28, 0.25, 0.22)      # dark grey-brown jaw shadow
+LIPS = (0.44, 0.29, 0.24)         # muted mouth tone
+EYE = (0.04, 0.02, 0.015)         # near-black brown
+SCAR = (0.76, 0.60, 0.50)         # pale cheek scar
 
 MAX_HEIGHT = 3.35
 
@@ -163,6 +171,12 @@ def build():
     dark = make_material("VegaDark", DARK_SUIT, metallic=0.2, roughness=0.7)
     chrome = make_material("VegaChrome", CHROME, metallic=1.0, roughness=0.2)
     visor = make_material("VegaVisor", VISOR, metallic=0.9, roughness=0.15)
+    skin = make_material("VegaSkin", SKIN, metallic=0.0, roughness=0.62)
+    hair = make_material("VegaHair", HAIR, metallic=0.05, roughness=0.85)
+    stubble = make_material("VegaStubble", STUBBLE, metallic=0.0, roughness=0.9)
+    lips = make_material("VegaLips", LIPS, metallic=0.0, roughness=0.7)
+    eye = make_material("VegaEye", EYE, metallic=0.1, roughness=0.35)
+    scar = make_material("VegaScar", SCAR, metallic=0.0, roughness=0.8)
 
     objects = []
     meshes = []
@@ -292,17 +306,31 @@ def build():
     P(B("Vega_RifleStock", (0.02, -0.02, 1.94), 0.0, (0.09, 0.05, 0.075), dark), rifle)
     P(B("Vega_RifleMag", (0.36, -0.02, 1.84), 0.0, (0.06, 0.04, 0.06), dark), rifle)
 
-    # ================= Head / hood =================
-    # A marksman's hood: dark cowl sphere over the helmet, visor
-    # band across the face, a short peak at the brow.
-    P(S("Vega_Helmet", 16, 12, 0.225, (0.01, 0.0, 2.83), armor,
-        scale=(1.05, 0.95, 1.12)), head_e)
-    P(S("Vega_Hood", 16, 12, 0.245, (-0.03, 0.0, 2.86), dark,
-        scale=(1.02, 0.98, 1.05)), head_e)
-    P(B("Vega_Visor", (0.20, 0.0, 2.83), 0.0, (0.035, 0.135, 0.075), visor), head_e)
-    P(B("Vega_VisorGlow", (0.235, 0.0, 2.85), 0.0, (0.012, 0.105, 0.018), glow), head_e)
-    P(B("Vega_Jaw", (0.13, 0.0, 2.64), 0.0, (0.08, 0.13, 0.075), armor), head_e)
-    P(B("Vega_HoodPeak", (0.16, 0.0, 3.02), 0.0, (0.09, 0.11, 0.02), dark), head_e)
+    # ================= Head — bare face (2026-12-04 rework) =====
+    # Built to the portrait: weathered skin, greying short crop,
+    # stubble on the jaw, a scar down the right cheek, comm ear
+    # pods. Features are flat-material geometry sitting just
+    # proud of the head sphere — no atlas painting. Same
+    # construction as the Reyes rework.
+    P(S("Vega_Head", 16, 12, 0.21, (0.02, 0.0, 2.82), skin,
+        scale=(1.02, 0.92, 1.12)), head_e)
+    P(S("Vega_FaceJaw", 12, 10, 0.15, (0.055, 0.0, 2.71), skin,
+        scale=(0.95, 0.82, 0.85)), head_e)
+    P(S("Vega_Stubble", 12, 10, 0.148, (0.068, 0.0, 2.692), stubble,
+        scale=(0.90, 0.80, 0.80)), head_e)
+    P(S("Vega_Hair", 16, 12, 0.222, (-0.03, 0.0, 2.90), hair,
+        scale=(1.03, 0.97, 1.06)), head_e)
+    for side, s in (("L", 1.0), ("R", -1.0)):
+        P(B("Vega_Eye%s" % side, (0.205, s * 0.075, 2.865), 0.0,
+            (0.014, 0.028, 0.015), eye), head_e)
+        P(B("Vega_Brow%s" % side, (0.198, s * 0.078, 2.912), 0.0,
+            (0.010, 0.034, 0.008), hair), head_e)
+    P(B("Vega_Nose", (0.228, 0.0, 2.815), 0.0, (0.016, 0.020, 0.032), skin),
+      head_e)
+    P(B("Vega_Mouth", (0.196, 0.0, 2.748), 0.0, (0.008, 0.030, 0.006), lips),
+      head_e)
+    P(B("Vega_Scar", (0.20, -0.115, 2.79), 0.0, (0.005, 0.008, 0.030), scar),
+      head_e)
     for s in (1.0, -1.0):
         P(C("Vega_EarPod_%s" % ("L" if s > 0 else "R"), 12, 0.052, 0.045,
             2.86, dark, x=0.0, y=s * 0.205,
@@ -598,7 +626,9 @@ def main():
     export(objects)
     report(objects)
     ok = verify(objects)
-    render_icon()
+    # Icon render skipped since 2026-12-04: the Heroes-menu
+    # portrait is the painted portrait, not a model render — do
+    # not overwrite it. render_icon() is kept for manual use.
     print("BUILD RESULT:", "OK" if ok else "FAILED")
 
 
