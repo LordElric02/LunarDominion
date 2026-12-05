@@ -1449,6 +1449,8 @@ namespace LunarDominion.UI
                         t = t * t * (3f - 2f * t);
                         h = t * (2.3f + LairNoise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
+                    float groove = LairSigilGroove(lx, lz);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.10f);
                     heights[j, i] = Mathf.Clamp01(h / patchY);
                 }
             }
@@ -1456,7 +1458,7 @@ namespace LunarDominion.UI
 
             data.terrainLayers = new[]
             {
-                MakeLairLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f),
+                MakeLairLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
                 MakeLairLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
                 MakeLairLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
@@ -1475,6 +1477,8 @@ namespace LunarDominion.UI
                     float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
                                        + (lz / 16f) * (lz / 16f));
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
+                    float groove = LairSigilGroove(lx, lz);
+                    if (groove > 0f) basalt *= 1f - 0.8f * groove;
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -1538,6 +1542,35 @@ namespace LunarDominion.UI
                  + Mathf.Sin(z * 2.3f + Mathf.Sin(x * 0.9f) * 1.7f) * 0.5f;
         }
 
+        // ARENA SIGIL (Patrick's pick, 2026-12-04): the
+        // pattern carved into the lair floor — concentric
+        // rings around the fight-ring centre (0, -5), a
+        // medallion under the boss (0, 10), and a straight
+        // channel down the centre lane joining them.
+        // Returns a 0..1 groove mask in arena coordinates:
+        // the height recipe carves it 0.10 deep and the
+        // splat recipe inlays it with the rock layer. The
+        // Editor builder's bake mirrors this exactly.
+        private static float LairSigilGroove(float x, float z)
+        {
+            float g = 0f;
+            float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
+            float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.45f));
+            if (dBoss > 7f)
+                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.45f));
+            if (z > -5f && z < 10f)
+            {
+                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.45f))
+                    * Mathf.Clamp01((z + 5f) / 0.8f)
+                    * Mathf.Clamp01((10f - z) / 0.8f));
+            }
+            return g;
+        }
+
         // Metallic finish per layer (2026-12-04, Patrick —
         // the floor should be shiny/glinting metal like his
         // reference): the platform layer is polished plate
@@ -1545,7 +1578,7 @@ namespace LunarDominion.UI
         // near-matte, so the platform's glints stand out. The
         // Editor builder's bake mirrors these exact values.
         private static TerrainLayer MakeLairLayer(string name, Color baseColor, int seed,
-            float metallic, float smoothness)
+            float metallic, float smoothness, float tile = 6f, bool mask = false)
         {
             const int S = 128;
             var tex = new Texture2D(S, S, TextureFormat.RGBA32, true);
@@ -1554,8 +1587,15 @@ namespace LunarDominion.UI
             {
                 for (int x = 0; x < S; x++)
                 {
+                    // Surface breakup (2026-12-04, Patrick:
+                    // the silver read TOO SMOOTH): fine grain,
+                    // broad worn blotches and a faint brushed
+                    // streak, so the metal varies like a real
+                    // brushed surface instead of a mirror disc.
                     float n = LairNoise(x * 0.11f + seed, y * 0.11f - seed);
-                    float m = 1f + n * 0.16f;
+                    float b = LairNoise(x * 0.027f + seed * 2f, y * 0.027f - seed);
+                    float streak = Mathf.Sin(x * 0.85f + n * 2.5f) * 0.5f;
+                    float m = 1f + n * 0.10f + b * 0.20f + streak * 0.05f;
                     pixels[y * S + x] = new Color(
                         baseColor.r * m, baseColor.g * m, baseColor.b * m, 1f);
                 }
@@ -1563,14 +1603,37 @@ namespace LunarDominion.UI
             tex.SetPixels(pixels);
             tex.Apply();
             tex.wrapMode = TextureWrapMode.Repeat;
-            return new TerrainLayer
+            var layer = new TerrainLayer
             {
                 name = name,
                 diffuseTexture = tex,
-                tileSize = new Vector2(6f, 6f),
+                tileSize = new Vector2(tile, tile),
                 metallic = metallic,
                 smoothness = smoothness,
             };
+            if (mask)
+            {
+                // Mask map (Basalt only): R carries the
+                // metallic, A varies the gloss with the
+                // same blotch field as the diffuse — worn
+                // patches sit duller, polished lanes shine.
+                var maskTex = new Texture2D(S, S, TextureFormat.RGBA32, true);
+                var maskPixels = new Color[S * S];
+                for (int y = 0; y < S; y++)
+                {
+                    for (int x = 0; x < S; x++)
+                    {
+                        float b = LairNoise(x * 0.027f + seed * 2f, y * 0.027f - seed);
+                        float a = 0.80f + 0.20f * Mathf.Clamp01(b * 0.5f + 0.5f);
+                        maskPixels[y * S + x] = new Color(0.90f, 1f, 0f, a);
+                    }
+                }
+                maskTex.SetPixels(maskPixels);
+                maskTex.Apply();
+                maskTex.wrapMode = TextureWrapMode.Repeat;
+                layer.maskMapTexture = maskTex;
+            }
+            return layer;
         }
 
         // Builds the MechHeavyBoss prefab as the lair ENTER
@@ -3566,11 +3629,19 @@ namespace LunarDominion.UI
             // starts at x 0.24). Built once; RefreshPortraits
             // updates them. Turn state and a second HP read only —
             // the detail still lives in the Heroes screen.
+            // Enlarged 2026-12-04 (Patrick, with a Raid-style
+            // reference: "make the hero portraits larger,
+            // they're too small"): the row grows from
+            // 0.225 x 0.150 to 0.375 x 0.240 of the screen —
+            // each card goes from ~98x134 to ~167x243 px at
+            // 1080p. The fan's leftmost button sits at
+            // x ~0.755, so the wider row stays clear of it,
+            // and the log's band is higher than 0.24.
             var portraits = new GameObject("TurnPortraits");
             portraits.transform.SetParent(_turnHud.transform, false);
             var portraitsRt = portraits.AddComponent<RectTransform>();
             portraitsRt.anchorMin = new Vector2(0.015f, 0.015f);
-            portraitsRt.anchorMax = new Vector2(0.225f, 0.150f);
+            portraitsRt.anchorMax = new Vector2(0.375f, 0.240f);
             portraitsRt.offsetMin = Vector2.zero;
             portraitsRt.offsetMax = Vector2.zero;
             for (int i = 0; i < 4; i++)
@@ -3615,7 +3686,7 @@ namespace LunarDominion.UI
                     new Vector2(0.07f, 0.79f), new Vector2(0.70f, 0.95f),
                     Vector2.zero, Vector2.zero);
                 _portraitLevels[i] = UIHelpers.LabelInRect(frame.gameObject,
-                    "PortraitLevel" + i, "Lv 1", 16, Color.white,
+                    "PortraitLevel" + i, "Lv 1", 22, Color.white,
                     new Rect(0.12f, 0.79f, 0.70f, 0.95f), TextAnchor.MiddleLeft);
                 _portraitLevels[i].raycastTarget = false;
             }

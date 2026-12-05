@@ -92,6 +92,8 @@ namespace LunarDominion.Editor
                         t = t * t * (3f - 2f * t);
                         h = t * (2.3f + Noise(lx * 0.16f, lz * 0.16f) * 0.55f);
                     }
+                    float groove = SigilGroove(lx, lz);
+                    if (groove > 0f) h = Mathf.Max(0f, h - groove * 0.10f);
                     heights[j, i] = Mathf.Clamp01(h / PatchY);
                 }
             }
@@ -99,7 +101,7 @@ namespace LunarDominion.Editor
 
             data.terrainLayers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f),
+                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
                 GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
                 GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
@@ -114,6 +116,8 @@ namespace LunarDominion.Editor
                     float r = Mathf.Sqrt((lx / 21f) * (lx / 21f)
                                        + (lz / 16f) * (lz / 16f));
                     float basalt = 1f - Mathf.Clamp01((r - 0.85f) / 0.2f);
+                    float groove = SigilGroove(lx, lz);
+                    if (groove > 0f) basalt *= 1f - 0.8f * groove;
                     float dust = Mathf.Clamp01((r - 1.15f) / 0.5f) * 0.8f;
                     float rock = Mathf.Max(0f, 1f - basalt - dust);
                     float sum = basalt + rock + dust;
@@ -204,7 +208,7 @@ namespace LunarDominion.Editor
 
             var layers = new[]
             {
-                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f),
+                GetOrCreateLayer("LairBasalt", new Color(0.56f, 0.60f, 0.66f), 1701, 0.90f, 0.96f, 10f, true),
                 GetOrCreateLayer("LairRock", new Color(0.45f, 0.52f, 0.60f), 1702, 0.70f, 0.85f),
                 GetOrCreateLayer("LairDust", new Color(0.52f, 0.60f, 0.70f), 1703, 0.35f, 0.55f),
             };
@@ -413,22 +417,37 @@ namespace LunarDominion.Editor
         }
 
         private static TerrainLayer GetOrCreateLayer(string name, Color baseColor, int seed,
-            float metallic, float smoothness)
+            float metallic, float smoothness, float tile = 6f, bool mask = false)
         {
             string layerPath = TerrainFolder + "/" + name + ".asset";
             var layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(layerPath);
             if (layer != null)
             {
-                // Re-apply the metallic finish on every bake so
-                // an existing layer asset picks up finish
-                // changes (2026-12-04: shiny/glinting platform)
-                // instead of keeping its first-bake values.
+                // Re-apply the finish AND the surface on every
+                // bake so an existing layer asset picks up
+                // changes (2026-12-04: shiny platform, then
+                // the brushed breakup + mask map) instead of
+                // keeping its first-bake values. Textures are
+                // refilled IN PLACE — same assets, same GUIDs,
+                // no reference can go missing.
+                bool dirty = false;
                 if (layer.metallic != metallic || layer.smoothness != smoothness)
+                { layer.metallic = metallic; layer.smoothness = smoothness; dirty = true; }
+                var wantTile = new Vector2(tile, tile);
+                if (layer.tileSize != wantTile) { layer.tileSize = wantTile; dirty = true; }
+                var diffuse = layer.diffuseTexture as Texture2D;
+                if (diffuse != null)
                 {
-                    layer.metallic = metallic;
-                    layer.smoothness = smoothness;
-                    EditorUtility.SetDirty(layer);
+                    FillNoisePixels(diffuse, baseColor, seed);
+                    EditorUtility.SetDirty(diffuse);
                 }
+                if (mask)
+                {
+                    var maskTex = GetOrCreateMaskTexture(name, seed);
+                    if (layer.maskMapTexture != maskTex)
+                    { layer.maskMapTexture = maskTex; dirty = true; }
+                }
+                if (dirty) EditorUtility.SetDirty(layer);
                 return layer;
             }
 
@@ -444,10 +463,11 @@ namespace LunarDominion.Editor
             {
                 name = name,
                 diffuseTexture = tex,
-                tileSize = new Vector2(6f, 6f),
+                tileSize = new Vector2(tile, tile),
                 metallic = metallic,
                 smoothness = smoothness,
             };
+            if (mask) layer.maskMapTexture = GetOrCreateMaskTexture(name, seed);
             AssetDatabase.CreateAsset(layer, layerPath);
             return layer;
         }
@@ -457,13 +477,26 @@ namespace LunarDominion.Editor
             const int S = 128;
             var tex = new Texture2D(S, S, TextureFormat.RGBA32, true);
             tex.name = name;
+            FillNoisePixels(tex, baseColor, seed);
+            return tex;
+        }
+
+        // The surface recipe — mirrors BossLairView's
+        // MakeLairLayer exactly: fine grain, broad worn
+        // blotches and a faint brushed streak (2026-12-04:
+        // the silver read too smooth without breakup).
+        private static void FillNoisePixels(Texture2D tex, Color baseColor, int seed)
+        {
+            int S = tex.width;
             var pixels = new Color[S * S];
             for (int y = 0; y < S; y++)
             {
                 for (int x = 0; x < S; x++)
                 {
                     float n = Noise(x * 0.11f + seed, y * 0.11f - seed);
-                    float m = 1f + n * 0.16f;
+                    float b = Noise(x * 0.027f + seed * 2f, y * 0.027f - seed);
+                    float streak = Mathf.Sin(x * 0.85f + n * 2.5f) * 0.5f;
+                    float m = 1f + n * 0.10f + b * 0.20f + streak * 0.05f;
                     pixels[y * S + x] = new Color(
                         baseColor.r * m, baseColor.g * m, baseColor.b * m, 1f);
                 }
@@ -471,7 +504,46 @@ namespace LunarDominion.Editor
             tex.SetPixels(pixels);
             tex.Apply();
             tex.wrapMode = TextureWrapMode.Repeat;
-            return tex;
+        }
+
+        // Mask map for the Basalt layer: R carries the
+        // metallic, A varies the gloss with the same
+        // blotch field as the diffuse (worn = duller).
+        private static void FillMaskPixels(Texture2D tex, int seed)
+        {
+            int S = tex.width;
+            var pixels = new Color[S * S];
+            for (int y = 0; y < S; y++)
+            {
+                for (int x = 0; x < S; x++)
+                {
+                    float b = Noise(x * 0.027f + seed * 2f, y * 0.027f - seed);
+                    float a = 0.80f + 0.20f * Mathf.Clamp01(b * 0.5f + 0.5f);
+                    pixels[y * S + x] = new Color(0.90f, 1f, 0f, a);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Repeat;
+        }
+
+        private static Texture2D GetOrCreateMaskTexture(string name, int seed)
+        {
+            string maskPath = TerrainFolder + "/" + name + "MaskTex.asset";
+            var maskTex = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+            if (maskTex == null)
+            {
+                maskTex = new Texture2D(128, 128, TextureFormat.RGBA32, true);
+                maskTex.name = name + "MaskTex";
+                FillMaskPixels(maskTex, seed);
+                AssetDatabase.CreateAsset(maskTex, maskPath);
+            }
+            else
+            {
+                FillMaskPixels(maskTex, seed);
+                EditorUtility.SetDirty(maskTex);
+            }
+            return maskTex;
         }
 
         private static Material GetOrCreateTerrainMaterial()
@@ -500,6 +572,32 @@ namespace LunarDominion.Editor
         {
             return Mathf.Sin(x * 1.7f + Mathf.Sin(z * 1.3f) * 2.1f) * 0.5f
                  + Mathf.Sin(z * 2.3f + Mathf.Sin(x * 0.9f) * 1.7f) * 0.5f;
+        }
+
+        // ARENA SIGIL — mirrors BossLairView.LairSigilGroove
+        // exactly (Patrick's pick, 2026-12-04): rings around
+        // the fight-ring centre (0, -5) at r 6 / 10 / 15
+        // (the outer ring stops at the medallion), a boss
+        // medallion at (0, 10) r 5 / 3.2, and the centre
+        // lane channel joining them. 0..1 groove mask.
+        private static float SigilGroove(float x, float z)
+        {
+            float g = 0f;
+            float dRing = Mathf.Sqrt(x * x + (z + 5f) * (z + 5f));
+            float dBoss = Mathf.Sqrt(x * x + (z - 10f) * (z - 10f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 6f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 10f) / 0.45f));
+            if (dBoss > 7f)
+                g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dRing - 15f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 5f) / 0.45f));
+            g = Mathf.Max(g, 1f - Mathf.Clamp01(Mathf.Abs(dBoss - 3.2f) / 0.45f));
+            if (z > -5f && z < 10f)
+            {
+                g = Mathf.Max(g, (1f - Mathf.Clamp01(Mathf.Abs(x) / 0.45f))
+                    * Mathf.Clamp01((z + 5f) / 0.8f)
+                    * Mathf.Clamp01((10f - z) / 0.8f));
+            }
+            return g;
         }
     }
 }
