@@ -255,6 +255,10 @@ namespace LunarDominion.UI
 
         private enum IntentSlotState { Next, Armed, Pending, Cooling, Spent }
         private Text _turnOrderText;
+        private GameObject _timeoutBadge;
+        private Text _timeoutBadgeText;
+        private Image _timeoutBadgeImg;
+        private CanvasGroup _timeoutBadgeGroup;
         private Text _turnLogText;
         private Text _turnHintText;
         private GameObject _actionBar;
@@ -3663,6 +3667,25 @@ namespace LunarDominion.UI
             _turnIntentText = UIHelpers.LabelInRect(_turnHud, "TurnIntent", "", 15, UIHelpers.Hex("#FFB74D"),
                 new Rect(0.22f, 0.6925f, 0.78f, 0.71f), TextAnchor.MiddleCenter);
             BuildIntentRow();
+
+            // Timeout warning badge (Patrick 2026-12-04):
+            // a flashing pill centred under the intent line
+            // for the last three rounds — orange "N ROUNDS
+            // LEFT", red "FINAL ROUND". RefreshTurnUi sets
+            // its text, colour and visibility; Update()
+            // blinks it through the CanvasGroup.
+            _timeoutBadge = UIHelpers.Panel(_turnHud, "TimeoutBadge",
+                new Color(0.45f, 0.22f, 0.04f, 0.95f),
+                new Vector2(0.35f, 0.645f), new Vector2(0.615f, 0.685f),
+                Vector2.zero, Vector2.zero);
+            _timeoutBadgeImg = _timeoutBadge.GetComponent<Image>();
+            if (_timeoutBadgeImg != null) _timeoutBadgeImg.raycastTarget = false;
+            _timeoutBadgeGroup = _timeoutBadge.AddComponent<CanvasGroup>();
+            _timeoutBadgeText = UIHelpers.LabelInRect(_timeoutBadge, "TimeoutBadgeText", "", 22,
+                Color.white, new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _timeoutBadgeText.fontStyle = FontStyle.Bold;
+            _timeoutBadgeText.raycastTarget = false;
+            _timeoutBadge.SetActive(false);
             _turnLogText = UIHelpers.LabelInRect(_turnHud, "TurnLog", "", 19, UIHelpers.Hex("#B0BEC5"),
                 new Rect(0.015f, 0.19f, 0.30f, 0.325f), TextAnchor.UpperLeft);
             _turnHintText = UIHelpers.LabelInRect(_turnHud, "TurnHint", "", 22, Color.white,
@@ -4902,6 +4925,10 @@ namespace LunarDominion.UI
                     if (bar.Root != null && bar.Figure != null)
                         bar.Root.transform.position = bar.Figure.transform.position + new Vector3(0f, 3.55f * TurnHeroScale, 0f);
                 }
+                // Timeout badge blink (2026-12-04): a
+                // square-wave flash, on ~60% of each cycle.
+                if (_timeoutBadge != null && _timeoutBadge.activeSelf && _timeoutBadgeGroup != null)
+                    _timeoutBadgeGroup.alpha = (Time.time * 1.5f % 1f) < 0.62f ? 1f : 0.30f;
                 // Cinematic C2: decay the heavy-hit vignette.
                 if (_vignetteAlpha > 0f)
                     _vignetteAlpha = Mathf.MoveTowards(_vignetteAlpha, 0f, Time.deltaTime * 1.3f);
@@ -5121,6 +5148,24 @@ namespace LunarDominion.UI
                 else if (!_turnFight.Finished && roundsLeft <= 3)
                     orderSb.Append($"   <color=#FFB74D><b>{roundsLeft} round{(roundsLeft == 1 ? "" : "s")} left</b></color>");
                 _turnOrderText.text = orderSb.ToString();
+                // The flashing badge mirrors the suffix
+                // above, big and impossible to miss.
+                if (_timeoutBadge != null)
+                {
+                    bool showBadge = !_turnFight.Finished && roundsLeft <= 3;
+                    _timeoutBadge.SetActive(showBadge);
+                    if (showBadge)
+                    {
+                        bool finalRound = roundsLeft <= 0;
+                        _timeoutBadgeText.text = finalRound
+                            ? "⚠ FINAL ROUND"
+                            : $"⚠ {roundsLeft} ROUND{(roundsLeft == 1 ? "" : "S")} LEFT";
+                        if (_timeoutBadgeImg != null)
+                            _timeoutBadgeImg.color = finalRound
+                                ? new Color(0.55f, 0.07f, 0.07f, 0.95f)
+                                : new Color(0.45f, 0.22f, 0.04f, 0.95f);
+                    }
+                }
             }
             if (_turnFight.SlamCharged) ShowWarning("⚠ SEISMIC SLAM INCOMING");
             if (_turnLogText != null)
