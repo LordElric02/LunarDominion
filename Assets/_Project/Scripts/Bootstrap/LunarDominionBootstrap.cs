@@ -639,6 +639,22 @@ namespace LunarDominion.Bootstrap
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
+        // Focus regain (Patrick, 2026-12-05): on device,
+        // losing focus pauses the frame loop, which froze
+        // the frame-stepped march markers while the wall
+        // clock kept running. Resync the marches to the
+        // clock when the app comes back. Device builds
+        // only: Patrick settled in 2026-11 that Editor
+        // marches may freeze while the Editor is
+        // unfocused - only the phone behaviour matters.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) return;
+#if !UNITY_EDITOR
+            if (_excursions != null) _excursions.ResyncMarchesOnResume();
+#endif
+        }
+
         private void RefreshAll()
         {
             _baseView?.ApplyGhostStates();

@@ -903,6 +903,28 @@ namespace LunarDominion.Expeditions
         {
             if (_marchesRestored) return;
             _marchesRestored = true;
+            ResyncMarches();
+        }
+
+        /// <summary>Focus-regain resync (Patrick, 2026-12-05):
+        /// on the phone, losing focus pauses Unity's frame
+        /// loop, so the view's frame-stepped march markers
+        /// froze mid-route while the wall clock kept running -
+        /// the army arrived late by however long the app sat
+        /// in the background. The march records are already
+        /// clock-based, so run the same resync the load path
+        /// uses: markers jump to where the elapsed time puts
+        /// them, and legs whose time ran out while the app was
+        /// away resolve on the spot. The load-time restore
+        /// owns the first sync, so this no-ops until it ran.</summary>
+        public void ResyncMarchesOnResume()
+        {
+            if (!_marchesRestored) return;
+            ResyncMarches();
+        }
+
+        private void ResyncMarches()
+        {
             EnsureMarchArrays();
             var now = DateTime.UtcNow;
             bool any = false;
