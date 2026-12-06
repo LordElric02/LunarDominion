@@ -107,6 +107,9 @@ namespace LunarDominion.UI
         // ACCOUNT button, so ordering never matters.
         public AccountManager AccountManager { get; set; }
         private Canvas _canvas;
+        private Button _accountBtn;
+        private Button _cancelNameBtn;
+        private bool _nameEditorLocked;
         private AccountPanelView _accountPanel;
 
         public void Build(Canvas canvas, GameController controller)
@@ -556,6 +559,7 @@ namespace LunarDominion.UI
             accountRt.offsetMin = Vector2.zero;
             accountRt.offsetMax = Vector2.zero;
             accountBtn.onClick.AddListener(OpenAccountPanel);
+            _accountBtn = accountBtn;
 
             var cancelBtn = UIHelpers.Button(card, "CancelName", "CANCEL", 26,
                 UIHelpers.Hex("#2A3B52"), Color.white);
@@ -565,6 +569,7 @@ namespace LunarDominion.UI
             cancelRt.offsetMin = Vector2.zero;
             cancelRt.offsetMax = Vector2.zero;
             cancelBtn.onClick.AddListener(CloseNameEditor);
+            _cancelNameBtn = cancelBtn;
 
             var saveBtn = UIHelpers.Button(card, "SaveName", "SAVE", 26,
                 UIHelpers.Hex("#2A3B52"), Color.white);
@@ -578,12 +583,45 @@ namespace LunarDominion.UI
             _editorRoot.SetActive(false);
         }
 
+        /// <summary>Tour lock (Patrick 2026-12-05): while
+        /// the onboarding tour runs, the name editor offers
+        /// SAVE only — ACCOUNT (which can reach sign-out and
+        /// account deletion) and CANCEL are disabled, so a
+        /// first-time player at the Step 0 rename can't wander
+        /// into account management mid-tour. The TutorialView
+        /// drives this through the Bootstrap, on the same
+        /// schedule as the INBOX/SHOP locks; SAVE stays live
+        /// (the field is pre-filled, so at later steps SAVE is
+        /// also the way out of the panel).</summary>
+        public void SetNameEditorLocked(bool locked)
+        {
+            _nameEditorLocked = locked;
+            ApplyNameEditorLock();
+        }
+
+        private void ApplyNameEditorLock()
+        {
+            SetEditorButtonEnabled(_accountBtn, !_nameEditorLocked);
+            SetEditorButtonEnabled(_cancelNameBtn, !_nameEditorLocked);
+        }
+
+        private static void SetEditorButtonEnabled(Button btn, bool enabled)
+        {
+            if (btn == null) return;
+            btn.interactable = enabled;
+            var img = btn.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#2A3B52") : UIHelpers.Hex("#12161D");
+            var label = btn.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+        }
+
         private void OpenNameEditor()
         {
             if (_editorRoot == null || _controller == null) return;
             _editorHint.text = "";
             _nameInput.text = _controller.State.Username ?? "";
             _editorRoot.SetActive(true);
+            ApplyNameEditorLock();
             _nameInput.ActivateInputField();
         }
 

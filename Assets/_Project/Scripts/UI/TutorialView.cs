@@ -89,6 +89,13 @@ namespace LunarDominion.UI
         // sign-off step.
         public System.Action<bool> SetShopEnabled { get; set; }
 
+        // The name editor follows the same tour lock
+        // (2026-12-05, Patrick): while the tour runs it
+        // offers SAVE only — ACCOUNT and CANCEL disabled —
+        // so the Step 0 rename can't detour into account
+        // management (sign-out / delete) mid-tour.
+        public System.Action<bool> SetNameEditorLocked { get; set; }
+
         // Wired by Bootstrap to the ArmyView: step 7 turns on
         // its gold guide chevron (CHOOSE → ASSIGN → + →
         // CONFIRM); every other step turns it off.
@@ -912,6 +919,7 @@ namespace LunarDominion.UI
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetShopEnabled != null) SetShopEnabled(true);
+                if (SetNameEditorLocked != null) SetNameEditorLocked(false);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetHeroesGuidance != null) SetHeroesGuidance(false);
                 if (SetMapGuidance != null) SetMapGuidance(0);
@@ -922,6 +930,7 @@ namespace LunarDominion.UI
             // sign-off step (11) frees it, like the nav tabs.
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
             if (SetShopEnabled != null) SetShopEnabled(step == 11);
+            if (SetNameEditorLocked != null) SetNameEditorLocked(step != 11);
             // Step 8 keeps the guidance too: the chevron's
             // last job is pointing at BACK until the player
             // leaves the Army screen.
