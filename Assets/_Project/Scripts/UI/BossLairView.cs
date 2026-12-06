@@ -1164,7 +1164,7 @@ namespace LunarDominion.UI
         // back to the generated surfaces.
         private static GameObject FindSceneTerrain(string name)
         {
-            foreach (var t in UnityEngine.Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include))
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (t.name == name) return t.gameObject;
             }
