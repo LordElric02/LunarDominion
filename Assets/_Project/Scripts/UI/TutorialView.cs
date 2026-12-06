@@ -148,6 +148,17 @@ namespace LunarDominion.UI
         private bool _voiceDucked;
         private Text _tapHint;
         private Button _skipButton;
+
+        // Two-tap skip (2026-12-06, Patrick): the SKIP
+        // button sits in the same top-right corner as the
+        // BACK buttons of the screens the tour sends the
+        // player into (the Gear panel above all) - one
+        // stray tap meant for BACK ended the whole tour a
+        // step before the farming beat, twice in one
+        // night. The first tap arms the button ("SURE?");
+        // only a second tap inside the window skips.
+        private bool _skipArmed;
+        private float _skipArmUntil;
         private GameObject _chooser;
         private readonly Dictionary<UnitId, Button> _pickButtons = new Dictionary<UnitId, Button>();
 
@@ -934,6 +945,7 @@ namespace LunarDominion.UI
         private void Update()
         {
             if (_controller == null || _controller.State == null) return;
+            if (_skipArmed && Time.unscaledTime > _skipArmUntil) DisarmSkip();
             // The opening cinematic plays before the tour on a
             // first-ever start; hold the box (and the chooser)
             // hidden until it finishes or is skipped.
@@ -1030,6 +1042,7 @@ namespace LunarDominion.UI
         private void EnterStep(int step)
         {
             _shownStep = step;
+            DisarmSkip();
             // A new step means Mbenga has moved the player on —
             // close any building popup the last step left open
             // (Patrick, 2026-11-30: the Marine Foundry popup was
@@ -1277,8 +1290,29 @@ namespace LunarDominion.UI
             // action itself advances the tour.
         }
 
+        private void SetSkipLabel(string text)
+        {
+            if (_skipButton == null) return;
+            var label = _skipButton.GetComponentInChildren<Text>();
+            if (label != null) label.text = text;
+        }
+
+        private void DisarmSkip()
+        {
+            _skipArmed = false;
+            SetSkipLabel("SKIP \u25b8");
+        }
+
         private void OnSkip()
         {
+            if (!_skipArmed || Time.unscaledTime > _skipArmUntil)
+            {
+                _skipArmed = true;
+                _skipArmUntil = Time.unscaledTime + 3f;
+                SetSkipLabel("SURE?");
+                return;
+            }
+            DisarmSkip();
             var state = _controller.State;
             if (_tour2Active)
             {
