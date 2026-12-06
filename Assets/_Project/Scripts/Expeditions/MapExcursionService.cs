@@ -176,6 +176,12 @@ namespace LunarDominion.Expeditions
             _view = view;
             _saveGame = saveGame;
             _notifyChanged = notifyChanged;
+            // Take ownership of the view's tracker first
+            // (2026-12-06): on a DEV reset this service is
+            // rebuilt while the view lives on — clear the
+            // rows the previous service set, then let the
+            // restore passes below re-add the real ones.
+            if (view != null) view.ClearExcursionRows();
             // Restore occupations from the save (previous session):
             // those armies are still farming, so their slots are busy
             // until they complete (CheckOccupationDue runs on the

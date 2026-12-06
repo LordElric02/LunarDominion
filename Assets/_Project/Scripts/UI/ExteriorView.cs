@@ -3192,6 +3192,28 @@ namespace LunarDominion.UI
             RefreshMarchPanel();
         }
 
+        // Clear every tracker row, march and farm alike
+        // (2026-12-06): MapExcursionService calls this when
+        // it takes ownership of the view. The service is
+        // rebuilt on a DEV reset while the view lives on,
+        // and rows the previous service set would otherwise
+        // outlive the game they described — a ghost
+        // "Farming Biomass" row from a pre-reset occupation
+        // haunted a fresh tour run exactly this way, and a
+        // stale march row would keep a live arrival
+        // callback into the dead service besides. The new
+        // service's restore passes re-add only the rows
+        // the current game actually has.
+        public void ClearExcursionRows()
+        {
+            for (int slot = 0; slot < GameState.MaxArmies; slot++)
+            {
+                CancelMarch(slot);
+                ClearFarmRow(slot);
+            }
+            RefreshMarchPanel();
+        }
+
         // Rebuild the march tracker from the current march
         // and farming state: one row per army out of base
         // (marching armies labelled by the service at
