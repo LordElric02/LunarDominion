@@ -429,7 +429,7 @@ namespace LunarDominion.UI
                         Lines = new[]
                         {
                             "Welcome to Vesper, Commander. I'm Dr. Mbenga — I'll be your guide for this tour of Lunar Dominion.",
-                            "Vesper doesn't coddle anyone, Commander. No air, killing cold, and wildlife with strong opinions about neighbours.",
+                            "Vesper doesn't coddle anyone, Commander. Air that's poison to us, killing cold, and wildlife with strong opinions about neighbours.",
                             "But the soil is rich: Biomass, Alloy, Helium-3 — everything a base needs to grow.",
                             "Grow the base, feed the Nexus — and mind the lava tubes south of here. The first survey crews swore something sleeps down there: a machine from the Architects' time, a colossus of rust and patience. Rumours, Commander. Probably. We will not be visiting it today.",
                             "This is your base. Or it will be. Four buildings standing, five holograms, and a lot of dust. Let's fix that.",
