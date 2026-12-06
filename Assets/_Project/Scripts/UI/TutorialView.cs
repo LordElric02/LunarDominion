@@ -458,7 +458,7 @@ namespace LunarDominion.UI
                             "The Alloy Extractor pulls metal straight out of the ground.",
                             "Biomass, Alloy, Helium-3, Energy — those four numbers up top? That's your whole economy, Commander.",
                             "Energy's the fourth — it pays for every march and every fight, and the tank refills at midnight, full, whether you spent it wisely or not.",
-                            "Now, fair warning — these two are a trickle, not a river.",
+                            "Now, fair warning — the Hydroponics Dome and the Extractor pay a wage, not a fortune. Steady work, day and night, but a commander doesn't get rich staying home.",
                             "The real hauls are out on the surface. We'll get there."
                         }
                     };
