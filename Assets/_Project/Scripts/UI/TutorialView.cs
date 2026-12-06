@@ -600,7 +600,7 @@ namespace LunarDominion.UI
                     var farmLines = new List<string>
                     {
                         "That's the loop, commander: build, recruit, fight, harvest. One more piece — your army can hold ground, not just take it.",
-                        "Tap a green Biomass spring on the Map and send Army 1 to occupy it. They'll gather while you do other things.",
+                        "Back to the Map — MENU, then Map. Tap a green Biomass spring and send Army 1 to occupy it. They'll gather while you do other things.",
                     };
                     if (HasInjuredMarine())
                         farmLines.Add("And if anyone came back hurt from that camp — the Hospital earns its keep today. Wounded Marines heal there. Officers are tougher; they shake it off on their own.");
