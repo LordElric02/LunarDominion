@@ -1146,12 +1146,29 @@ namespace LunarDominion.UI
         // otherwise the generated slabs stand.
         private static bool AdoptLairSurface(Transform parent, string name)
         {
-            var go = GameObject.Find(name);
+            var go = FindSceneTerrain(name);
             if (go == null) return false;
             var terrain = go.GetComponent<Terrain>();
             if (terrain == null || terrain.terrainData == null) return false;
+            go.SetActive(true);
             go.transform.SetParent(parent, true);
             return true;
+        }
+
+        // Finds a scene terrain by name whether or not it
+        // is active (2026-12-05): the baked lair surfaces
+        // start inactive in the scene so they stay hidden
+        // in the open world until the arena adopts them,
+        // and GameObject.Find skips inactive objects -
+        // without this the adoption would silently fall
+        // back to the generated surfaces.
+        private static GameObject FindSceneTerrain(string name)
+        {
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include))
+            {
+                if (t.name == name) return t.gameObject;
+            }
+            return null;
         }
 
         private static GameObject ChamberBox(Transform parent, string name,
@@ -1485,8 +1502,10 @@ namespace LunarDominion.UI
             // scene object Patrick can sculpt and paint with the
             // Terrain tools. Adopt it (it keeps its world
             // placement) and skip the generated patch; the ring
-            // is built either way.
-            var baked = GameObject.Find("LairTerrain");
+            // is built either way. The scene object starts
+            // inactive so it stays hidden in the open world
+            // until this adoption switches it on (2026-12-05).
+            var baked = FindSceneTerrain("LairTerrain");
             var bakedTerrain = baked != null ? baked.GetComponent<Terrain>() : null;
             // A baked terrain whose data reference went
             // missing (an old rebake deleted the asset) must
@@ -1494,6 +1513,7 @@ namespace LunarDominion.UI
             // the fight always has a floor.
             if (bakedTerrain != null && bakedTerrain.terrainData != null)
             {
+                baked.SetActive(true);
                 baked.transform.SetParent(_arenaRoot.transform, true);
                 BuildLairRing();
                 return;
