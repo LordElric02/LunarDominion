@@ -2177,7 +2177,13 @@ namespace LunarDominion.UI
                 var colors = new Color[renderers.Length];
                 for (int r = 0; r < renderers.Length; r++)
                 {
-                    colors[r] = renderers[r].material.color;
+                    // Guarded (2026-12-05): some pack materials
+                    // (the 3ds Max physical shader, e.g. Mi_130)
+                    // have no _Color property - reading .color on
+                    // them logs an error and returns black. The
+                    // long-standing lone Console error traced here.
+                    var m = renderers[r].material;
+                    colors[r] = (m != null && m.HasProperty("_Color")) ? m.color : Color.white;
                 }
                 _mapPoints.Add(new MapPoint { Go = go, Data = DataForNodeDef(i), Renderers = renderers, OriginalColors = colors });
             }
@@ -4066,7 +4072,13 @@ namespace LunarDominion.UI
                 for (int i = 0; i < point.Renderers.Length; i++)
                 {
                     if (point.Renderers[i] == null) continue;
-                    point.Renderers[i].material.color = occupied
+                    // Same _Color guard as the capture in
+                    // BuildMapPoints (2026-12-05): a material
+                    // without the property can't take the amber
+                    // tint (or the restore) - skip it silently.
+                    var m = point.Renderers[i].material;
+                    if (m == null || !m.HasProperty("_Color")) continue;
+                    m.color = occupied
                         ? new Color(1.0f, 0.65f, 0.15f)
                         : point.OriginalColors[i];
                 }
