@@ -128,6 +128,8 @@ namespace LunarDominion.UI
             scroll.content = contentRt;
         }
 
+        public bool IsShown => _root != null && _root.activeSelf;
+
         public void Show()
         {
             _root.SetActive(true);

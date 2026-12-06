@@ -50,6 +50,13 @@ namespace LunarDominion.UI
         private const int PickStep = 4;
         private const int LastBuiltStep = 11;
         private const int StepDone = 99;
+        // Tour 2 (Research, Nexus 5) runs on the same step
+        // machine with its own step range and its own
+        // persisted field (GameState.ResearchTourStep):
+        // 20 = R1 the return, 21 = R2 build the Lab,
+        // 22 = R3 the tree and the first research.
+        private const int Tour2FirstStep = 20;
+        private const int Tour2LastStep = 22;
 
         private GameController _controller;
 
@@ -70,6 +77,14 @@ namespace LunarDominion.UI
         // (Bootstrap-wired, like IsMapOpen).
         public System.Func<bool> IsArmyOpen { get; set; }
         public System.Func<bool> IsHeroesOpen { get; set; }
+
+        // Tour 2 wiring (2026-12-06): the Research tab's
+        // open state (for step 22's nav chevron, the Army /
+        // Heroes pattern) and the Base tab's (Tour 2's
+        // trigger only fires while the player stands on
+        // the Base, per the design doc).
+        public System.Func<bool> IsResearchOpen { get; set; }
+        public System.Func<bool> IsBaseOpen { get; set; }
 
         private Text _navChevron;
 
@@ -150,6 +165,10 @@ namespace LunarDominion.UI
         private int _pointerBuilding = -1;
 
         private int _shownStep = int.MinValue;
+        // True while Tour 2 (not Tour 1) is the running
+        // tour: the machine then reads and writes
+        // ResearchTourStep instead of TutorialStep.
+        private bool _tour2Active;
         private int _lineIndex;
         private Phase _phase = Phase.Lines;
 
@@ -224,7 +243,7 @@ namespace LunarDominion.UI
         private void UpdatePointer(int step)
         {
             if (_pointer == null) return;
-            bool show = step >= 0 && step <= LastBuiltStep && _pointerBuilding >= 0;
+            bool show = IsVisibleStep(step) && _pointerBuilding >= 0;
             if (!show || BaseView == null
                 || !BaseView.TryBuildingTop((BuildingId)_pointerBuilding, out var top))
             {
@@ -603,6 +622,61 @@ namespace LunarDominion.UI
                             "Questions will keep. The moon won't. Good hunting.",
                         },
                     };
+                case 20:
+                    // Tour 2, R1 — the return (Tap). Line 1 is
+                    // phrased for both audiences (2026-12-06):
+                    // a fresh Nexus 5 hears the news; a
+                    // catch-up account (LordGarth, Nexus 9
+                    // before the tour existed) hears history.
+                    // The Nov 27 script's "just hit level 5"
+                    // would be stale for the second group.
+                    return new StepDef
+                    {
+                        Kind = StepKind.Tap,
+                        Lines = new[]
+                        {
+                            "Commander — look at this place. Ever since your Nexus hit level 5, the west street has been open for business.",
+                            "Come. Your laboratory is waiting."
+                        }
+                    };
+                case 21:
+                    // Tour 2, R2 — build the Lab (Action).
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Lines = new[]
+                        {
+                            "The Research Lab. Tap it, and hit Build — first construction is free, as always."
+                        }
+                    };
+                case 22:
+                    // Tour 2, R3 — the tree and the first
+                    // research (Action, TOP layout like Tour
+                    // 1's screen steps). One script line was
+                    // corrected against the code (2026-12-06):
+                    // research completion sends NO Inbox
+                    // report in the current game, so the
+                    // wrap-up no longer promises one.
+                    return new StepDef
+                    {
+                        Kind = StepKind.Action,
+                        Top = true,
+                        Lines = new[]
+                        {
+                            "MENU, then Research. Three branches, Commander.",
+                            "Base makes your economy stronger. Combat makes your soldiers stronger. Expeditions makes every trip out there pay better.",
+                            "Every node has five levels.",
+                            "Start simple: Hydroponics Efficiency. Your Dome grows 3% more Biomass per level — forever.",
+                            "A hundred and fifty Biomass, a hundred Alloy. Tap it, then Start Research."
+                        },
+                        AfterLines = new[]
+                        {
+                            "Two rules. One research at a time — my lab has one bench, and I guard it jealously.",
+                            "And a node can never out-level the Lab itself. A level-3 node needs a level-3 Lab.",
+                            "Research keeps working whether you're watching, asleep, or gone. It finishes on its own — and the level is yours to keep.",
+                            "That's the lab's promise."
+                        }
+                    };
                 default:
                     return null;
             }
@@ -629,6 +703,16 @@ namespace LunarDominion.UI
         }
 
         private bool MapOpen() => IsMapOpen != null && IsMapOpen();
+
+        // A step value the dialogue box shows for: Tour 1's
+        // 0-11 or Tour 2's 20-22. Everything else (armed,
+        // done, not-applicable) keeps the box hidden and the
+        // tour locks released.
+        private static bool IsVisibleStep(int step)
+        {
+            return (step >= 0 && step <= LastBuiltStep)
+                || (step >= Tour2FirstStep && step <= Tour2LastStep);
+        }
 
         private bool PredicateMet()
         {
@@ -665,6 +749,23 @@ namespace LunarDominion.UI
                     if (state.StarterHeroId == 0 || _controller.Gear == null) return false;
                     for (int s = 0; s < 6; s++)
                         if (_controller.Gear.EquippedPiece(state.StarterHeroId, (GearSlot)s) != null) return true;
+                    return false;
+                case 21:
+                    // Tour 2, R2: the Lab stands.
+                    return state.GetLevel(BuildingId.ResearchLab) >= 1;
+                case 22:
+                    // Tour 2, R3: a research is running, or any
+                    // node already stands levelled — state-based,
+                    // like every other beat, so a catch-up
+                    // account that researched long ago completes
+                    // on its own facts.
+                    if (_controller.Research == null) return false;
+                    if (_controller.Research.IsResearching) return true;
+                    foreach (ResearchId rid in System.Enum.GetValues(typeof(ResearchId)))
+                    {
+                        if (rid == ResearchId.None) continue;
+                        if (_controller.Research.GetLevel(rid) >= 1) return true;
+                    }
                     return false;
                 case 10:
                     // Arrival only (Patrick 2026-11-30): the
@@ -723,6 +824,10 @@ namespace LunarDominion.UI
                         ? _controller.UnitDefinitions.Find(d => d.Id == (UnitId)state.StarterHeroId) : null;
                     string officer = starterDef != null ? starterDef.DisplayName : "your officer";
                     return "▸ Open Heroes, tap " + officer + ", then GEAR — and equip the gear piece from the camp.";
+                case 21:
+                    return "▸ Tap the Research Lab on the west street — the gold arrow marks it — then hit Build. It's free.";
+                case 22:
+                    return "▸ MENU, then Research: tap Hydroponics Efficiency, then Start Research — 150 Biomass, 100 Alloy.";
                 case 10:
                     if (MarchKind(0) != -99)
                         return "▸ Army 1 is on its way — tap its row on the right to ride along.";
@@ -807,6 +912,7 @@ namespace LunarDominion.UI
                 if (step == 7 && (IsArmyOpen == null || !IsArmyOpen())) want = NavTab.Army;
                 else if ((step == 8 || step == 10) && !MapOpen()) want = NavTab.Map;
                 else if (step == 9 && (IsHeroesOpen == null || !IsHeroesOpen())) want = NavTab.Heroes;
+                else if (step == 22 && (IsResearchOpen == null || !IsResearchOpen())) want = NavTab.Research;
                 if (want.HasValue)
                     target = Nav.IsBarOpen ? Nav.TabRect(want.Value)
                         : (Nav.IsPillVisible ? Nav.MenuPillRect : null);
@@ -837,7 +943,31 @@ namespace LunarDominion.UI
                 _chooser.SetActive(false);
                 return;
             }
-            int step = _controller.State.TutorialStep;
+            var st = _controller.State;
+            // Tour 2 trigger (2026-12-06, Patrick): Mbenga's
+            // Nexus 5 return, per the design doc — it fires
+            // when the Lab gate is met, Tour 1 is not
+            // running, and the player is standing on the
+            // Base. ResearchTourStep 0 (armed by NewGame)
+            // and -1 (a save that predates the field — his
+            // phone account among them; Patrick's catch-up
+            // call) both start it; 20-22 resume a run the
+            // app closed mid-tour.
+            if (!_tour2Active
+                && !(st.TutorialStep >= 0 && st.TutorialStep <= LastBuiltStep)
+                && st.NexusLevel >= 5
+                && (st.ResearchTourStep == 0 || st.ResearchTourStep == -1
+                    || (st.ResearchTourStep >= Tour2FirstStep && st.ResearchTourStep <= Tour2LastStep))
+                && (IsBaseOpen == null || IsBaseOpen()))
+            {
+                _tour2Active = true;
+                if (st.ResearchTourStep < Tour2FirstStep)
+                {
+                    st.ResearchTourStep = Tour2FirstStep;
+                    _controller.SaveGame();
+                }
+            }
+            int step = _tour2Active ? st.ResearchTourStep : st.TutorialStep;
             if (step != _shownStep) EnterStep(step);
             UpdatePointer(step);
             UpdateNavCue(step);
@@ -850,7 +980,7 @@ namespace LunarDominion.UI
                 if (SetMusicDucked != null) SetMusicDucked(false);
             }
 
-            bool visible = step >= 0 && step <= LastBuiltStep;
+            bool visible = IsVisibleStep(step);
             _dialogue.SetActive(visible);
             if (!visible)
             {
@@ -908,7 +1038,7 @@ namespace LunarDominion.UI
             _lineIndex = 0;
             _phase = Phase.Lines;
             _chooser.SetActive(false);
-            bool visible = step >= 0 && step <= LastBuiltStep;
+            bool visible = IsVisibleStep(step);
             _dialogue.SetActive(visible);
             if (!visible)
             {
@@ -924,6 +1054,7 @@ namespace LunarDominion.UI
                 if (SetHeroesGuidance != null) SetHeroesGuidance(false);
                 if (SetMapGuidance != null) SetMapGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
+                _tour2Active = false;
                 return;
             }
             // While the tour runs the INBOX stays shut; the
@@ -960,14 +1091,21 @@ namespace LunarDominion.UI
         private void ApplyNavLocks()
         {
             if (Nav == null) return;
-            int step = _controller != null && _controller.State != null
-                ? _controller.State.TutorialStep : -1;
+            int step = _shownStep;
             foreach (NavTab tab in System.Enum.GetValues(typeof(NavTab)))
                 Nav.SetTabEnabled(tab, NavAllowed(step, tab));
         }
 
         private static bool NavAllowed(int step, NavTab tab)
         {
+            // Tour 2: Base is the way out, as always; the
+            // Research tab joins it only at R3, the beat
+            // that teaches the tree.
+            if (step >= Tour2FirstStep && step <= Tour2LastStep)
+            {
+                if (tab == NavTab.Base) return true;
+                return step == Tour2LastStep && tab == NavTab.Research;
+            }
             // Off-tour, finished, and the sign-off step leave
             // every tab live. Base is always live — it is the
             // way out of any panel.
@@ -990,6 +1128,10 @@ namespace LunarDominion.UI
         public bool AllowBuildingPanel(BuildingId id)
         {
             if (_controller == null || _controller.State == null) return true;
+            // Tour 2: only the Lab opens, and only at R2,
+            // the beat that builds it.
+            if (_shownStep >= Tour2FirstStep && _shownStep <= Tour2LastStep)
+                return _shownStep == Tour2FirstStep + 1 && id == BuildingId.ResearchLab;
             int step = _controller.State.TutorialStep;
             if (step < 0 || step > LastBuiltStep) return true;
             switch (step)
@@ -1027,6 +1169,12 @@ namespace LunarDominion.UI
                 case 3: FocusAndPoint(BuildingId.MarineFoundry); break;
                 case 5: FocusAndPoint(BuildingId.Hospital); break;
                 case 6: FocusAndPoint(BuildingId.ResearchLab); break;
+                // Tour 2 opens on the Lab ghost (R1) and
+                // stays on it for the build (R2): the camera
+                // glide and the gold chevron, the full cue
+                // kit (Patrick 2026-12-06).
+                case 20: FocusAndPoint(BuildingId.ResearchLab); break;
+                case 21: FocusAndPoint(BuildingId.ResearchLab); break;
             }
         }
 
@@ -1132,6 +1280,13 @@ namespace LunarDominion.UI
         private void OnSkip()
         {
             var state = _controller.State;
+            if (_tour2Active)
+            {
+                state.ResearchTourStep = StepDone;
+                _controller.SaveGame();
+                EnterStep(StepDone);
+                return;
+            }
             if (_shownStep < PickStep)
             {
                 // Skip jumps TO the pick, never past it.
@@ -1162,6 +1317,21 @@ namespace LunarDominion.UI
         private void NextStep()
         {
             var state = _controller.State;
+            if (_tour2Active)
+            {
+                int next = _shownStep >= Tour2LastStep ? StepDone : _shownStep + 1;
+                // R2 skip (design doc): if the Lab already
+                // stands when R1 ends — a catch-up account
+                // built it long ago — go straight to the
+                // tree; there is nothing to build.
+                if (next == Tour2FirstStep + 1
+                    && state.GetLevel(BuildingId.ResearchLab) >= 1)
+                    next = Tour2FirstStep + 2;
+                state.ResearchTourStep = next;
+                _controller.SaveGame();
+                EnterStep(next);
+                return;
+            }
             state.TutorialStep = _shownStep + 1;
             _controller.SaveGame();
             EnterStep(state.TutorialStep);

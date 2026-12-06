@@ -157,6 +157,11 @@ namespace LunarDominion.UI
         // SetVisible; Update() ignores keyboard/pointer input while
         // false (see the gate in Update).
         private bool _visible = true;
+
+        /// <summary>Whether the Base tab is the one on
+        /// screen (Tour 2's trigger reads it through the
+        /// TutorialView's IsBaseOpen delegate).</summary>
+        public bool IsVisible => _visible;
         private bool _pointerDown;
         private bool _isDrag;
         private Vector2 _pointerStartPos;

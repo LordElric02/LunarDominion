@@ -204,6 +204,8 @@ namespace LunarDominion.Bootstrap
             _tutorialView.SetMapReturnCue = active => { if (_exteriorView != null) _exteriorView.TourReturnCueActive = active; };
             _tutorialView.IsArmyOpen = () => _armyView != null && _armyView.IsShown;
             _tutorialView.IsHeroesOpen = () => _heroesView != null && _heroesView.IsShown;
+            _tutorialView.IsResearchOpen = () => _researchView != null && _researchView.IsShown;
+            _tutorialView.IsBaseOpen = () => _baseView != null && _baseView.IsVisible;
             _exteriorView.SendButtonProvider = () => _mapInfoView != null ? _mapInfoView.TourSendAnchor() : null;
             _armyView.Nav = _bottomNav;
             _heroesView.Nav = _bottomNav;

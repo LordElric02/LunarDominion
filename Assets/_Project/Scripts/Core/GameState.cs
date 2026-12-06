@@ -236,8 +236,12 @@ namespace LunarDominion.Core
         // tour 1's position in the step machine. -1 = not
         // applicable — every save that predates the tour loads
         // -1, so no existing player is ever forced through it;
-        // NewGame sets 0. ResearchTourStep is the same for
-        // Tour 2 (Nexus 5): -1 = not applicable, 0 = armed.
+        // NewGame sets 0. ResearchTourStep is Tour 2's field
+        // (Nexus 5): 0 = armed, 20-22 = the beats, 99 = done.
+        // -1 = the save predates the field — Tour 2's trigger
+        // treats it as armed anyway (Patrick 2026-12-06: his
+        // phone account predates the field, and he wants the
+        // tour to reach it when it crosses the gate).
         // StarterHeroId is the free starter hero picked in the
         // tour (0 = not picked yet); the pick is a new-game
         // grant, and skipping the tour jumps to it, never past.
