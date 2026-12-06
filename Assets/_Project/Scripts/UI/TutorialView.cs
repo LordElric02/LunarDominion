@@ -424,7 +424,7 @@ namespace LunarDominion.UI
                             "Welcome to Vesper, Commander. I'm Dr. Mbenga — I'll be your guide for this tour of Lunar Dominion.",
                             "Vesper doesn't coddle anyone, Commander. No air, killing cold, and wildlife with strong opinions about neighbours.",
                             "But the soil is rich: Biomass, Alloy, Helium-3 — everything a base needs to grow.",
-                            "Grow the base, feed the Nexus — and mind the lava tubes south of here. Something old sleeps down there. We will not be visiting it today.",
+                            "Grow the base, feed the Nexus — and mind the lava tubes south of here. The first survey crews swore something sleeps down there: a machine from the Architects' time, a colossus of rust and patience. Rumours, Commander. Probably. We will not be visiting it today.",
                             "This is your base. Or it will be. Four buildings standing, five holograms, and a lot of dust. Let's fix that.",
                             "'Commander' is just what the roster calls you. Tap your name up top, make it your own."
                         }
@@ -436,7 +436,8 @@ namespace LunarDominion.UI
                         Lines = new[]
                         {
                             "First, the Command Nexus — the heart of this whole place. Power, fabricators, even my brain runs through it.",
-                            "One rule above all: nothing here outgrows the Nexus. It grows — everything grows."
+                            "One rule above all: nothing here outgrows the Nexus. It grows — everything grows.",
+                            "And hear this early, because it's cheaper learned now: level everything, not just the Nexus. A level-one Dome feeding a level-ten Nexus is a bottleneck with a view. The base grows together, or it limps."
                         }
                     };
                 case 2:
@@ -449,6 +450,7 @@ namespace LunarDominion.UI
                             "And it never sleeps. It'll tick along even while you're away.",
                             "The Alloy Extractor pulls metal straight out of the ground.",
                             "Biomass, Alloy, Helium-3, Energy — those four numbers up top? That's your whole economy, Commander.",
+                            "Energy's the fourth — it pays for every march and every fight, and the tank refills at midnight, full, whether you spent it wisely or not.",
                             "Now, fair warning — these two are a trickle, not a river.",
                             "The real hauls are out on the surface. We'll get there."
                         }
@@ -506,6 +508,7 @@ namespace LunarDominion.UI
                             "The Nova Arsenal at Nexus 5 — ranged troops. Remember them in about two minutes.",
                             "The Aegis Motor Pool at Nexus 8 — armour, walkers, the heavy end of the argument.",
                             "Every one of those is a Nexus problem. Grow the Nexus, Commander, and the base follows.",
+                            "And once they stand — keep them levelled, all of them. A base is only as strong as its weakest building.",
                             // The INBOX mention lives here, right
                             // before step 7's "Open the MENU, then
                             // Army" — moved out of step 2 at
@@ -528,6 +531,7 @@ namespace LunarDominion.UI
                         AfterLines = new[]
                         {
                             "At your Nexus level an army holds twenty. Armies 2 and 3 wake at Nexus 10 and 20.",
+                            "And when a barracks levels up, new tiers open — your best veteran can be promoted straight into them. Experience is never wasted here, Commander.",
                             "Nine is plenty for today."
                         }
                     };
@@ -562,6 +566,8 @@ namespace LunarDominion.UI
                         {
                             "There it is. From here on, every camp and every cave can drop gear — keep what makes your officers stronger, scrap what doesn't.",
                             "Scrap becomes Salvage, and Salvage levels gear up. That part I'll teach properly when you're deeper in — Nexus 10, or thereabouts.",
+                            "While you're on their page — tap SKILLS, beside the GEAR button. Every skill your officer owns is listed there: what it does, and how long it rests between uses.",
+                            "Their record's on the left of that screen, too — who they are, and what they're for. Read it. A commander who knows their officers wins fights before they start.",
                         },
                     };
                 case 10:
@@ -586,6 +592,7 @@ namespace LunarDominion.UI
                         {
                             "That's the tour, commander. Base, army, map, gear — you have the shape of it.",
                             "Grow the Nexus and the rest of Vesper opens up: the Research Lab at Nexus 5, more armies, bigger game. I'll check in when the Lab's ready for you.",
+                            "And when your Nexus reaches level 10, come back to me. We'll talk about the rumours under the lava tubes — and what you're going to do about them.",
                             "Questions will keep. The moon won't. Good hunting.",
                         },
                     };
