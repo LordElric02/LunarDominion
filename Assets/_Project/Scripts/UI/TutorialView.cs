@@ -124,6 +124,7 @@ namespace LunarDominion.UI
         public System.Func<bool> IsHeroesOpen { get; set; }
         public System.Func<bool> IsSkillsOpen { get; set; }
         private bool _skillsDropApplied;
+        private bool _gearDropApplied;
 
         // Tour 2 wiring (2026-12-06): the Research tab's
         // open state (for step 22's nav chevron, the Army /
@@ -1126,7 +1127,15 @@ namespace LunarDominion.UI
             // overlay's CLOSE - the pair that already ate
             // one tour (Patrick 2026-12-06). Mbenga drops
             // to the bottom slim bar until it closes.
-            if (top && IsSkillsOpen != null && IsSkillsOpen()) { top = false; slim = true; }
+            // Same drop while the GEAR panel is open
+            // (Tour 3 steps 31/32): the panel raises
+            // itself over the tour layer on open, so the
+            // top strip drowned behind it entirely
+            // (Patrick 2026-12-07). The slim bar plus
+            // the root raise in Update keep the line
+            // readable over the panel's foot.
+            if (top && ((IsSkillsOpen != null && IsSkillsOpen())
+                || (IsGearPanelOpen != null && IsGearPanelOpen()))) { top = false; slim = true; }
             bool middle = !top && !slim && def != null && def.Middle;
             var rt = _dialogue.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.02f, top ? 0.905f : (middle ? 0.40f : 0.02f));
@@ -1230,6 +1239,19 @@ namespace LunarDominion.UI
             if (skillsOpenNow != _skillsDropApplied)
             {
                 _skillsDropApplied = skillsOpenNow;
+                ApplyBoxLayout();
+            }
+            // Same for the gear panel (Tour 3 steps
+            // 31/32): the panel raises itself to the top
+            // of the canvas when it opens, over the tour
+            // layer - so on open the tour root answers in
+            // kind, and the layout drops to the slim bar
+            // (see ApplyBoxLayout).
+            bool gearOpenNow = IsGearPanelOpen != null && IsGearPanelOpen();
+            if (gearOpenNow != _gearDropApplied)
+            {
+                _gearDropApplied = gearOpenNow;
+                if (gearOpenNow && _root != null) _root.transform.SetAsLastSibling();
                 ApplyBoxLayout();
             }
             // The opening cinematic plays before the tour on a
