@@ -83,6 +83,16 @@ namespace LunarDominion.UI
         private Text _resultText;
         private Button _fightButton;
         private Button _closeButton;
+        private Button _strategyButton;
+        private GameObject _strategyPage;
+        private Text _strategyChevron;
+        /// <summary>Latched the first time the player opens
+        /// the Boss Strategy page (Tour 3's last beat polls
+        /// it, Bootstrap-wired).</summary>
+        public bool StrategyPageOpened { get; private set; }
+        /// <summary>Tour 3's cue on the BOSS STRATEGY button
+        /// (set by TutorialView through Bootstrap).</summary>
+        public bool TourGuideStrategy { get; set; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private Button _devKitButton;
 #endif
@@ -2375,6 +2385,23 @@ namespace LunarDominion.UI
             closeRt.offsetMax = Vector2.zero;
             _closeButton.onClick.AddListener(() => OnCloseClicked?.Invoke());
 
+            // Boss Strategy (Patrick 2026-12-07): the
+            // fight lesson lives on a page off the lair
+            // door, not in a spoken briefing — the button
+            // sits in the free strip right of Back to Map
+            // and is there on every visit. Tour 3's last
+            // beat points here and ends when the page is
+            // opened.
+            _strategyButton = UIHelpers.Button(_bottomGo, "StrategyButton", "BOSS STRATEGY", 20,
+                UIHelpers.Hex("#1D4E79"), Color.white);
+            var stratRt = _strategyButton.GetComponent<RectTransform>();
+            stratRt.anchorMin = new Vector2(0.80f, 0.02f);
+            stratRt.anchorMax = new Vector2(0.98f, 0.14f);
+            stratRt.offsetMin = Vector2.zero;
+            stratRt.offsetMax = Vector2.zero;
+            _strategyButton.onClick.AddListener(OpenStrategyPage);
+            BuildStrategyPage();
+
             // DEV kit toggle (Patrick 2026-11-30): equips
             // the picked team with the calibrated template
             // for the selected level (see DevKit). Sits in
@@ -4262,6 +4289,162 @@ namespace LunarDominion.UI
                 _intentLegend.SetActive(!_intentLegend.activeSelf);
         }
 
+        // ------------------------------------------------
+        // Boss Strategy page (Patrick 2026-12-07): a
+        // standing reference off the lair door — how the
+        // fight flows, the intent icons, the machine's
+        // tricks, the climb, and what victory pays. It
+        // carries the whole fight lesson: Tour 3's last
+        // beat points here and ends when the page opens,
+        // and there is no post-fight debrief.
+
+        private void BuildStrategyPage()
+        {
+            _strategyPage = UIHelpers.Panel(_root, "StrategyPage",
+                new Color(0.03f, 0.07f, 0.16f, 0.97f),
+                new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f),
+                Vector2.zero, Vector2.zero);
+            var header = UIHelpers.LabelInRect(_strategyPage, "StrategyHeader",
+                "BOSS STRATEGY — MORBIUS 3", 25, UIHelpers.Hex("#FFD166"),
+                new Rect(0.035f, 0.93f, 0.80f, 0.985f), TextAnchor.UpperLeft);
+            header.raycastTarget = false;
+            var close = UIHelpers.Button(_strategyPage, "StrategyClose", "CLOSE", 18,
+                UIHelpers.Hex("#1A3450"), Color.white);
+            var closeRt = close.GetComponent<RectTransform>();
+            closeRt.anchorMin = new Vector2(0.865f, 0.925f);
+            closeRt.anchorMax = new Vector2(0.97f, 0.98f);
+            closeRt.offsetMin = Vector2.zero;
+            closeRt.offsetMax = Vector2.zero;
+            close.onClick.AddListener(CloseStrategyPage);
+
+            StrategyTitle("HOW THE FIGHT FLOWS", 0.885f);
+            StrategyCard(0.03f, 0.715f, 0.353f, 0.88f, null, null,
+                "<b>1 · YOUR ORDERS</b> — Each round, every living officer gets one order: a plain Attack, or one of their skills (each skill has a cooldown). Tap the machine — or a drone — to pick a target.");
+            StrategyCard(0.363f, 0.715f, 0.686f, 0.88f, null, null,
+                "<b>2 · THE ROUND PLAYS</b> — Officers and the machine act in speed order. Fallen officers earn no XP — keep everyone standing.");
+            StrategyCard(0.696f, 0.715f, 0.97f, 0.88f, null, null,
+                "<b>3 · TWENTY ROUNDS</b> — Drop it within 20 rounds. Run out and the fight is lost — and a loss costs nothing but the energy.");
+
+            StrategyTitle("READING ITS INTENT — THE ICONS ABOVE THE MACHINE", 0.665f);
+            StrategyCard(0.03f, 0.545f, 0.495f, 0.66f, "Strike", "S",
+                "<b>BASIC ATTACK</b> — Strikes your lowest-health officer. A Taunt can pull it onto the tank.");
+            StrategyCard(0.505f, 0.545f, 0.97f, 0.66f, "Slam", "G",
+                "<b>SEISMIC SLAM</b> — It charges one turn, then slams EVERY hero. See it charging: shields up, heals ready.");
+            StrategyCard(0.03f, 0.425f, 0.495f, 0.535f, "Sweep", "W",
+                "<b>THERMAL SWEEP</b> — Every third boss turn it sweeps the whole line at reduced damage. Out-heal it, or end the fight first.");
+            StrategyCard(0.505f, 0.425f, 0.97f, 0.535f, "Barrage", "R",
+                "<b>ROCKET BARRAGE · STAGE 13+</b> — Locks onto your lowest-health officer and fires next turn for heavy damage. Taunt can't move it — but if the marked officer falls first, it fizzles.");
+            StrategyCard(0.03f, 0.305f, 0.495f, 0.415f, "Drones", "D",
+                "<b>DRONE WAVES</b> — At half health it launches two drones; stage 10+, a second wave at quarter health. Standard shoots the weakest, Suppressor strips DEF, Support (stage 12+) cleanses and armours the machine — kill it first.");
+            StrategyCard(0.505f, 0.305f, 0.97f, 0.415f, null, "V",
+                "<b>CORE VENT</b> — After the drones launch, its core vents: the machine takes +25% damage until it acts. Melee officers standing in the vent take burn.");
+
+            StrategyCard(0.03f, 0.075f, 0.495f, 0.29f, null, null,
+                "<b>THE CLIMB</b> — The machine hardens as you climb: from stage 5 it fights dirtier, and around stage 6 it becomes a wall for officers without real gear. The road up is a loop: farm the stages you can beat, scrap the spares, level the keepers, climb again.");
+            StrategyCard(0.505f, 0.075f, 0.97f, 0.29f, null, null,
+                "<b>WHAT VICTORY PAYS</b> — One piece of gear, every time (stage 15: a 4★ piece, guaranteed) · experience for every officer left standing · Biomass, Alloy and Helium-3, scaling with the stage · 30% of the entry energy back. Defeat pays nothing and costs only the energy.");
+
+            var foot = UIHelpers.LabelInRect(_strategyPage, "StrategyFooter",
+                "Levels make an officer ready. Gear makes them dangerous.",
+                15, UIHelpers.Hex("#FFD166"),
+                new Rect(0.03f, 0.015f, 0.97f, 0.06f), TextAnchor.MiddleCenter);
+            foot.raycastTarget = false;
+            _strategyPage.SetActive(false);
+
+            // Tour 3's cue on the BOSS STRATEGY button:
+            // the gear panel's chevron pattern (a point-
+            // anchored label Update moves each frame).
+            _strategyChevron = UIHelpers.LabelInRect(_root, "StrategyGuideChevron", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _strategyChevron.raycastTarget = false;
+            _strategyChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _strategyChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var srt = _strategyChevron.GetComponent<RectTransform>();
+            srt.anchorMin = new Vector2(0.5f, 0.5f);
+            srt.anchorMax = new Vector2(0.5f, 0.5f);
+            srt.sizeDelta = new Vector2(70f, 50f);
+            _strategyChevron.gameObject.SetActive(false);
+        }
+
+        private void StrategyTitle(string text, float top)
+        {
+            var t = UIHelpers.LabelInRect(_strategyPage, "StrategySection",
+                text, 17, UIHelpers.Hex("#7FD4FF"),
+                new Rect(0.035f, top - 0.035f, 0.93f, top), TextAnchor.UpperLeft);
+            t.raycastTarget = false;
+        }
+
+        private void StrategyCard(float x0, float y0, float x1, float y1,
+            string iconKey, string iconLetter, string text)
+        {
+            var card = UIHelpers.Panel(_strategyPage, "StrategyCard",
+                UIHelpers.Hex("#131F38"),
+                new Vector2(x0, y0), new Vector2(x1, y1),
+                Vector2.zero, Vector2.zero);
+            bool hasIcon = iconKey != null || iconLetter != null;
+            if (hasIcon)
+            {
+                var plate = PlatePiece(card.transform, "IconPlate",
+                    UIHelpers.Hex("#12283F"),
+                    new Vector2(0.075f, 0.5f), new Vector2(0.075f, 0.5f),
+                    new Vector2(-19f, -19f), new Vector2(19f, 19f));
+                var sprite = iconKey != null ? IntentIconSprite(iconKey) : null;
+                if (sprite != null)
+                {
+                    var icon = PlatePiece(plate.transform, "Icon", Color.white,
+                        Vector2.zero, Vector2.one,
+                        new Vector2(3f, 3f), new Vector2(-3f, -3f));
+                    icon.sprite = sprite;
+                }
+                else
+                {
+                    var letter = UIHelpers.LabelInRect(plate.gameObject, "Letter",
+                        iconLetter, 17, Color.white, new Rect(0f, 0f, 1f, 1f),
+                        TextAnchor.MiddleCenter);
+                    letter.raycastTarget = false;
+                }
+            }
+            var label = UIHelpers.LabelInRect(card, "Text", text, 14,
+                UIHelpers.Hex("#D6EAF8"),
+                new Rect(hasIcon ? 0.145f : 0.04f, 0.04f, 0.97f, 0.96f),
+                TextAnchor.UpperLeft);
+            label.raycastTarget = false;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+        }
+
+        private void OpenStrategyPage()
+        {
+            if (_strategyPage == null) return;
+            StrategyPageOpened = true;
+            _strategyPage.SetActive(true);
+            _strategyPage.transform.SetAsLastSibling();
+        }
+
+        private void CloseStrategyPage()
+        {
+            if (_strategyPage != null) _strategyPage.SetActive(false);
+        }
+
+        private void TickStrategyGuide()
+        {
+            if (_strategyChevron == null) return;
+            bool show = TourGuideStrategy && _visible && _selectMode
+                && _strategyButton != null
+                && (_strategyPage == null || !_strategyPage.activeSelf);
+            _strategyChevron.gameObject.SetActive(show);
+            if (!show) return;
+            _strategyChevron.transform.SetAsLastSibling();
+            var parent = _strategyChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            var btnRt = _strategyButton.GetComponent<RectTransform>();
+            var lp = parent.InverseTransformPoint(btnRt.position);
+            float halfH = btnRt.rect.height * 0.5f
+                * (btnRt.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            _strategyChevron.rectTransform.anchoredPosition =
+                new Vector2(lp.x, lp.y + halfH + 30f + bob);
+        }
+
         private void SetIntentSlot(IntentSlot slot, IntentSlotState state, int badge)
         {
             if (slot == null) return;
@@ -4944,6 +5127,7 @@ namespace LunarDominion.UI
         // ExteriorView; UI taps are filtered by the EventSystem).
         private void Update()
         {
+            TickStrategyGuide();
             // Floating hero bars hover over their figures
             // (following lunges and falls).
             if (_turnActive)

@@ -61,20 +61,25 @@ namespace LunarDominion.UI
         // machine again, persisted in GameState.LairTourStep:
         // 30 = L1 the return, 31 = L2 scrap a spare,
         // 32 = L3 level a keeper, 33 = L4 down to the lair,
-        // 34 = L5 the briefing, 35 = L6 the debrief (parked
-        // until the player's first lair fight of the tour
-        // resolves). Script adopted by Patrick 2026-12-06.
+        // 34 = L5 the strategy briefing — the tour ends
+        // when the player opens the Boss Strategy page
+        // from the lair door. (The L6 debrief was removed
+        // 2026-12-07 at Patrick's direction: the strategy
+        // page does all the work.) Script adopted by
+        // Patrick 2026-12-06, L5 revised 2026-12-07.
         private const int Tour3FirstStep = 30;
-        private const int Tour3LastStep = 35;
+        private const int Tour3LastStep = 34;
         private bool _tour3Active;
         // Tour 3 probes (Bootstrap-wired).
         public System.Func<bool> IsGearPanelOpen { get; set; }
         public System.Func<bool> GearPanelHasSelection { get; set; }
         public System.Func<bool> IsLairEnterOpen { get; set; }
         public System.Func<bool> IsLairFighting { get; set; }
+        public System.Func<bool> IsStrategyPageOpened { get; set; }
+        public System.Action<int> SetLairGuidance { get; set; }
         // Per-step line overrides: a step whose script
         // branches on the player's facts (a locker with no
-        // spares, a short hero bench, a lost first fight)
+        // spares, a short hero bench)
         // swaps its Lines / AfterLines at entry or at the
         // branch moment. Clip overrides name the variant
         // lines' voice clips where the default
@@ -88,21 +93,6 @@ namespace LunarDominion.UI
         private int _gearLevelsAtEntry;
         private bool _noSpareAtEntry;
         private bool _gearStuckAtEntry;
-        // L6's trigger: set by NotifyLairFightResolved
-        // (BossLairView's OnFightComplete, Bootstrap-wired)
-        // whenever a turn fight ends during Tour 3.
-        private bool _lairFightResolved;
-        private bool _debriefWon;
-        private static readonly string[] Tour3LoseAfterLines =
-        {
-            "It stands. This time. Listen to me: that machine has ended better squads than yours and thought nothing of it.",
-            "Nothing is lost but the energy you spent. The ladder waits. We make you stronger, and we knock again.",
-            "Now hear the hard truth. The machine hardens as you climb — from stage 5 it fights dirtier, and around stage 6 it becomes a wall for officers without real gear.",
-            "So the road up is the loop I taught you today: farm the stages you can beat, scrap the spares, level the keepers, climb again.",
-            "Levels make an officer ready, Commander. Gear makes them dangerous. You have both roads now — walk them.",
-            "That's my last lesson. Whatever sleeps below that machine… we'll discuss it when you're standing over its wreckage. Good hunting."
-        };
-
         private GameController _controller;
 
         /// <summary>The base view, for camera glides to the
@@ -802,6 +792,7 @@ namespace LunarDominion.UI
                         Lines = new[]
                         {
                             "Heroes menu. Pick an officer — any officer — and open their GEAR.",
+                            "First, a gift from the fabricators: two practice blades, run up for this lesson. They're in the list — spares, both.",
                             "See the pieces nobody's wearing? Every spare in that list is two things at once: a tool you might use, or Salvage waiting to happen.",
                             "Salvage is what makes good gear better — and scrapping is the only way it comes. Tap a spare piece, then SCRAP. A one-star piece gives ten; the rarer the piece, the more it gives."
                         },
@@ -829,7 +820,8 @@ namespace LunarDominion.UI
                         AfterLines = new[]
                         {
                             "Pieces climb to +12, no further. And watch for the milestones: at +4, +8, and +12, one of the piece's smaller strengths grows too.",
-                            "Remember the shape of it: fights drop gear, spares become Salvage, Salvage levels the keepers. Nothing wasted. That's the whole economy of war, Commander."
+                            "Remember the shape of it: fights drop gear, spares become Salvage, Salvage levels the keepers. Nothing wasted. That's the whole economy of war, Commander.",
+                            "And you won't want for material: the lair below pays a piece of gear for every victory. That's your mine, Commander — it just fights back."
                         }
                     };
                 case 33:
@@ -850,39 +842,26 @@ namespace LunarDominion.UI
                         }
                     };
                 case 34:
-                    // Tour 3, L5 — the briefing (Tap, played
-                    // over the lair enter screen).
-                    return new StepDef
-                    {
-                        Kind = StepKind.Tap,
-                        Top = true,
-                        Lines = new[]
-                        {
-                            "How this fight works: it's turns, not chaos. Each round, you give every officer an order — a plain attack, or one of their skills. You remember their SKILLS page.",
-                            "Watch the machine's intent icons up top — they tell you what it's planning, and when. Tap the little ⓘ if you want the legend. A commander who reads intent is never surprised.",
-                            "You have twenty rounds. Run out, and the fight is lost — no shame in it, and nothing lost but the energy.",
-                            "When you're ready: FIGHT. I'll be right here when it's done — win or lose."
-                        }
-                    };
-                case 35:
-                    // Tour 3, L6 — the debrief (Action with
-                    // no Lines: the step parks on its
-                    // objective until the first lair fight of
-                    // the tour resolves, then the wrap-up
-                    // plays — the WIN set here; a loss swaps
-                    // in Tour3LoseAfterLines at entry).
+                    // Tour 3, L5 — the strategy briefing
+                    // (Action, played over the lair enter
+                    // screen). Mbenga names the rewards and
+                    // the value, then points at the BOSS
+                    // STRATEGY button on the lair door; the
+                    // beat — and the tour — completes when
+                    // the player opens the strategy page.
+                    // The page carries the whole fight
+                    // lesson (Patrick 2026-12-07: no spoken
+                    // mechanics, no post-fight debrief).
                     return new StepDef
                     {
                         Kind = StepKind.Action,
-                        Lines = new string[0],
-                        AfterLines = new[]
+                        Top = true,
+                        Lines = new[]
                         {
-                            "Ha! Down it goes. Look at the spoils — one piece of gear, every victory. Stages 1 to 4 drop one- and two-star pieces.",
-                            "Climb, and the bands rise with you: three-stars in the middle rungs, and at stage 15, a four-star piece — every single time.",
-                            "Now hear the hard truth. The machine hardens as you climb — from stage 5 it fights dirtier, and around stage 6 it becomes a wall for officers without real gear.",
-                            "So the road up is the loop I taught you today: farm the stages you can beat, scrap the spares, level the keepers, climb again.",
-                            "Levels make an officer ready, Commander. Gear makes them dangerous. You have both roads now — walk them.",
-                            "That's my last lesson. Whatever sleeps below that machine… we'll discuss it when you're standing over its wreckage. Good hunting."
+                            "We're here. Before you knock, know what a victory pays: one piece of gear, every time it falls — experience for your officers, resources for the base, and a third of the energy back.",
+                            "And know why it matters: levels make an officer ready, Commander — gear makes them dangerous. And gear like this is won, not found. This ladder is the only mint.",
+                            "How the machine fights — its tells, its tricks, its drones — is written up for you. Tap BOSS STRATEGY, there on the door. Read it before you knock.",
+                            "Then knock when you're ready. I'll be here when it's done — win or lose."
                         }
                     };
                 default:
@@ -1011,10 +990,12 @@ namespace LunarDominion.UI
                     // LairTeamHeroIds as it is made.)
                     return IsLairEnterOpen != null && IsLairEnterOpen()
                         && state.LairTeamHeroIds != null && state.LairTeamHeroIds.Count >= 1;
-                case 35:
-                    // Tour 3, L6: the debrief waits for the
-                    // first lair fight of the tour to end.
-                    return _lairFightResolved;
+                case 34:
+                    // Tour 3, L5: the player opened the Boss
+                    // Strategy page from the lair door. The
+                    // tour ends there — no fight is waited
+                    // on (Patrick 2026-12-07).
+                    return IsStrategyPageOpened != null && IsStrategyPageOpened();
                 default:
                     return false;
             }
@@ -1088,8 +1069,8 @@ namespace LunarDominion.UI
                     if (!MapOpen())
                         return "▸ Open the Map: MENU, then Map.";
                     return "▸ Follow the gold arrow: tap FIND, then LAIR, then tap the lair itself.";
-                case 35:
-                    return "▸ Enter the lair from the Map (FIND, then LAIR) and fight Morbius 3 — Mbenga debriefs you after, win or lose.";
+                case 34:
+                    return "▸ Tap BOSS STRATEGY, there on the lair door — and read how the machine fights.";
                 default:
                     return "";
             }
@@ -1294,6 +1275,14 @@ namespace LunarDominion.UI
             // crossed 10 before the tour existed (or
             // crosses it on the phone before the build
             // arrives) still gets it once, on the Base.
+            if (st.LairTourStep == 35)
+            {
+                // Saves parked on the removed debrief step
+                // (pre-2026-12-07 builds) count as complete:
+                // the tour now ends at step 34.
+                st.LairTourStep = StepDone;
+                _controller.SaveGame();
+            }
             if (!_tour3Active && !_tour2Active
                 && !(st.TutorialStep >= 0 && st.TutorialStep <= LastBuiltStep)
                 && st.NexusLevel >= 10
@@ -1306,7 +1295,6 @@ namespace LunarDominion.UI
                 if (st.LairTourStep < Tour3FirstStep)
                 {
                     st.LairTourStep = Tour3FirstStep;
-                    _lairFightResolved = false;
                     _controller.SaveGame();
                 }
             }
@@ -1325,9 +1313,10 @@ namespace LunarDominion.UI
 
             bool visible = IsVisibleStep(step);
             // While a lair fight runs, the fight owns the
-            // screen: Tour 3's briefing and parked debrief
-            // hide until it resolves.
-            if ((step == 34 || step == 35) && IsLairFighting != null && IsLairFighting())
+            // screen: Tour 3's strategy briefing hides
+            // until it resolves (a player who knocks
+            // without reading first).
+            if (step == 34 && IsLairFighting != null && IsLairFighting())
                 visible = false;
             _dialogue.SetActive(visible);
             if (!visible)
@@ -1395,6 +1384,28 @@ namespace LunarDominion.UI
                 var st = _controller.State;
                 if (step == 31 || step == 32)
                 {
+                    if (step == 31 && _controller.Gear != null)
+                    {
+                        // The lesson's material, guaranteed
+                        // (Patrick 2026-12-07): two practice
+                        // blades — 1-star weapons at +0,
+                        // unworn — granted as the scrap beat
+                        // opens. One is the scrap demo (10
+                        // Salvage), the second is reserve,
+                        // so the scripted scrap and the
+                        // first level-up at step 32 are
+                        // always affordable, whatever the
+                        // player's locker held. Granted
+                        // before the spare scan below, so
+                        // the no-spare fallback never arms
+                        // on this path (it stays as a
+                        // safety net only).
+                        _controller.Gear.AddToInventory(
+                            _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
+                        _controller.Gear.AddToInventory(
+                            _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
+                        _controller.SaveGame();
+                    }
                     _salvageAtEntry = st.Salvage;
                     _gearLevelsAtEntry = GearLevelsSum();
                     bool hasSpare = false;
@@ -1444,11 +1455,6 @@ namespace LunarDominion.UI
                         _linesOverride = lines.ToArray();
                     }
                 }
-                else if (step == 35 && _lairFightResolved && !_debriefWon)
-                {
-                    _afterOverride = Tour3LoseAfterLines;
-                    _afterClipOverride = new[] { "s35_x00", "s35_x01", null, null, null, null };
-                }
             }
             // A new step means Mbenga has moved the player on —
             // close any building popup the last step left open
@@ -1473,6 +1479,7 @@ namespace LunarDominion.UI
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetHeroesGuidance != null) SetHeroesGuidance(0);
                 if (SetMapGuidance != null) SetMapGuidance(0);
+                if (SetLairGuidance != null) SetLairGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
                 // Free the nav tabs too: this branch returns
                 // before the ApplyNavLocks below, so without
@@ -1491,9 +1498,9 @@ namespace LunarDominion.UI
             }
             // While the tour runs the INBOX stays shut; the
             // sign-off step (11) frees it, like the nav tabs.
-            if (SetInboxEnabled != null) SetInboxEnabled(step == 11 || step == 35);
-            if (SetShopEnabled != null) SetShopEnabled(step == 11 || step == 35);
-            if (SetNameEditorLocked != null) SetNameEditorLocked(step != 11 && step != 35);
+            if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
+            if (SetShopEnabled != null) SetShopEnabled(step == 11);
+            if (SetNameEditorLocked != null) SetNameEditorLocked(step != 11);
             // Step 8 keeps the guidance too: the chevron's
             // last job is pointing at BACK until the player
             // leaves the Army screen.
@@ -1510,6 +1517,7 @@ namespace LunarDominion.UI
             // auto-navigate cue lives inside step 10).
             if (SetMapGuidance != null)
                 SetMapGuidance(step == 8 ? 1 : step == 10 ? 2 : step == 33 ? 3 : 0);
+            if (SetLairGuidance != null) SetLairGuidance(step == 34 ? 1 : 0);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
@@ -1518,8 +1526,8 @@ namespace LunarDominion.UI
             FocusForStep(step);
             ApplyNavLocks();
             ShowLine();
-            // An Action step with no Lines at all (Tour
-            // 3's parked debrief) has nothing to tap
+            // An Action step with no Lines at all (a
+            // parked wait) has nothing to tap
             // through: go straight to its objective.
             var enteredDef = CurrentStep();
             if (enteredDef != null && enteredDef.Kind == StepKind.Action
@@ -1544,15 +1552,16 @@ namespace LunarDominion.UI
         private bool NavAllowed(int step, NavTab tab)
         {
             // Tour 3: the gear beats live on Heroes, the
-            // lair beats on the Map; the parked debrief
-            // (35) leaves every tab live — the player is
-            // in free play until they choose to fight.
+            // lair beats on the Map; the last beat (34)
+            // leaves every tab live — it plays on the
+            // lair door, and the tour ends the moment
+            // the strategy page opens.
             if (step >= Tour3FirstStep && step <= Tour3LastStep)
             {
                 if (step == Tour3LastStep) return true;
                 if (tab == NavTab.Base) return true;
                 if (step == 31 || step == 32) return tab == NavTab.Heroes;
-                if (step == 33 || step == 34) return tab == NavTab.Map;
+                if (step == 33) return tab == NavTab.Map;
                 return false;
             }
             // Tour 2: Base is the way out, as always; the
@@ -1591,9 +1600,9 @@ namespace LunarDominion.UI
         {
             if (_controller == null || _controller.State == null) return true;
             // Tour 3: no building popups during the beats;
-            // the parked debrief (35) is free play.
+            // the tour ending frees them (off-tour path).
             if (_shownStep >= Tour3FirstStep && _shownStep <= Tour3LastStep)
-                return _shownStep == Tour3LastStep;
+                return false;
             // Tour 2: only the Lab opens, and only at R2,
             // the beat that builds it.
             if (_shownStep >= Tour2FirstStep && _shownStep <= Tour2LastStep)
@@ -1893,21 +1902,6 @@ namespace LunarDominion.UI
             state.TutorialStep = _shownStep + 1;
             _controller.SaveGame();
             EnterStep(state.TutorialStep);
-        }
-
-        /// <summary>BossLairView's OnFightComplete, wired
-        /// by Bootstrap: a turn fight ended. During Tour 3
-        /// the outcome arms the debrief (L6) - recorded
-        /// even if the player rushed the fight during the
-        /// briefing (step 34); the parked step 35 then
-        /// plays it the moment it is entered. A DEV-kit
-        /// fight counts: kit fights are real fights.</summary>
-        public void NotifyLairFightResolved(bool won)
-        {
-            if (!_tour3Active || _lairFightResolved) return;
-            if (_shownStep != 34 && _shownStep != 35) return;
-            _lairFightResolved = true;
-            _debriefWon = won;
         }
 
         private int GearLevelsSum()
