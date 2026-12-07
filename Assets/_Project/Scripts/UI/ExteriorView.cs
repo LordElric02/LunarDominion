@@ -4224,6 +4224,7 @@ namespace LunarDominion.UI
         private RectTransform _guideTarget;
         private bool _guideAtSite;
         private RectTransform _findBtnRect;
+        private Button _findBtn;
         private RectTransform _campChipRect;
         private RectTransform _bioChipRect;
         private RectTransform _campTier1Rect;
@@ -4258,6 +4259,7 @@ namespace LunarDominion.UI
         // after a farming return alike).
         private bool _guideReturnedHome;
         private RectTransform _baseBtnRect;
+        private Button _baseBtn;
 
         // Step 9's return cue (Patrick 2026-11-30): once
         // Army 1 is back from the camp, point at BASE.
@@ -4267,6 +4269,19 @@ namespace LunarDominion.UI
         {
             get { return _tourReturnCue; }
             set { _tourReturnCue = value; }
+        }
+
+        // Tour lock for the map's own BASE button, driven
+        // by TutorialView: on the first trip outside
+        // (step 8) BASE is disabled - the squad is out and
+        // there is nothing to go back to yet - while FIND
+        // stays live, since it is how the camp is found
+        // (Patrick 2026-12-06). Every other step leaves
+        // both buttons live.
+        public void SetTourButtonLocks(bool baseLive, bool findLive)
+        {
+            if (_baseBtn != null) _baseBtn.interactable = baseLive;
+            if (_findBtn != null) _findBtn.interactable = findLive;
         }
         private readonly bool[] _nodeOccupied = new bool[18];
         private readonly bool[] _nodeHidden = new bool[18];
@@ -4346,6 +4361,7 @@ namespace LunarDominion.UI
             frt.offsetMax = Vector2.zero;
             findBtn.onClick.AddListener(() => SetFindBarOpen(true));
             _findBtnRect = frt;
+            _findBtn = findBtn;
 
             // BASE sits with FIND (Patrick 2026-11-13): with the
             // TopBar/BottomNav hidden on the Map, this button is
@@ -4365,6 +4381,7 @@ namespace LunarDominion.UI
             brt.offsetMax = Vector2.zero;
             baseBtn.onClick.AddListener(() => OnBackToBaseClicked?.Invoke());
             _baseBtnRect = brt;
+            _baseBtn = baseBtn;
 
             _findBar = UIHelpers.Panel(canvas.gameObject, "FindBar", barColor,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
