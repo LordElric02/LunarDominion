@@ -247,6 +247,12 @@ namespace LunarDominion.Core
         // grant, and skipping the tour jumps to it, never past.
         public int TutorialStep = -1;
         public int ResearchTourStep = -1;
+        // Tour 3's field (Nexus 10, the lair): -1 = armed
+        // (every save that predates the field loads -1, and
+        // NewGame leaves it there too - the gate is the
+        // Nexus, not the account's age), 30-35 = the beats,
+        // 99 = done.
+        public int LairTourStep = -1;
         public int StarterHeroId = 0;
 
         // Opening cinematic (2026-11-30, Patrick): -1 = the

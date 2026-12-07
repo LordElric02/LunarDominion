@@ -142,6 +142,7 @@ namespace LunarDominion.Save
         // load -1 / -1 / 0 = tour never applies.
         public int TutorialStep = -1;
         public int ResearchTourStep = -1;
+        public int LairTourStep = -1;
         public int StarterHeroId;
         public int IntroState = -1;
         public bool ShopStarterBought;
@@ -292,6 +293,7 @@ namespace LunarDominion.Save
                 GearNextId = Math.Max(1, state.NextGearId),
                 TutorialStep = state.TutorialStep,
                 ResearchTourStep = state.ResearchTourStep,
+                LairTourStep = state.LairTourStep,
                 StarterHeroId = state.StarterHeroId,
                 IntroState = state.IntroState,
                 ShopStarterBought = state.ShopStarterBought,
@@ -356,6 +358,7 @@ namespace LunarDominion.Save
                     NextGearId = Math.Max(1, data.GearNextId),
                     TutorialStep = data.TutorialStep,
                     ResearchTourStep = data.ResearchTourStep,
+                    LairTourStep = data.LairTourStep,
                     StarterHeroId = data.StarterHeroId,
                     IntroState = data.IntroState,
                     ShopStarterBought = data.ShopStarterBought,

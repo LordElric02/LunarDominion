@@ -59,6 +59,7 @@ namespace LunarDominion.UI
         private static Sprite _glowSprite;
 
         public bool IsOpen => _root != null && _root.activeSelf;
+        public bool HasSelection => _selectedPieceId > 0;
 
         private static Color StarColor(int star)
         {
@@ -810,6 +811,11 @@ namespace LunarDominion.UI
         // MonoBehaviour: HeroesView calls TickGuide from
         // its Update while the panel is open.
         public bool TourGuidanceActive { get; set; }
+        // Tour 3's gear beats (2026-12-06): 4 = the scrap
+        // beat (cue SCRAP on a selected spare), 5 = the
+        // level beat (cue LEVEL UP on a selected worn
+        // piece). 0-3 keep the Tour 1 equip chain.
+        public int TourGuideMode { get; set; }
         private Text _guideChevron;
         private RectTransform _guideAnchor;
         private RectTransform _firstFreeRowRect;
@@ -822,7 +828,13 @@ namespace LunarDominion.UI
             if (TourGuidanceActive && _root != null && _root.activeSelf && _hero != null && Gear != null)
             {
                 var piece = _selectedPieceId > 0 ? Gear.Find(_selectedPieceId) : null;
-                if (piece != null && piece.EquippedHero == (int)_hero.Id)
+                if (TourGuideMode == 4 && piece != null && piece.EquippedHero == 0
+                    && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
+                    _guideAnchor = _scrapBtn.GetComponent<RectTransform>();
+                else if (TourGuideMode == 5 && piece != null && piece.EquippedHero != 0
+                    && _levelBtn != null && _levelBtn.gameObject.activeInHierarchy)
+                    _guideAnchor = _levelBtn.GetComponent<RectTransform>();
+                else if (piece != null && piece.EquippedHero == (int)_hero.Id)
                     _guideAnchor = _closeBtnRect;
                 else if (piece != null && _equipBtn != null && _equipBtn.gameObject.activeSelf)
                     _guideAnchor = _equipBtn.GetComponent<RectTransform>();

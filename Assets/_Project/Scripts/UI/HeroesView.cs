@@ -33,6 +33,8 @@ namespace LunarDominion.UI
 
         public bool IsShown { get { return _root != null && _root.activeSelf; } }
         public bool IsSkillsOpen => _skillsPanel != null && _skillsPanel.IsOpen;
+        public bool IsGearPanelOpen => _gearPanel != null && _gearPanel.IsOpen;
+        public bool GearPanelHasSelection => _gearPanel != null && _gearPanel.HasSelection;
 
         // ---- tour guidance (step 9: the gear equip beat) ----
         // A gold chevron walks the player through it: the
@@ -127,6 +129,9 @@ namespace LunarDominion.UI
                     else if (_tourGuideMode == 2 && _skillsButton != null
                         && _skillsButton.gameObject.activeSelf)
                         _guideTarget = _skillsButton.GetComponent<RectTransform>();
+                    else if ((_tourGuideMode == 4 || _tourGuideMode == 5) && _selectedDef != null
+                        && _gearButton != null && _gearButton.gameObject.activeSelf)
+                        _guideTarget = _gearButton.GetComponent<RectTransform>();
                     else if (StarterEquipped()) _guideTarget = _backRect;
                     else if (_selectedDef == null || state.StarterHeroId == 0
                         || (int)_selectedDef.Id != state.StarterHeroId)
@@ -405,6 +410,7 @@ namespace LunarDominion.UI
                 if (_selectedDef != null && _gearPanel != null)
                 {
                     _gearPanel.TourGuidanceActive = _tourGuideMode > 0;
+                    _gearPanel.TourGuideMode = _tourGuideMode;
                     _gearPanel.Open(_selectedDef);
                 }
             });

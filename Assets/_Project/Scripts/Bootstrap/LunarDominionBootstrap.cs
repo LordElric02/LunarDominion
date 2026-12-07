@@ -207,6 +207,11 @@ namespace LunarDominion.Bootstrap
             _tutorialView.IsSkillsOpen = () => _heroesView != null && _heroesView.IsSkillsOpen;
             _tutorialView.IsResearchOpen = () => _researchView != null && _researchView.IsShown;
             _tutorialView.IsBaseOpen = () => _baseView != null && _baseView.IsVisible;
+            _tutorialView.IsGearPanelOpen = () => _heroesView != null && _heroesView.IsGearPanelOpen;
+            _tutorialView.GearPanelHasSelection = () => _heroesView != null && _heroesView.GearPanelHasSelection;
+            _tutorialView.IsLairEnterOpen = () => _lairView != null && _lairView.IsSelectMode;
+            _tutorialView.IsLairFighting = () => _lairView != null && _lairView.IsFighting;
+            _lairView.OnFightComplete += result => { if (_tutorialView != null) _tutorialView.NotifyLairFightResolved(result.Victory); };
             _exteriorView.SendButtonProvider = () => _mapInfoView != null ? _mapInfoView.TourSendAnchor() : null;
             _armyView.Nav = _bottomNav;
             _heroesView.Nav = _bottomNav;

@@ -2316,9 +2316,9 @@ namespace LunarDominion.UI
                     if (_guideTarget == null)
                     {
                         if (_guideMode == 1 && _campMenu != null && _campMenu.activeSelf) _guideTarget = _campTier1Rect;
-                        else if (_searchCategory == (_guideMode == 1 ? SearchCategory.Tier1 : SearchCategory.Biomass)
+                        else if (_searchCategory == (_guideMode == 1 ? SearchCategory.Tier1 : _guideMode == 3 ? SearchCategory.Lair : SearchCategory.Biomass)
                             && _searchIndex >= 0 && _searchIndex < _searchMatches.Count) _guideAtSite = true;
-                        else if (_findBarOpen) _guideTarget = _guideMode == 1 ? _campChipRect : _bioChipRect;
+                        else if (_findBarOpen) _guideTarget = _guideMode == 1 ? _campChipRect : _guideMode == 3 ? _lairChipRect : _bioChipRect;
                         else if (_guideReturnedHome) _guideTarget = _baseBtnRect;
                         else _guideTarget = _findBtnRect;
                     }
@@ -4234,6 +4234,7 @@ namespace LunarDominion.UI
         private Button _findBtn;
         private RectTransform _campChipRect;
         private RectTransform _bioChipRect;
+        private RectTransform _lairChipRect;
         private RectTransform _campTier1Rect;
 
         /// <summary>The info panel's Army 1 send button,
@@ -4422,6 +4423,7 @@ namespace LunarDominion.UI
                 var rt = chip.GetComponent<RectTransform>();
                 if (isCamp) _campChipRect = rt;
                 if (i == 0) _bioChipRect = rt;
+                if (i == 4) _lairChipRect = rt;
                 rt.anchorMin = new Vector2(0.012f + i * 0.1648f, 0.07f);
                 rt.anchorMax = new Vector2(0.012f + i * 0.1648f + 0.152f, 0.47f);
                 rt.offsetMin = Vector2.zero;

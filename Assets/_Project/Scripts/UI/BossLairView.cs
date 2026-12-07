@@ -35,6 +35,10 @@ namespace LunarDominion.UI
         public event Action OnCloseClicked;
 
         public bool IsVisible => _visible;
+        // Tour 3 probes (2026-12-06): the enter screen is
+        // up (select mode) / a turn fight is running.
+        public bool IsSelectMode => _visible && _selectMode;
+        public bool IsFighting => _fighting;
 
         // Injected by the Bootstrap (same pattern as
         // LeaderboardsView): the fight-end leaderboard push.
