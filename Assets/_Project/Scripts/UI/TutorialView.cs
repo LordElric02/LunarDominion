@@ -143,6 +143,7 @@ namespace LunarDominion.UI
         private GameObject _dialogue;
         private GameObject _portraitZone;
         private Text _nameText;
+        private GameObject _namePlate;
         private Text _lineText;
         private AudioSource _voice;
         private bool _voiceDucked;
@@ -185,6 +186,7 @@ namespace LunarDominion.UI
 
         private static readonly Color BoxColor = new Color(0.03f, 0.07f, 0.16f, 0.97f);
         private static readonly Color Accent = new Color(0.35f, 0.85f, 1f, 1f);
+        private static readonly Color Gold = new Color(0.95f, 0.76f, 0.31f, 1f);
         private static readonly Color CardColor = new Color(0.05f, 0.11f, 0.24f, 1f);
 
         public void Build(Canvas canvas, GameController controller)
@@ -275,11 +277,37 @@ namespace LunarDominion.UI
 
         // ------------------------------------------------ dialogue box
 
+        // Gold frame (Patrick 2026-12-06, option D): four
+        // thin strips parented to the box itself, so the
+        // frame follows every layout the box takes.
+        // Strips, not an Outline - an Outline on a solid
+        // panel floods the whole quad.
+        private void BuildBoxFrame()
+        {
+            FrameStrip("FrameTop", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -3f), Vector2.zero);
+            FrameStrip("FrameBottom", Vector2.zero, new Vector2(1f, 0f),
+                Vector2.zero, new Vector2(0f, 3f));
+            FrameStrip("FrameLeft", Vector2.zero, new Vector2(0f, 1f),
+                Vector2.zero, new Vector2(3f, 0f));
+            FrameStrip("FrameRight", new Vector2(1f, 0f), Vector2.one,
+                new Vector2(-3f, 0f), Vector2.zero);
+        }
+
+        private void FrameStrip(string name, Vector2 aMin, Vector2 aMax,
+            Vector2 oMin, Vector2 oMax)
+        {
+            var go = UIHelpers.Panel(_dialogue, name, Gold, aMin, aMax, oMin, oMax);
+            var img = go.GetComponent<Image>();
+            if (img != null) img.raycastTarget = false;
+        }
+
         private void BuildDialogue()
         {
             _dialogue = UIHelpers.Panel(_root, "MbengaBox", BoxColor,
                 new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.235f),
                 Vector2.zero, Vector2.zero);
+            BuildBoxFrame();
 
             // Portrait: Mbenga's picture if it has been dropped
             // into Resources, the initial disc otherwise.
@@ -308,11 +336,22 @@ namespace LunarDominion.UI
                 initial.raycastTarget = false;
             }
 
-            _nameText = UIHelpers.Label(_dialogue, "Name", "Dr. Mbenga", 24,
-                Accent, TextAnchor.UpperLeft);
+            // Name plate (Patrick 2026-12-06, option D):
+            // the speaker's name rides a gold chip instead
+            // of floating as plain text, so the eye lands
+            // on who is talking before the line itself.
+            _namePlate = UIHelpers.Panel(_dialogue, "NamePlate", Gold,
+                new Vector2(0.118f, 0.685f), new Vector2(0.318f, 0.965f),
+                Vector2.zero, Vector2.zero);
+            var plateImg = _namePlate.GetComponent<Image>();
+            if (plateImg != null) plateImg.raycastTarget = false;
+
+            _nameText = UIHelpers.Label(_dialogue, "Name", "DR. MBENGA", 24,
+                new Color(0.03f, 0.07f, 0.16f, 1f), TextAnchor.MiddleLeft);
             _nameText.fontStyle = FontStyle.Bold;
             _nameText.raycastTarget = false;
-            Place(_nameText, 0.125f, 0.70f, 0.85f, 0.95f);
+            _nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Place(_nameText, 0.125f, 0.685f, 0.85f, 0.965f);
 
             _lineText = UIHelpers.Label(_dialogue, "Line", "", 26,
                 Color.white, TextAnchor.UpperLeft);
@@ -860,6 +899,18 @@ namespace LunarDominion.UI
         /// dialogue for steps that send the player to the
         /// bottom nav, so the nav stays tappable while he is
         /// still talking — Patrick, 2026-11-29).</summary>
+        // Place() resolves through Component; the plate is
+        // a plain GameObject, so it gets its own placer.
+        private void PlacePlate(float x0, float y0, float x1, float y1)
+        {
+            if (_namePlate == null) return;
+            var rt = _namePlate.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x0, y0);
+            rt.anchorMax = new Vector2(x1, y1);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
         private void ApplyBoxLayout()
         {
             var def = CurrentStep();
@@ -872,16 +923,35 @@ namespace LunarDominion.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             _portraitZone.SetActive(!slim && !top);
-            _nameText.gameObject.SetActive(!slim && !top);
+            // The name plate rides in the dialogue layouts
+            // (FULL / MIDDLE / TOP); the SLIM bar states an
+            // objective rather than speech, so it stays bare.
+            _nameText.gameObject.SetActive(!slim);
+            if (_namePlate != null) _namePlate.SetActive(!slim);
             if (slim || top)
             {
-                Place(_lineText, 0.015f, 0.05f, 0.86f, 0.95f);
+                if (top)
+                {
+                    PlacePlate(0.006f, 0.10f, 0.120f, 0.90f);
+                    Place(_nameText, 0.013f, 0.10f, 0.120f, 0.90f);
+                    _nameText.fontSize = 19;
+                    _nameText.alignment = TextAnchor.MiddleLeft;
+                    Place(_lineText, 0.132f, 0.05f, 0.86f, 0.95f);
+                }
+                else
+                {
+                    Place(_lineText, 0.015f, 0.05f, 0.86f, 0.95f);
+                }
                 _lineText.fontSize = 22;
                 _lineText.alignment = TextAnchor.MiddleLeft;
                 Place(_skipButton, 0.87f, 0.12f, 0.99f, 0.88f);
             }
             else
             {
+                PlacePlate(0.118f, 0.685f, 0.318f, 0.965f);
+                Place(_nameText, 0.125f, 0.685f, 0.85f, 0.965f);
+                _nameText.fontSize = 24;
+                _nameText.alignment = TextAnchor.MiddleLeft;
                 Place(_lineText, 0.125f, 0.10f, 0.97f, 0.70f);
                 _lineText.fontSize = 26;
                 _lineText.alignment = TextAnchor.UpperLeft;
