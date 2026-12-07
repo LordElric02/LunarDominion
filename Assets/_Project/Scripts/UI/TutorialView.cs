@@ -77,6 +77,8 @@ namespace LunarDominion.UI
         // (Bootstrap-wired, like IsMapOpen).
         public System.Func<bool> IsArmyOpen { get; set; }
         public System.Func<bool> IsHeroesOpen { get; set; }
+        public System.Func<bool> IsSkillsOpen { get; set; }
+        private bool _skillsDropApplied;
 
         // Tour 2 wiring (2026-12-06): the Research tab's
         // open state (for step 22's nav chevron, the Army /
@@ -916,6 +918,12 @@ namespace LunarDominion.UI
             var def = CurrentStep();
             bool top = def != null && def.Top;
             bool slim = !top && _phase == Phase.Objective && def != null && def.Kind == StepKind.Action;
+            // While the skills overlay is open, the top
+            // strip's SKIP sits a finger above the
+            // overlay's CLOSE - the pair that already ate
+            // one tour (Patrick 2026-12-06). Mbenga drops
+            // to the bottom slim bar until it closes.
+            if (top && IsSkillsOpen != null && IsSkillsOpen()) { top = false; slim = true; }
             bool middle = !top && !slim && def != null && def.Middle;
             var rt = _dialogue.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.02f, top ? 0.905f : (middle ? 0.40f : 0.02f));
@@ -1011,6 +1019,14 @@ namespace LunarDominion.UI
         {
             if (_controller == null || _controller.State == null) return;
             if (_skipArmed && Time.unscaledTime > _skipArmUntil) DisarmSkip();
+            // Keep the box layout in step with the skills
+            // overlay opening and closing under the tour.
+            bool skillsOpenNow = IsSkillsOpen != null && IsSkillsOpen();
+            if (skillsOpenNow != _skillsDropApplied)
+            {
+                _skillsDropApplied = skillsOpenNow;
+                ApplyBoxLayout();
+            }
             // The opening cinematic plays before the tour on a
             // first-ever start; hold the box (and the chooser)
             // hidden until it finishes or is skipped.

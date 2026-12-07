@@ -32,6 +32,7 @@ namespace LunarDominion.UI
         private GameObject _root;
 
         public bool IsShown { get { return _root != null && _root.activeSelf; } }
+        public bool IsSkillsOpen => _skillsPanel != null && _skillsPanel.IsOpen;
 
         // ---- tour guidance (step 9: the gear equip beat) ----
         // A gold chevron walks the player through it: the
