@@ -810,12 +810,30 @@ namespace LunarDominion.UI
         // (Patrick 2026-11-30). The panel is not a
         // MonoBehaviour: HeroesView calls TickGuide from
         // its Update while the panel is open.
-        public bool TourGuidanceActive { get; set; }
+        private bool _tourGuidanceActive;
+        // The setters re-evaluate the cue on the spot:
+        // the tour's mode changes under an open panel
+        // (Tour 3 steps 31 -> 32 -> 33), and a target
+        // computed only on panel events goes stale -
+        // the CLOSE arrow that outstayed its step
+        // (Patrick 2026-12-07).
+        public bool TourGuidanceActive
+        {
+            get { return _tourGuidanceActive; }
+            set { _tourGuidanceActive = value; UpdateGuideTarget(); }
+        }
         // Tour 3's gear beats (2026-12-06): 4 = the scrap
         // beat (cue SCRAP on a selected spare), 5 = the
         // level beat (cue LEVEL UP on a selected worn
-        // piece). 0-3 keep the Tour 1 equip chain.
-        public int TourGuideMode { get; set; }
+        // piece), 6 = the way out (cue CLOSE, step 33's
+        // objective phase only). 0-3 keep the Tour 1
+        // equip chain.
+        private int _tourGuideMode;
+        public int TourGuideMode
+        {
+            get { return _tourGuideMode; }
+            set { _tourGuideMode = value; UpdateGuideTarget(); }
+        }
         private Text _guideChevron;
         private RectTransform _guideAnchor;
         private RectTransform _firstFreeRowRect;
@@ -828,7 +846,9 @@ namespace LunarDominion.UI
             if (TourGuidanceActive && _root != null && _root.activeSelf && _hero != null && Gear != null)
             {
                 var piece = _selectedPieceId > 0 ? Gear.Find(_selectedPieceId) : null;
-                if (TourGuideMode == 4 && piece != null && piece.EquippedHero == 0
+                if (TourGuideMode == 6 && _closeBtnRect != null)
+                    _guideAnchor = _closeBtnRect;
+                else if (TourGuideMode == 4 && piece != null && piece.EquippedHero == 0
                     && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
                     _guideAnchor = _scrapBtn.GetComponent<RectTransform>();
                 else if (TourGuideMode == 5 && piece != null && piece.EquippedHero != 0

@@ -1688,6 +1688,16 @@ namespace LunarDominion.UI
             // SCRAP button, 5 its LEVEL UP button.
             if (_shownStep == 31) mode = 4;
             if (_shownStep == 32) mode = 5;
+            // Step 33 (the way out): 6 cues the panel's
+            // CLOSE, then BACK on the Heroes screen - but
+            // only once the lines are done and the
+            // objective is live. During the narration the
+            // panel cue stays dark: the CLOSE arrow
+            // appeared the moment the step turned and sat
+            // there through both lines (Patrick
+            // 2026-12-07: "appears too early").
+            if (_shownStep == 33)
+                mode = _phase == Phase.Objective ? 6 : 0;
             if (_shownStep == 9 && _phase == Phase.After)
                 mode = _lineIndex >= 2 ? 2 : 3;
             SetHeroesGuidance(mode);
@@ -1768,6 +1778,12 @@ namespace LunarDominion.UI
                 {
                     ApplyBoxLayout();
                     _lineText.text = ObjectiveText();
+                    // Cues follow the phase, not just the
+                    // step: step 33's way-out cue (mode 6)
+                    // arms here, when the objective goes
+                    // live - not while Mbenga is still
+                    // talking (Patrick 2026-12-07).
+                    DriveHeroesGuidance();
                 }
             }
             else if (_phase == Phase.After)

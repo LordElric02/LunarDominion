@@ -69,6 +69,18 @@ namespace LunarDominion.UI
                 if (value != 2 && value != 3) _skillsIntroduced = false;
                 UpdateGuideTarget();
                 ApplyBackLock();
+                // The gear panel takes its guidance from
+                // this mode, and a Tour 3 run holds the
+                // panel open across whole steps (31 -> 32
+                // -> 33): re-feed it on every change, or
+                // it keeps cueing the last step's button -
+                // the CLOSE arrow that sat up through
+                // step 33's lines (Patrick 2026-12-07).
+                if (_gearPanel != null)
+                {
+                    _gearPanel.TourGuidanceActive = value > 0;
+                    _gearPanel.TourGuideMode = value;
+                }
             }
         }
 
@@ -124,7 +136,13 @@ namespace LunarDominion.UI
                 if (!panelOpen && _tourGuideMode != 3)
                 {
                     var state = _controller.State;
-                    if (_tourGuideMode == 2 && _skillsIntroduced)
+                    // Tour 3's way out (step 33, objective
+                    // live, panel already closed): BACK
+                    // takes him to the Base, where the nav
+                    // cue is waiting on the Map button.
+                    if (_tourGuideMode == 6)
+                        _guideTarget = _backRect;
+                    else if (_tourGuideMode == 2 && _skillsIntroduced)
                         _guideTarget = _backRect;
                     else if (_tourGuideMode == 2 && _skillsButton != null
                         && _skillsButton.gameObject.activeSelf)
