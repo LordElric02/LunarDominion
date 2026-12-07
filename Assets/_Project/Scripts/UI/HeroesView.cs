@@ -51,6 +51,7 @@ namespace LunarDominion.UI
         // early skips it (Patrick 2026-12-06).
         private int _tourGuideMode;
         private bool _skillsGuideLatch;
+        private bool _skillsIntroduced;
         private RectTransform _guideTarget;
         private Text _guideChevron;
         private RectTransform _backRect;
@@ -59,15 +60,26 @@ namespace LunarDominion.UI
         public int TourGuideMode
         {
             get { return _tourGuideMode; }
-            set { _tourGuideMode = value; UpdateGuideTarget(); ApplyBackLock(); }
+            set
+            {
+                _tourGuideMode = value;
+                if (value != 2 && value != 3) _skillsIntroduced = false;
+                UpdateGuideTarget();
+                ApplyBackLock();
+            }
         }
 
         private Button _backBtn;
 
         private void ApplyBackLock()
         {
-            if (_backBtn != null)
-                _backBtn.interactable = _tourGuideMode != 2 && _tourGuideMode != 3;
+            if (_backBtn == null) return;
+            // Locked through the wrap-up until the skills
+            // page has been viewed and closed - the
+            // introduction is the gate (Patrick 2026-12-06).
+            bool locked = _tourGuideMode == 3
+                || (_tourGuideMode == 2 && !_skillsIntroduced);
+            _backBtn.interactable = !locked;
         }
 
         private bool StarterEquipped()
@@ -109,7 +121,9 @@ namespace LunarDominion.UI
                 if (!panelOpen && _tourGuideMode != 3)
                 {
                     var state = _controller.State;
-                    if (_tourGuideMode == 2 && _skillsButton != null
+                    if (_tourGuideMode == 2 && _skillsIntroduced)
+                        _guideTarget = _backRect;
+                    else if (_tourGuideMode == 2 && _skillsButton != null
                         && _skillsButton.gameObject.activeSelf)
                         _guideTarget = _skillsButton.GetComponent<RectTransform>();
                     else if (StarterEquipped()) _guideTarget = _backRect;
@@ -133,8 +147,21 @@ namespace LunarDominion.UI
             // next line; clears when the overlay closes.
             if (_skillsPanel != null)
             {
-                if (_skillsPanel.IsOpen && _tourGuideMode == 2) _skillsGuideLatch = true;
-                if (!_skillsPanel.IsOpen) _skillsGuideLatch = false;
+                bool wrapUp = _tourGuideMode == 2 || _tourGuideMode == 3;
+                if (_skillsPanel.IsOpen && wrapUp) _skillsGuideLatch = true;
+                if (!_skillsPanel.IsOpen)
+                {
+                    // Viewed and closed during the wrap-up:
+                    // the introduction is done - the cue
+                    // moves to BACK and BACK unlocks.
+                    if (_skillsGuideLatch && !_skillsIntroduced)
+                    {
+                        _skillsIntroduced = true;
+                        UpdateGuideTarget();
+                        ApplyBackLock();
+                    }
+                    _skillsGuideLatch = false;
+                }
                 _skillsPanel.TourGuide = _skillsGuideLatch;
                 if (_skillsPanel.IsOpen) _skillsPanel.TickGuide();
             }
