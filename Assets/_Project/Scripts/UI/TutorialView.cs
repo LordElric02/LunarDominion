@@ -1097,6 +1097,11 @@ namespace LunarDominion.UI
                         _phase = Phase.After;
                         _lineIndex = 0;
                         ApplyBoxLayout();
+                        // Locks follow the phase, not just
+                        // the step: step 7's Army tab closes
+                        // the moment the roster is confirmed
+                        // (Patrick 2026-12-06).
+                        ApplyNavLocks();
                         ShowLine();
                     }
                     else NextStep();
@@ -1179,7 +1184,7 @@ namespace LunarDominion.UI
                 Nav.SetTabEnabled(tab, NavAllowed(step, tab));
         }
 
-        private static bool NavAllowed(int step, NavTab tab)
+        private bool NavAllowed(int step, NavTab tab)
         {
             // Tour 2: Base is the way out, as always; the
             // Research tab joins it only at R3, the beat
@@ -1196,7 +1201,12 @@ namespace LunarDominion.UI
             if (tab == NavTab.Base) return true;
             switch (step)
             {
-                case 7: return tab == NavTab.Army;
+                // Step 7: Army is live while the roster is
+                // being built; once it is confirmed (the
+                // After phase) the tab locks - the tour is
+                // heading for the Map, and a detour back
+                // into the roster only muddies the flow.
+                case 7: return tab == NavTab.Army && _phase != Phase.After;
                 case 8:
                 case 10: return tab == NavTab.Map;
                 case 9: return tab == NavTab.Heroes;
