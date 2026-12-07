@@ -2286,6 +2286,13 @@ namespace LunarDominion.UI
                     _guideSent = false;
                     _guideReturnedHome = true;
                 }
+                if (_guideMode == 1)
+                {
+                    if (_guideReturnedHome) ApplyGuideButtonLocks(true, false);
+                    else if (_guideSent) ApplyGuideButtonLocks(false, false);
+                    else ApplyGuideButtonLocks(false, true);
+                    if (_guideSent && _findBarOpen) SetFindBarOpen(false);
+                }
                 if (marching0 && _followSlot != 0)
                 {
                     for (int r = 0; r < _marchRows.Length; r++)
@@ -4243,7 +4250,7 @@ namespace LunarDominion.UI
         public int TourGuideMode
         {
             get { return _guideMode; }
-            set { _guideMode = value; if (value == 0) { _guideSent = false; _guideReturnedHome = false; } }
+            set { _guideMode = value; if (value == 0) { _guideSent = false; _guideReturnedHome = false; ApplyGuideButtonLocks(true, true); } }
         }
 
         // Set once Army 1 has been sent: the FIND chain is
@@ -4271,15 +4278,23 @@ namespace LunarDominion.UI
             set { _tourReturnCue = value; }
         }
 
-        // Tour lock for the map's own BASE button, driven
-        // by TutorialView: on the first trip outside
-        // (step 8) BASE is disabled - the squad is out and
-        // there is nothing to go back to yet - while FIND
-        // stays live, since it is how the camp is found
-        // (Patrick 2026-12-06). Every other step leaves
-        // both buttons live.
-        public void SetTourButtonLocks(bool baseLive, bool findLive)
+        // Tour button choreography for the first trip
+        // outside (guide mode 1), following the same
+        // latches that aim the guide chevron: before the
+        // squad is sent, BASE is disabled and FIND live;
+        // while the army is out, both are disabled (and
+        // an open find bar closes); when the army is home
+        // again, BASE is enabled under the yellow arrow
+        // and FIND stays disabled until the player heads
+        // home (Patrick 2026-12-06).
+        private bool _locksBaseLive = true;
+        private bool _locksFindLive = true;
+
+        private void ApplyGuideButtonLocks(bool baseLive, bool findLive)
         {
+            if (baseLive == _locksBaseLive && findLive == _locksFindLive) return;
+            _locksBaseLive = baseLive;
+            _locksFindLive = findLive;
             if (_baseBtn != null) _baseBtn.interactable = baseLive;
             if (_findBtn != null) _findBtn.interactable = findLive;
         }

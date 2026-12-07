@@ -133,7 +133,6 @@ namespace LunarDominion.UI
         // turns on its BASE return cue (Army 1 home from
         // the camp → head back to Base).
         public System.Action<bool> SetMapReturnCue { get; set; }
-        public System.Action<bool, bool> SetMapButtons { get; set; }
 
         // The guided camp's outcome, fed by
         // ExpeditionService.OnCampFightResolved.
@@ -1138,7 +1137,6 @@ namespace LunarDominion.UI
                 if (SetHeroesGuidance != null) SetHeroesGuidance(0);
                 if (SetMapGuidance != null) SetMapGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
-                if (SetMapButtons != null) SetMapButtons(true, true);
                 _tour2Active = false;
                 return;
             }
@@ -1164,12 +1162,6 @@ namespace LunarDominion.UI
             if (SetMapGuidance != null)
                 SetMapGuidance(step == 8 ? 1 : step == 10 ? 2 : 0);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
-            // Step 8 is the first trip outside: BASE is
-            // disabled (the squad is out; nothing to go
-            // back to yet) and FIND stays enabled - it is
-            // how the camp is found. Every other step
-            // leaves both live (Patrick 2026-12-06).
-            if (SetMapButtons != null) SetMapButtons(step != 8, true);
             // The pick cannot be skipped — the grant is the
             // one step every new player must land on.
             _skipButton.gameObject.SetActive(step != PickStep);
