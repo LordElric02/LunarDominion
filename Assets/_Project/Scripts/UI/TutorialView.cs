@@ -1295,16 +1295,19 @@ namespace LunarDominion.UI
         }
 
         // Heroes-screen cue modes: 1 is the usual chain
-        // for steps 9-10; 2 is step 9's skills moment -
-        // while Mbenga's wrap-up names the SKILLS button
-        // (AfterLines index 2), the cue points there
-        // instead of at BACK (Patrick 2026-12-06).
+        // for steps 9-10. Step 9's wrap-up runs locked:
+        // the skills page is about to be introduced, so
+        // BACK stays disabled and uncued for the whole
+        // beat (Patrick 2026-12-06) - mode 3 for the
+        // opening narration lines (no cue at all), mode 2
+        // from the SKILLS line on, pointing at SKILLS.
         private void DriveHeroesGuidance()
         {
             if (SetHeroesGuidance == null) return;
             int mode = 0;
             if (_shownStep == 9 || _shownStep == 10) mode = 1;
-            if (_shownStep == 9 && _phase == Phase.After && _lineIndex == 2) mode = 2;
+            if (_shownStep == 9 && _phase == Phase.After)
+                mode = _lineIndex >= 2 ? 2 : 3;
             SetHeroesGuidance(mode);
         }
 

@@ -44,8 +44,11 @@ namespace LunarDominion.UI
         // 0 off, 1 the usual chain (starter dot, GEAR,
         // BACK), 2 step 9's skills moment - the cue
         // points at SKILLS, and while the skills overlay
-        // is open its own cue points at its CLOSE
-        // (Patrick 2026-12-06).
+        // is open its own cue points at its CLOSE;
+        // 3 the wrap-up's opening lines - no cue at all.
+        // Modes 2 and 3 also lock the BACK button: the
+        // skills page is being introduced, and leaving
+        // early skips it (Patrick 2026-12-06).
         private int _tourGuideMode;
         private bool _skillsGuideLatch;
         private RectTransform _guideTarget;
@@ -56,7 +59,15 @@ namespace LunarDominion.UI
         public int TourGuideMode
         {
             get { return _tourGuideMode; }
-            set { _tourGuideMode = value; UpdateGuideTarget(); }
+            set { _tourGuideMode = value; UpdateGuideTarget(); ApplyBackLock(); }
+        }
+
+        private Button _backBtn;
+
+        private void ApplyBackLock()
+        {
+            if (_backBtn != null)
+                _backBtn.interactable = _tourGuideMode != 2 && _tourGuideMode != 3;
         }
 
         private bool StarterEquipped()
@@ -95,7 +106,7 @@ namespace LunarDominion.UI
             {
                 bool panelOpen = (_gearPanel != null && _gearPanel.IsOpen)
                     || (_skillsPanel != null && _skillsPanel.IsOpen);
-                if (!panelOpen)
+                if (!panelOpen && _tourGuideMode != 3)
                 {
                     var state = _controller.State;
                     if (_tourGuideMode == 2 && _skillsButton != null
@@ -212,6 +223,7 @@ namespace LunarDominion.UI
             backRt.offsetMax = Vector2.zero;
             backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
             _backRect = backRt;
+            _backBtn = backBtn;
 
             BuildStage();
             BuildDetails();
