@@ -357,7 +357,7 @@ namespace LunarDominion.UI
                 Color.white, TextAnchor.UpperLeft);
             _lineText.verticalOverflow = VerticalWrapMode.Overflow;
             _lineText.raycastTarget = false;
-            Place(_lineText, 0.125f, 0.10f, 0.97f, 0.70f);
+            Place(_lineText, 0.125f, 0.10f, 0.97f, 0.62f);
 
             _tapHint = UIHelpers.Label(_dialogue, "TapHint", "tap ▼", 20,
                 Accent, TextAnchor.LowerRight);
@@ -952,7 +952,7 @@ namespace LunarDominion.UI
                 Place(_nameText, 0.125f, 0.685f, 0.85f, 0.965f);
                 _nameText.fontSize = 24;
                 _nameText.alignment = TextAnchor.MiddleLeft;
-                Place(_lineText, 0.125f, 0.10f, 0.97f, 0.70f);
+                Place(_lineText, 0.125f, 0.10f, 0.97f, 0.62f);
                 _lineText.fontSize = 26;
                 _lineText.alignment = TextAnchor.UpperLeft;
                 Place(_skipButton, 0.905f, 0.72f, 0.992f, 0.95f);
