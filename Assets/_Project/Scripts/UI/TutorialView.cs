@@ -923,25 +923,20 @@ namespace LunarDominion.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             _portraitZone.SetActive(!slim && !top);
-            // The name plate rides in the dialogue layouts
-            // (FULL / MIDDLE / TOP); the SLIM bar states an
-            // objective rather than speech, so it stays bare.
-            _nameText.gameObject.SetActive(!slim);
-            if (_namePlate != null) _namePlate.SetActive(!slim);
+            // The name plate rides in every layout - the
+            // SLIM objective bar included (Patrick
+            // 2026-12-06: "add the yellow button here
+            // also"). Same left-hand seat in both strips;
+            // the line text shifts right to clear it.
+            _nameText.gameObject.SetActive(true);
+            if (_namePlate != null) _namePlate.SetActive(true);
             if (slim || top)
             {
-                if (top)
-                {
-                    PlacePlate(0.006f, 0.10f, 0.120f, 0.90f);
-                    Place(_nameText, 0.013f, 0.10f, 0.120f, 0.90f);
-                    _nameText.fontSize = 19;
-                    _nameText.alignment = TextAnchor.MiddleLeft;
-                    Place(_lineText, 0.132f, 0.05f, 0.86f, 0.95f);
-                }
-                else
-                {
-                    Place(_lineText, 0.015f, 0.05f, 0.86f, 0.95f);
-                }
+                PlacePlate(0.006f, 0.10f, 0.120f, 0.90f);
+                Place(_nameText, 0.013f, 0.10f, 0.120f, 0.90f);
+                _nameText.fontSize = 19;
+                _nameText.alignment = TextAnchor.MiddleLeft;
+                Place(_lineText, 0.132f, 0.05f, 0.86f, 0.95f);
                 _lineText.fontSize = 22;
                 _lineText.alignment = TextAnchor.MiddleLeft;
                 Place(_skipButton, 0.87f, 0.12f, 0.99f, 0.88f);
