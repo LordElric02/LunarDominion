@@ -1153,6 +1153,17 @@ namespace LunarDominion.UI
                 if (SetHeroesGuidance != null) SetHeroesGuidance(0);
                 if (SetMapGuidance != null) SetMapGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
+                // Free the nav tabs too: this branch returns
+                // before the ApplyNavLocks below, so without
+                // this the tabs keep the last step's locks
+                // forever. Tour 1 masked it (its last step
+                // allows everything); Tour 2's last step
+                // allows only Base + Research, so its tabs
+                // stayed locked after the tour ended
+                // (Patrick 2026-12-06). _shownStep is
+                // already StepDone here, which NavAllowed
+                // treats as all-live.
+                ApplyNavLocks();
                 _tour2Active = false;
                 return;
             }
