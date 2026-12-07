@@ -877,7 +877,7 @@ namespace LunarDominion.UI
                 case 21:
                     return "▸ Tap the Research Lab on the west street — the gold arrow marks it — then hit Build. It's free.";
                 case 22:
-                    return "▸ MENU, then Research: tap Hydroponics Efficiency, then Start Research — 150 Biomass, 100 Alloy.";
+                    return "▸ MENU, then Research: tap Hydroponics Efficiency, then Start Research — the first one's free.";
                 case 10:
                     if (MarchKind(0) != -99)
                         return "▸ Army 1 is on its way — tap its row on the right to ride along.";

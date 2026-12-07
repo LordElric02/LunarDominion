@@ -60,6 +60,26 @@ namespace LunarDominion.Research
 
         public bool IsResearching => _state.ActiveResearchId >= 0;
 
+        /// <summary>The first research a player ever starts
+        /// is free - the same rule as the first buildings
+        /// (Patrick, 2026-12-06): a fresh commander can
+        /// reach the Lab with an empty wallet, and the
+        /// lesson must not dead-end on price. True while
+        /// every node stands at level 0 and nothing is on
+        /// the timer; the moment one completes, no node is
+        /// at level 0 anymore and the rule switches off
+        /// for good.</summary>
+        public bool IsFirstResearch
+        {
+            get
+            {
+                if (IsResearching) return false;
+                foreach (var def in _definitions)
+                    if (GetLevel(def.Id) > 0) return false;
+                return true;
+            }
+        }
+
         public ResearchDefinition ActiveDefinition =>
             IsResearching ? Find((ResearchId)_state.ActiveResearchId) : null;
 
@@ -151,7 +171,7 @@ namespace LunarDominion.Research
                     return ResearchStatus.PrerequisiteGate;
                 }
             }
-            cost = CostToLevel(def, target);
+            cost = IsFirstResearch ? ResourceCost.Zero : CostToLevel(def, target);
             if (!_economy.CanAfford(cost))
             {
                 reason = "Not enough resources.";
