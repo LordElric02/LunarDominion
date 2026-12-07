@@ -26,6 +26,14 @@ namespace LunarDominion.UI
         private readonly List<Text> _cds = new List<Text>();
         private readonly List<Text> _tags = new List<Text>();
         private readonly List<Text> _blurbs = new List<Text>();
+        private Text _guideChevron;
+        private RectTransform _closeRect;
+
+        // Tour guidance (step 9): set by HeroesView while
+        // the tour's skills moment runs; the chevron then
+        // hangs under CLOSE - the way out - for as long as
+        // the overlay is open (Patrick 2026-12-06).
+        public bool TourGuide { get; set; }
 
         public bool IsOpen => _root != null && _root.activeSelf;
 
@@ -51,6 +59,7 @@ namespace LunarDominion.UI
             var closeBtn = UIHelpers.Button(_root, "SkillsClose", "CLOSE", 24,
                 UIHelpers.Hex("#1D4E79"), Color.white);
             var closeRt = closeBtn.GetComponent<RectTransform>();
+            _closeRect = closeRt;
             closeRt.anchorMin = new Vector2(0.865f, 0.885f);
             closeRt.anchorMax = new Vector2(0.975f, 0.955f);
             closeRt.offsetMin = Vector2.zero;
@@ -105,6 +114,17 @@ namespace LunarDominion.UI
                 _blurbs.Add(blurb);
             }
 
+            _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "\u25b2", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron.raycastTarget = false;
+            _guideChevron.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron.verticalOverflow = VerticalWrapMode.Overflow;
+            var grt = _guideChevron.GetComponent<RectTransform>();
+            grt.anchorMin = new Vector2(0.5f, 0.5f);
+            grt.anchorMax = new Vector2(0.5f, 0.5f);
+            grt.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron.gameObject.SetActive(false);
+
             var foot = UIHelpers.LabelInRect(_root, "SkillsFoot",
                 "Skills are used in the Robot Lair's turn-based fights.",
                 17, UIHelpers.Hex("#8FA3B8"), new Rect(0.20f, 0.055f, 0.80f, 0.12f),
@@ -133,6 +153,29 @@ namespace LunarDominion.UI
             for (; row < _rows.Count; row++)
                 _rows[row].SetActive(false);
             _root.SetActive(true);
+        }
+
+        // Not a MonoBehaviour: HeroesView calls TickGuide
+        // from its Update while the overlay is open.
+        public void TickGuide()
+        {
+            if (_guideChevron == null) return;
+            bool show = TourGuide && IsOpen && _closeRect != null;
+            _guideChevron.gameObject.SetActive(show);
+            if (!show) return;
+            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            _guideChevron.transform.SetAsLastSibling();
+            var lp = parent.InverseTransformPoint(_closeRect.position);
+            float halfH = _closeRect.rect.height * 0.5f
+                * (_closeRect.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
+            // CLOSE sits in the overlay's top strip, hard
+            // under the tour's top bar - the cue hangs
+            // below it and points up, same as the Heroes
+            // screen's BACK cue.
+            _guideChevron.rectTransform.anchoredPosition =
+                new Vector2(lp.x, lp.y - (halfH + 26f + bob));
         }
 
         public void Close()

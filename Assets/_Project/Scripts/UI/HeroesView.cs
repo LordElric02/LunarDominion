@@ -40,16 +40,23 @@ namespace LunarDominion.UI
         // is equipped, BACK, the way out (Patrick
         // 2026-11-30). Inside the gear panel the panel's
         // own cue takes over (piece row, EQUIP, CLOSE).
-        private bool _tourGuidance;
+        // Tour guidance modes (driven by TutorialView):
+        // 0 off, 1 the usual chain (starter dot, GEAR,
+        // BACK), 2 step 9's skills moment - the cue
+        // points at SKILLS, and while the skills overlay
+        // is open its own cue points at its CLOSE
+        // (Patrick 2026-12-06).
+        private int _tourGuideMode;
+        private bool _skillsGuideLatch;
         private RectTransform _guideTarget;
         private Text _guideChevron;
         private RectTransform _backRect;
         private bool _guideFlipped;
 
-        public bool TourGuidanceActive
+        public int TourGuideMode
         {
-            get { return _tourGuidance; }
-            set { _tourGuidance = value; UpdateGuideTarget(); }
+            get { return _tourGuideMode; }
+            set { _tourGuideMode = value; UpdateGuideTarget(); }
         }
 
         private bool StarterEquipped()
@@ -84,14 +91,17 @@ namespace LunarDominion.UI
         private void UpdateGuideTarget()
         {
             _guideTarget = null;
-            if (_tourGuidance && _controller != null && _controller.State != null)
+            if (_tourGuideMode > 0 && _controller != null && _controller.State != null)
             {
                 bool panelOpen = (_gearPanel != null && _gearPanel.IsOpen)
                     || (_skillsPanel != null && _skillsPanel.IsOpen);
                 if (!panelOpen)
                 {
                     var state = _controller.State;
-                    if (StarterEquipped()) _guideTarget = _backRect;
+                    if (_tourGuideMode == 2 && _skillsButton != null
+                        && _skillsButton.gameObject.activeSelf)
+                        _guideTarget = _skillsButton.GetComponent<RectTransform>();
+                    else if (StarterEquipped()) _guideTarget = _backRect;
                     else if (_selectedDef == null || state.StarterHeroId == 0
                         || (int)_selectedDef.Id != state.StarterHeroId)
                         _guideTarget = StarterDotRect();
@@ -106,6 +116,17 @@ namespace LunarDominion.UI
         private void Update()
         {
             if (_gearPanel != null && _gearPanel.IsOpen) _gearPanel.TickGuide();
+            // The skills overlay's own cue: latched on when
+            // the overlay opens during the skills moment,
+            // so it survives the narration moving to the
+            // next line; clears when the overlay closes.
+            if (_skillsPanel != null)
+            {
+                if (_skillsPanel.IsOpen && _tourGuideMode == 2) _skillsGuideLatch = true;
+                if (!_skillsPanel.IsOpen) _skillsGuideLatch = false;
+                _skillsPanel.TourGuide = _skillsGuideLatch;
+                if (_skillsPanel.IsOpen) _skillsPanel.TickGuide();
+            }
             if (_guideChevron == null || !_guideChevron.gameObject.activeSelf || _guideTarget == null) return;
             var parent = _guideChevron.rectTransform.parent as RectTransform;
             if (parent == null) return;
@@ -343,7 +364,7 @@ namespace LunarDominion.UI
             {
                 if (_selectedDef != null && _gearPanel != null)
                 {
-                    _gearPanel.TourGuidanceActive = _tourGuidance;
+                    _gearPanel.TourGuidanceActive = _tourGuideMode > 0;
                     _gearPanel.Open(_selectedDef);
                 }
             });

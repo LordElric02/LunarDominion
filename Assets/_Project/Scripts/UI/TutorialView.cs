@@ -115,7 +115,7 @@ namespace LunarDominion.UI
         // its gold guide chevron (CHOOSE → ASSIGN → + →
         // CONFIRM); every other step turns it off.
         public System.Action<bool> SetArmyGuidance { get; set; }
-        public System.Action<bool> SetHeroesGuidance { get; set; }
+        public System.Action<int> SetHeroesGuidance { get; set; }
 
         // Wired by Bootstrap to the ExteriorView: step 8
         // turns on its gold guide chevron (FIND → CAMP →
@@ -1139,7 +1139,7 @@ namespace LunarDominion.UI
                 if (SetShopEnabled != null) SetShopEnabled(true);
                 if (SetNameEditorLocked != null) SetNameEditorLocked(false);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
-                if (SetHeroesGuidance != null) SetHeroesGuidance(false);
+                if (SetHeroesGuidance != null) SetHeroesGuidance(0);
                 if (SetMapGuidance != null) SetMapGuidance(0);
                 if (SetMapReturnCue != null) SetMapReturnCue(false);
                 _tour2Active = false;
@@ -1158,7 +1158,7 @@ namespace LunarDominion.UI
             // the piece is equipped, and the cue's last job
             // is pointing at BACK on the Heroes screen
             // until the player leaves it (the Army pattern).
-            if (SetHeroesGuidance != null) SetHeroesGuidance(step == 9 || step == 10);
+            DriveHeroesGuidance();
             // Map guidance modes: 1 = step 8's camp chain,
             // 2 = step 10's farming chain (which now runs
             // until the army reaches the node — the step
@@ -1299,6 +1299,20 @@ namespace LunarDominion.UI
             else if (step == 6 && line == 6) FocusAndPoint(BuildingId.CommandNexus);
         }
 
+        // Heroes-screen cue modes: 1 is the usual chain
+        // for steps 9-10; 2 is step 9's skills moment -
+        // while Mbenga's wrap-up names the SKILLS button
+        // (AfterLines index 2), the cue points there
+        // instead of at BACK (Patrick 2026-12-06).
+        private void DriveHeroesGuidance()
+        {
+            if (SetHeroesGuidance == null) return;
+            int mode = 0;
+            if (_shownStep == 9 || _shownStep == 10) mode = 1;
+            if (_shownStep == 9 && _phase == Phase.After && _lineIndex == 2) mode = 2;
+            SetHeroesGuidance(mode);
+        }
+
         private void ShowLine()
         {
             var def = CurrentStep();
@@ -1306,6 +1320,7 @@ namespace LunarDominion.UI
             var lines = _phase == Phase.After ? def.AfterLines : def.Lines;
             if (lines == null || _lineIndex >= lines.Length) return;
             _lineText.text = lines[_lineIndex];
+            DriveHeroesGuidance();
             _tapHint.gameObject.SetActive(true);
             if (_phase == Phase.Lines) FocusForLine(_shownStep, _lineIndex);
             PlayLineVoice();
