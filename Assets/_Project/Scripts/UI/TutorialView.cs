@@ -1689,15 +1689,18 @@ namespace LunarDominion.UI
             if (_shownStep == 31) mode = 4;
             if (_shownStep == 32) mode = 5;
             // Step 33 (the way out): 6 cues the panel's
-            // CLOSE, then BACK on the Heroes screen - but
-            // only once the lines are done and the
-            // objective is live. During the narration the
-            // panel cue stays dark: the CLOSE arrow
-            // appeared the moment the step turned and sat
-            // there through both lines (Patrick
-            // 2026-12-07: "appears too early").
+            // CLOSE, then BACK on the Heroes screen. It
+            // arms the moment the step turns - Mbenga's
+            // first line here IS the instruction ("Now -
+            // the map") - and holds through the objective.
+            // First cut armed it only at the objective
+            // phase, five lines in: Patrick reached the
+            // end of the lines with no arrow in sight and
+            // called it missing (2026-12-07). Off again
+            // in the wrap-up, when he is already at the
+            // lair door.
             if (_shownStep == 33)
-                mode = _phase == Phase.Objective ? 6 : 0;
+                mode = _phase == Phase.After ? 0 : 6;
             if (_shownStep == 9 && _phase == Phase.After)
                 mode = _lineIndex >= 2 ? 2 : 3;
             SetHeroesGuidance(mode);
