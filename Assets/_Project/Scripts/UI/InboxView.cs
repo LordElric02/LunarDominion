@@ -30,6 +30,8 @@ namespace LunarDominion.UI
         // the slot is parsed from the "New gear:" line, so old
         // saved messages get icons too, with no save change.
         private RawImage _detailGearIcon;
+        private Text _detailText2;
+        private bool _detailText2Visible;
         private RawImage _detailChart;
         private Texture2D _chartTexture;
         private bool _detailChartVisible;
@@ -207,6 +209,22 @@ namespace LunarDominion.UI
             var textRt = _detailText.GetComponent<RectTransform>();
             textRt.offsetMin = new Vector2(8, 6);
             textRt.offsetMax = new Vector2(-8, -6);
+
+            // Second body text (2026-12-08): for battle reports
+            // the report is split at WHAT WOULD WIN (or the gear
+            // line) so the fight chart can sit between the
+            // verdict and the rest — its position is set per
+            // message in PositionDetailText2.
+            _detailText2 = UIHelpers.LabelInRect(contentGo, "Detail2", "", 25, UIHelpers.Hex("#C0C8D0"),
+                new Rect(0, 0, 1, 1), TextAnchor.UpperLeft);
+            var text2Rt = _detailText2.GetComponent<RectTransform>();
+            text2Rt.anchorMin = new Vector2(0, 1);
+            text2Rt.anchorMax = new Vector2(1, 1);
+            text2Rt.pivot = new Vector2(0.5f, 1);
+            text2Rt.offsetMin = new Vector2(8, 0);
+            text2Rt.offsetMax = new Vector2(-8, 0);
+            text2Rt.anchoredPosition = Vector2.zero;
+            _detailText2.gameObject.SetActive(false);
 
             // Gear icon (2026-11-28): a 96px RawImage in the
             // content, shown only when the open message reports
@@ -392,13 +410,38 @@ namespace LunarDominion.UI
             {
                 _detailTitle.text = "Select a message";
                 _detailText.text = "";
+                _detailText2Visible = false;
+                if (_detailText2 != null) _detailText2.gameObject.SetActive(false);
             }
             else
             {
                 _detailTitle.text = found.Title;
-                _detailText.text = found.Body;
+                string body = found.Body ?? "";
+                // Battle reports with a chart (2026-12-08,
+                // Patrick's order): HOW THE FIGHT WENT and its
+                // verdict stay in the first text, the chart sits
+                // directly under them, and WHAT WOULD WIN (or a
+                // victory's gear line) continues in the second.
+                _detailText2Visible = false;
+                bool hasChart = found.ChartPlayerHp != null && found.ChartEnemyHp != null
+                    && found.ChartPlayerHp.Count >= 2 && found.ChartEnemyHp.Count >= 2;
+                int at = hasChart ? body.IndexOf("\nWHAT WOULD WIN", StringComparison.Ordinal) : -1;
+                if (at < 0 && hasChart) at = body.IndexOf("\nNew gear:", StringComparison.Ordinal);
+                if (at >= 0 && _detailText2 != null)
+                {
+                    _detailText.text = body.Substring(0, at);
+                    _detailText2.text = body.Substring(at + 1);
+                    _detailText2Visible = true;
+                }
+                else
+                {
+                    _detailText.text = body;
+                    if (_detailText2 != null) _detailText2.text = "";
+                }
+                if (_detailText2 != null) _detailText2.gameObject.SetActive(_detailText2Visible);
             }
             UpdateDetailChart(found);
+            PositionDetailText2();
             UpdateDetailGearIcon(found != null ? found.Body : null);
             ResetDetailScroll();
         }
@@ -430,7 +473,8 @@ namespace LunarDominion.UI
                     float textH = _detailText != null ? _detailText.preferredHeight : 0f;
                     var iconRt = _detailGearIcon.GetComponent<RectTransform>();
                     iconRt.anchoredPosition = new Vector2(8f,
-                        -(16f + textH + (_detailChartVisible ? ChartHeight + 12f : 0f)));
+                        -(16f + textH + (_detailChartVisible ? ChartHeight + 12f : 0f)
+                            + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)));
                 }
                 _detailGearIcon.gameObject.SetActive(_detailIconVisible);
             }
@@ -490,6 +534,7 @@ namespace LunarDominion.UI
         private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
         {
             const int W = 768, H = 240;
+            const int PadL = 84, PadR = 14, PadTop = 34, PadBottom = 32;
             if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
             {
                 if (_chartTexture != null) Destroy(_chartTexture);
@@ -498,33 +543,99 @@ namespace LunarDominion.UI
             var px = new Color[W * H];
             var bg = new Color(0.04f, 0.06f, 0.11f, 1f);
             for (int i = 0; i < px.Length; i++) px[i] = bg;
-            var grid = new Color(0.16f, 0.22f, 0.33f, 1f);
-            for (int f = 1; f <= 3; f++)
-            {
-                int y = H * f / 4;
-                for (int x = 0; x < W; x++) px[y * W + x] = grid;
-            }
+            var playerColor = new Color(0.35f, 0.85f, 1f, 1f);
+            var enemyColor = new Color(0.96f, 0.40f, 0.32f, 1f);
+            var labelColor = new Color(0.72f, 0.79f, 0.88f, 1f);
             int maxHp = 1;
             if (player.Count > 0) maxHp = Math.Max(maxHp, player[0]);
             if (enemy.Count > 0) maxHp = Math.Max(maxHp, enemy[0]);
-            DrawSeries(px, W, H, enemy, maxHp, new Color(0.96f, 0.40f, 0.32f, 1f));
-            DrawSeries(px, W, H, player, maxHp, new Color(0.35f, 0.85f, 1f, 1f));
+            int ceil = NiceCeil(maxHp);
+            int plotW = W - PadL - PadR, plotH = H - PadTop - PadBottom;
+
+            // Gridlines + axes.
+            var grid = new Color(0.16f, 0.22f, 0.33f, 1f);
+            for (int f = 1; f <= 3; f++)
+            {
+                int y = PadBottom + plotH * f / 4;
+                for (int x = PadL; x < W - PadR; x++) px[y * W + x] = grid;
+            }
+            var axis = new Color(0.38f, 0.48f, 0.62f, 1f);
+            for (int y = PadBottom; y <= H - PadTop + 4 && y < H; y++) px[y * W + PadL] = axis;
+            for (int x = PadL - 4; x < W - PadR; x++) px[PadBottom * W + x] = axis;
+
+            // Y axis: tick marks + health numbers (top = the
+            // scale ceiling, middle, zero).
+            foreach (int v in new[] { 0, ceil / 2, ceil })
+            {
+                int y = PadBottom + plotH * v / ceil;
+                for (int x = PadL - 5; x < PadL; x++) px[y * W + x] = axis;
+                string label = v.ToString();
+                DrawChartText(px, W, H, PadL - 10 - ChartTextWidth(label, 2), y - 5, label, labelColor, 2);
+            }
+
+            // The two health lines.
+            DrawSeries(px, W, H, enemy, ceil, PadL, PadBottom, plotW, plotH, enemyColor);
+            DrawSeries(px, W, H, player, ceil, PadL, PadBottom, plotW, plotH, playerColor);
+
+            // X axis: round numbers (0 = the start, then the
+            // middle and final rounds).
+            int n = player.Count;
+            if (n >= 2)
+            {
+                var seen = new List<int>();
+                foreach (int idx in new[] { 0, (n - 1) / 2, n - 1 })
+                {
+                    if (seen.Contains(idx)) continue;
+                    seen.Add(idx);
+                    int x = PadL + plotW * idx / (n - 1);
+                    for (int y = PadBottom - 5; y < PadBottom; y++) px[y * W + x] = axis;
+                    string label = idx.ToString();
+                    DrawChartText(px, W, H, x - ChartTextWidth(label, 2) / 2, PadBottom - 20, label, labelColor, 2);
+                }
+            }
+
+            // Legend along the top.
+            DrawLegendSwatch(px, W, H, PadL, H - 16, playerColor);
+            DrawChartText(px, W, H, PadL + 34, H - 21, "YOUR ARMY", playerColor, 2);
+            int enemyX = PadL + 34 + ChartTextWidth("YOUR ARMY", 2) + 28;
+            DrawLegendSwatch(px, W, H, enemyX, H - 16, enemyColor);
+            DrawChartText(px, W, H, enemyX + 34, H - 21, "ENEMY", enemyColor, 2);
+
             _chartTexture.SetPixels(px);
             _chartTexture.Apply();
             return _chartTexture;
         }
 
-        private static void DrawSeries(Color[] px, int W, int H, List<int> series, int maxHp, Color color)
+        private static int NiceCeil(int v)
+        {
+            if (v <= 1) return 1;
+            double p = Math.Pow(10, Math.Floor(Math.Log10(v)));
+            double n = v / p;
+            double nice = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+            return (int)(nice * p);
+        }
+
+        private static void DrawLegendSwatch(Color[] px, int W, int H, int x, int y, Color color)
+        {
+            for (int dx = 0; dx < 26; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int xx = x + dx, yy = y + dy;
+                    if (xx >= 0 && xx < W && yy >= 0 && yy < H) px[yy * W + xx] = color;
+                }
+        }
+
+        private static void DrawSeries(Color[] px, int W, int H, List<int> series, int ceil,
+            int padL, int padBottom, int plotW, int plotH, Color color)
         {
             int n = series.Count;
             if (n < 2) return;
-            const int padL = 10, padR = 10, padT = 10, padB = 10;
             for (int i = 0; i < n - 1; i++)
             {
-                float x0 = padL + (W - padL - padR) * (i / (float)(n - 1));
-                float x1 = padL + (W - padL - padR) * ((i + 1) / (float)(n - 1));
-                float y0 = padB + (H - padT - padB) * (Mathf.Clamp(series[i], 0, maxHp) / (float)maxHp);
-                float y1 = padB + (H - padT - padB) * (Mathf.Clamp(series[i + 1], 0, maxHp) / (float)maxHp);
+                float x0 = padL + plotW * (i / (float)(n - 1));
+                float x1 = padL + plotW * ((i + 1) / (float)(n - 1));
+                float y0 = padBottom + plotH * (Mathf.Clamp(series[i], 0, ceil) / (float)ceil);
+                float y1 = padBottom + plotH * (Mathf.Clamp(series[i + 1], 0, ceil) / (float)ceil);
                 int steps = Math.Max(Math.Abs((int)(x1 - x0)), Math.Abs((int)(y1 - y0)));
                 if (steps < 1) steps = 1;
                 for (int st = 0; st <= steps; st++)
@@ -543,6 +654,76 @@ namespace LunarDominion.UI
             }
         }
 
+        // Tiny 3x5 pixel font for the chart's axis numbers and
+        // legend — a Texture2D has no text rendering, so the
+        // digits and the few legend letters are stamped by hand.
+        private static int ChartTextWidth(string text, int scale)
+        {
+            return text.Length * 4 * scale - scale;
+        }
+
+        private static void DrawChartText(Color[] px, int W, int H, int x, int yBottom, string text, Color color, int scale)
+        {
+            int cx = x;
+            foreach (char c in text)
+            {
+                var glyph = ChartGlyph(c);
+                for (int row = 0; row < 5; row++)
+                {
+                    for (int col = 0; col < 3; col++)
+                    {
+                        if (glyph[row][col] != '#') continue;
+                        for (int dx = 0; dx < scale; dx++)
+                        {
+                            for (int dy = 0; dy < scale; dy++)
+                            {
+                                int xx = cx + col * scale + dx;
+                                int yy = yBottom + (4 - row) * scale + dy;
+                                if (xx >= 0 && xx < W && yy >= 0 && yy < H) px[yy * W + xx] = color;
+                            }
+                        }
+                    }
+                }
+                cx += 4 * scale;
+            }
+        }
+
+        private static string[] ChartGlyph(char c)
+        {
+            switch (c)
+            {
+                case '0': return new[] { "###", "#.#", "#.#", "#.#", "###" };
+                case '1': return new[] { ".#.", "##.", ".#.", ".#.", "###" };
+                case '2': return new[] { "##.", "..#", ".#.", "#..", "###" };
+                case '3': return new[] { "##.", "..#", ".#.", "..#", "##." };
+                case '4': return new[] { "#.#", "#.#", "###", "..#", "..#" };
+                case '5': return new[] { "###", "#..", "##.", "..#", "##." };
+                case '6': return new[] { ".##", "#..", "##.", "#.#", ".#." };
+                case '7': return new[] { "###", "..#", ".#.", ".#.", ".#." };
+                case '8': return new[] { ".#.", "#.#", ".#.", "#.#", ".#." };
+                case '9': return new[] { ".#.", "#.#", ".##", "..#", "##." };
+                case 'A': return new[] { ".#.", "#.#", "###", "#.#", "#.#" };
+                case 'E': return new[] { "###", "#..", "##.", "#..", "###" };
+                case 'M': return new[] { "#.#", "###", "###", "#.#", "#.#" };
+                case 'N': return new[] { "#.#", "##.", ".##", "#.#", "#.#" };
+                case 'O': return new[] { ".#.", "#.#", "#.#", "#.#", ".#." };
+                case 'R': return new[] { "##.", "#.#", "##.", "#.#", "#.#" };
+                case 'U': return new[] { "#.#", "#.#", "#.#", "#.#", "###" };
+                case 'Y': return new[] { "#.#", "#.#", ".#.", ".#.", ".#." };
+                default: return new[] { "...", "...", "...", "...", "..." };
+            }
+        }
+
+        private void PositionDetailText2()
+        {
+            if (_detailText2 == null || !_detailText2Visible) return;
+            float textH = _detailText != null ? _detailText.preferredHeight : 0f;
+            float y = 16f + textH + (_detailChartVisible ? ChartHeight + 10f : 0f);
+            var rt = _detailText2.GetComponent<RectTransform>();
+            rt.anchoredPosition = new Vector2(0f, -y);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, _detailText2.preferredHeight);
+        }
+
         private void ResetDetailScroll()
         {
             if (_detailText == null || _detailScroll == null) return;
@@ -552,6 +733,7 @@ namespace LunarDominion.UI
             // of the usual padding.
             float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f
                 + (_detailChartVisible ? ChartHeight + 18f : 0f)
+                + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)
                 + (_detailIconVisible ? 118f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
             _detailScroll.verticalNormalizedPosition = 1f;
