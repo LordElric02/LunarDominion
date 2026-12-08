@@ -699,7 +699,7 @@ namespace LunarDominion.Expeditions
             int bestCount = -1;
             if (encounter.Spawns != null)
                 foreach (var sp in encounter.Spawns)
-                    if (sp != null && sp.Count > bestCount) { bestCount = sp.Count; best = sp.Class; }
+                    if (sp.Count > bestCount) { bestCount = sp.Count; best = sp.Class; }
             return best;
         }
 
