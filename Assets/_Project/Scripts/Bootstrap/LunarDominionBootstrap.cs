@@ -106,6 +106,10 @@ namespace LunarDominion.Bootstrap
             _exteriorView.OnMapPointSelected += OnMapPointSelected;
             _exteriorView.OnEmptyMapTapped += OnEmptyMapTapped;
             _exteriorView.OnBackToBaseClicked += () => OnTabSelected(NavTab.Base);
+            // Army recall (2026-12-08): lambdas over the field,
+            // so a DEV-reset rebuild of the service stays wired.
+            _exteriorView.RecallAvailableFor = slot => _excursions != null && _excursions.CanRecallArmy(slot);
+            _exteriorView.OnRecallArmy = slot => _excursions?.RecallArmy(slot);
             // Map search (Phase 3, 2026-11-12): the FIND bar lives
             // on the shared canvas; the view shows/hides it with
             // the Map tab.

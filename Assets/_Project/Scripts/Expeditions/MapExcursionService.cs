@@ -628,7 +628,9 @@ namespace LunarDominion.Expeditions
         // the army keeps marching, arrivals resolve, and the results
         // are delivered to the Inbox. There is deliberately no
         // Cancel anymore — an excursion ends by arriving, fighting,
-        // and marching home.
+        // and marching home. (Recall, added 2026-12-08 at Patrick's
+        // request, is the one exception: it never cancels the
+        // excursion, it turns the army around — see RecallArmy.)
 
         private void OnArrivedAtTarget(int slotIndex, DateTime? arrivedUtc = null)
         {
@@ -1559,6 +1561,52 @@ namespace LunarDominion.Expeditions
         // The leg is persisted like the outbound one (2026-11-26);
         // a load-time replay passes the moment the army notionally
         // set off home as departUtc so its clock stays honest.
+        // ---- Army recall (2026-12-08, Patrick) ----
+        // A RECALL button on the march tracker turns an army
+        // around: outbound armies reverse from wherever they
+        // are; farming armies abandon the occupation (no payout,
+        // the node is NOT depleted — no regen stamp, no level
+        // re-roll — it simply becomes free). An army already
+        // marching home cannot be recalled.
+        public bool CanRecallArmy(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= ArmySlotCount) return false;
+            EnsureMarchArrays();
+            EnsureOccupationArrays();
+            return _state.MarchPhase[slotIndex] == 1
+                || _state.OccupiedNodeIndex[slotIndex] >= 0;
+        }
+
+        public void RecallArmy(int slotIndex)
+        {
+            if (!CanRecallArmy(slotIndex)) return;
+            var slot = _slots[slotIndex];
+            if (_state.OccupiedNodeIndex[slotIndex] >= 0)
+            {
+                ClearOccupation(slotIndex);
+                slot.Occupying = false;
+                _view.ClearFarmRow(slotIndex);
+                StartReturnMarch(slotIndex, slot.Point);
+            }
+            else
+            {
+                var from = new Vector3(_state.MarchFromX[slotIndex], 1f, _state.MarchFromZ[slotIndex]);
+                var to = new Vector3(_state.MarchToX[slotIndex], 1f, _state.MarchToZ[slotIndex]);
+                DateTime depart = DateTime.UtcNow;
+                if (DateTime.TryParse(_state.MarchDepartUtc[slotIndex], null, DateTimeStyles.RoundtripKind, out var parsed))
+                    depart = parsed;
+                float elapsed = (float)Math.Max(0, (DateTime.UtcNow - depart).TotalSeconds);
+                var here = ExteriorView.MarchPositionAt(from, to, elapsed);
+                here.y = 1f;
+                var home = new Vector3(0f, 1f, 0f);
+                WriteMarchRecord(slotIndex, 2, slot.Point, here, home, DateTime.UtcNow);
+                _saveGame?.Invoke();
+                _view.StartMarch(slotIndex, here, home, () => FinishMarch(slotIndex),
+                    "Army " + (slotIndex + 1) + " \u2192 Base");
+            }
+            OnExcursionStateChanged?.Invoke();
+        }
+
         private void StartReturnMarch(int slotIndex, MapPointData point, DateTime? departUtc = null)
         {
             WriteMarchRecord(slotIndex, 2, point, point.Position + new Vector3(0f, 1f, 0f), new Vector3(0f, 1f, 0f), departUtc ?? DateTime.UtcNow);

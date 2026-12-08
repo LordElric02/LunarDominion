@@ -68,6 +68,12 @@ namespace LunarDominion.UI
         // 2026-11-13): with the nav bar hidden on the Map, this
         // is the way back to the Base tab.
         public event Action OnBackToBaseClicked;
+        // Army recall (2026-12-08): wired by Bootstrap to the
+        // excursion service. RecallAvailableFor decides whether
+        // a tracker row shows its RECALL button; OnRecallArmy
+        // performs the recall.
+        public Func<int, bool> RecallAvailableFor;
+        public Action<int> OnRecallArmy;
 
         // True while the Map tab is the active view.
         public bool IsVisible => _visible;
@@ -3264,6 +3270,14 @@ namespace LunarDominion.UI
                 brt.offsetMax = Vector2.zero;
                 var txt = btn.GetComponentInChildren<Text>();
                 if (txt != null) txt.text = marching ? _marchLabels[slot] : _farmLabels[slot];
+                bool canRecall = _guideMode == 0 && RecallAvailableFor != null && RecallAvailableFor(slot);
+                if (_recallButtons[row] != null)
+                    _recallButtons[row].gameObject.SetActive(canRecall);
+                if (txt != null)
+                {
+                    var trt = txt.GetComponent<RectTransform>();
+                    trt.offsetMax = new Vector2(canRecall ? -100f : 0f, trt.offsetMax.y);
+                }
                 var rowImg = btn.GetComponent<Image>();
                 if (rowImg != null)
                     rowImg.color = UIHelpers.Hex(marching && slot == _followSlot ? "#0F4C5C" : "#1A2436");
@@ -3271,6 +3285,19 @@ namespace LunarDominion.UI
             }
             for (int i = row; i < _marchRows.Length; i++)
                 _marchRows[i].gameObject.SetActive(false);
+        }
+
+        // RECALL click (2026-12-08): hand the row's army slot
+        // to the excursion service, then repaint the tracker —
+        // the row becomes a return march (or stays a farm row
+        // until the service's own refresh lands).
+        private void OnRecallClicked(int row)
+        {
+            if (row < 0 || row >= _marchRowSlots.Length) return;
+            int slot = _marchRowSlots[row];
+            if (slot < 0) return;
+            OnRecallArmy?.Invoke(slot);
+            RefreshMarchPanel();
         }
 
         // Tracker row click: glide the camera to the army —
@@ -4190,6 +4217,7 @@ namespace LunarDominion.UI
         private GameObject _marchPanel;
         private GameObject _homeBtnRoot;
         private readonly Button[] _marchRows = new Button[GameState.MaxArmies];
+        private readonly Button[] _recallButtons = new Button[GameState.MaxArmies];
         private readonly int[] _marchRowSlots = new int[GameState.MaxArmies];
         private readonly bool[] _marchRowFarm = new bool[GameState.MaxArmies];
         private readonly string[] _marchLabels = new string[GameState.MaxArmies];
@@ -4490,6 +4518,22 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#1A2436"), Color.white);
                 _marchRows[i] = btn;
                 btn.onClick.AddListener(() => OnMarchRowClicked(row));
+                // RECALL (2026-12-08): a child button at the
+                // row's right end — as a child it takes the
+                // click before the row's own button, so tapping
+                // it never glides the camera. Visibility is set
+                // per row in RefreshMarchPanel.
+                var recall = UIHelpers.Button(btn.gameObject, "Recall", "RECALL", 18,
+                    UIHelpers.Hex("#F2C14E"), UIHelpers.Hex("#0B1220"));
+                var rrt = recall.GetComponent<RectTransform>();
+                rrt.anchorMin = new Vector2(1f, 0.5f);
+                rrt.anchorMax = new Vector2(1f, 0.5f);
+                rrt.pivot = new Vector2(1f, 0.5f);
+                rrt.anchoredPosition = new Vector2(-6f, 0f);
+                rrt.sizeDelta = new Vector2(88f, 38f);
+                recall.onClick.AddListener(() => OnRecallClicked(row));
+                recall.gameObject.SetActive(false);
+                _recallButtons[i] = recall;
             }
             _marchPanel.SetActive(false);
 
