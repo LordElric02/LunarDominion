@@ -2400,8 +2400,13 @@ namespace LunarDominion.UI
             _strategyButton = UIHelpers.Button(_bottomGo, "BossGuideButton", "", 20,
                 UIHelpers.Hex("#1D4E79"), Color.white);
             var stratRt = _strategyButton.GetComponent<RectTransform>();
-            stratRt.anchorMin = new Vector2(0.80f, 0.02f);
-            stratRt.anchorMax = new Vector2(0.98f, 0.14f);
+            // Above the fourth team slot (Patrick
+            // 2026-12-07): the anchors run past the
+            // bottom panel's top edge, so the button
+            // floats in the open band over slot 4's
+            // column (slot 4 spans panel x 0.825-0.98).
+            stratRt.anchorMin = new Vector2(0.825f, 1.04f);
+            stratRt.anchorMax = new Vector2(0.98f, 1.33f);
             stratRt.offsetMin = Vector2.zero;
             stratRt.offsetMax = Vector2.zero;
             _strategyButton.onClick.AddListener(OpenStrategyPage);
