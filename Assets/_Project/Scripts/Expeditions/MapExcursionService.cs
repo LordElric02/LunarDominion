@@ -1815,6 +1815,7 @@ namespace LunarDominion.Expeditions
             if (result == null) return;
             if (!string.IsNullOrEmpty(result.GuideVerdict))
             {
+                body.AppendLine();
                 body.AppendLine("HOW THE FIGHT WENT");
                 body.AppendLine(result.GuideVerdict);
             }

@@ -35,7 +35,7 @@ namespace LunarDominion.UI
         private RawImage _detailChart;
         private Texture2D _chartTexture;
         private bool _detailChartVisible;
-        private const float ChartHeight = 200f;
+        private const float ChartHeight = 600f;
         private bool _detailIconVisible;
         private ScrollRect _detailScroll;
         private GameObject _detailScrollGo;
@@ -473,7 +473,7 @@ namespace LunarDominion.UI
                     float textH = _detailText != null ? _detailText.preferredHeight : 0f;
                     var iconRt = _detailGearIcon.GetComponent<RectTransform>();
                     iconRt.anchoredPosition = new Vector2(8f,
-                        -(16f + textH + (_detailChartVisible ? ChartHeight + 12f : 0f)
+                        -(16f + textH + (_detailChartVisible ? ChartHeight + 32f : 0f)
                             + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)));
                 }
                 _detailGearIcon.gameObject.SetActive(_detailIconVisible);
@@ -518,13 +518,14 @@ namespace LunarDominion.UI
             if (p != null && e != null && p.Count >= 2 && e.Count >= 2)
             {
                 float textH = _detailText != null ? _detailText.preferredHeight : 0f;
-                float w = 640f;
+                float panelW = 640f;
                 if (_detailScroll != null && _detailScroll.viewport != null
                     && _detailScroll.viewport.rect.width > 40f)
-                    w = _detailScroll.viewport.rect.width - 16f;
+                    panelW = _detailScroll.viewport.rect.width - 16f;
+                float w = panelW / 3f;
                 var rt = _detailChart.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(w, ChartHeight);
-                rt.anchoredPosition = new Vector2(8f, -(16f + textH));
+                rt.anchoredPosition = new Vector2(Mathf.Max(8f, (panelW - w) / 2f), -(16f + textH));
                 _detailChart.texture = RenderChartTexture(p, e);
                 _detailChartVisible = _detailChart.texture != null;
             }
@@ -533,8 +534,8 @@ namespace LunarDominion.UI
 
         private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
         {
-            const int W = 768, H = 240;
-            const int PadL = 84, PadR = 14, PadTop = 34, PadBottom = 32;
+            const int W = 768, H = 1248;
+            const int PadL = 110, PadR = 14, PadTop = 40, PadBottom = 44;
             if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
             {
                 if (_chartTexture != null) Destroy(_chartTexture);
@@ -570,7 +571,7 @@ namespace LunarDominion.UI
                 int y = PadBottom + plotH * v / ceil;
                 for (int x = PadL - 5; x < PadL; x++) px[y * W + x] = axis;
                 string label = v.ToString();
-                DrawChartText(px, W, H, PadL - 10 - ChartTextWidth(label, 2), y - 5, label, labelColor, 2);
+                DrawChartText(px, W, H, PadL - 10 - ChartTextWidth(label, 3), y - 7, label, labelColor, 3);
             }
 
             // The two health lines.
@@ -590,16 +591,16 @@ namespace LunarDominion.UI
                     int x = PadL + plotW * idx / (n - 1);
                     for (int y = PadBottom - 5; y < PadBottom; y++) px[y * W + x] = axis;
                     string label = idx.ToString();
-                    DrawChartText(px, W, H, x - ChartTextWidth(label, 2) / 2, PadBottom - 20, label, labelColor, 2);
+                    DrawChartText(px, W, H, x - ChartTextWidth(label, 3) / 2, PadBottom - 32, label, labelColor, 3);
                 }
             }
 
             // Legend along the top.
-            DrawLegendSwatch(px, W, H, PadL, H - 16, playerColor);
-            DrawChartText(px, W, H, PadL + 34, H - 21, "YOUR ARMY", playerColor, 2);
-            int enemyX = PadL + 34 + ChartTextWidth("YOUR ARMY", 2) + 28;
-            DrawLegendSwatch(px, W, H, enemyX, H - 16, enemyColor);
-            DrawChartText(px, W, H, enemyX + 34, H - 21, "ENEMY", enemyColor, 2);
+            DrawLegendSwatch(px, W, H, PadL, H - 20, playerColor);
+            DrawChartText(px, W, H, PadL + 38, H - 27, "YOUR ARMY", playerColor, 3);
+            int enemyX = PadL + 38 + ChartTextWidth("YOUR ARMY", 3) + 30;
+            DrawLegendSwatch(px, W, H, enemyX, H - 20, enemyColor);
+            DrawChartText(px, W, H, enemyX + 38, H - 27, "ENEMY", enemyColor, 3);
 
             _chartTexture.SetPixels(px);
             _chartTexture.Apply();
@@ -718,7 +719,7 @@ namespace LunarDominion.UI
         {
             if (_detailText2 == null || !_detailText2Visible) return;
             float textH = _detailText != null ? _detailText.preferredHeight : 0f;
-            float y = 16f + textH + (_detailChartVisible ? ChartHeight + 10f : 0f);
+            float y = 16f + textH + (_detailChartVisible ? ChartHeight + 30f : 0f);
             var rt = _detailText2.GetComponent<RectTransform>();
             rt.anchoredPosition = new Vector2(0f, -y);
             rt.sizeDelta = new Vector2(rt.sizeDelta.x, _detailText2.preferredHeight);
@@ -732,7 +733,7 @@ namespace LunarDominion.UI
             // text: gap + the 96px icon + bottom slack on top
             // of the usual padding.
             float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f
-                + (_detailChartVisible ? ChartHeight + 18f : 0f)
+                + (_detailChartVisible ? ChartHeight + 38f : 0f)
                 + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)
                 + (_detailIconVisible ? 118f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
