@@ -814,7 +814,7 @@ namespace LunarDominion.UI
                         Top = true,
                         Lines = new[]
                         {
-                            "Now spend it. Tap a piece one of your officers is wearing, then LEVEL UP.",
+                            "Now spend it. Equip the other blade first, if your officer's hands are empty — then tap the piece they're wearing, and LEVEL UP.",
                             "Four Salvage takes a one-star piece to +1 — your scrap just paid for it, with change. Every level makes its main strength stronger."
                         },
                         AfterLines = new[]
@@ -860,7 +860,7 @@ namespace LunarDominion.UI
                         {
                             "We're here. Before you knock, know what a victory pays: one piece of gear, every time it falls — experience for your officers, resources for the base, and a third of the energy back.",
                             "And know why it matters: levels make an officer ready, Commander — gear makes them dangerous. And gear like this is won, not found. This ladder is the only mint.",
-                            "How the machine fights — its tells, its tricks, its drones — is written up for you. Tap BOSS STRATEGY, there on the door. Read it before you knock.",
+                            "How the machine fights — its tells, its tricks, its drones — is written up for you. Tap BOSS GUIDE, there on the door. Read it before you knock.",
                             "Then knock when you're ready. I'll be here when it's done — win or lose."
                         }
                     };
@@ -1061,7 +1061,7 @@ namespace LunarDominion.UI
                         : "▸ Open Heroes, pick an officer, then GEAR — and scrap a spare piece.";
                 case 32:
                     return IsGearPanelOpen != null && IsGearPanelOpen()
-                        ? "▸ Tap a piece your officer is wearing, then LEVEL UP."
+                        ? "▸ Equip the spare blade if their hands are empty — then tap the worn piece and LEVEL UP."
                         : "▸ Open Heroes, pick an officer, then GEAR — and level up a worn piece.";
                 case 33:
                     if (IsLairEnterOpen != null && IsLairEnterOpen())
@@ -1070,7 +1070,7 @@ namespace LunarDominion.UI
                         return "▸ Open the Map: MENU, then Map.";
                     return "▸ Follow the gold arrow: tap FIND, then LAIR, then tap the lair itself.";
                 case 34:
-                    return "▸ Tap BOSS STRATEGY, there on the lair door — and read how the machine fights.";
+                    return "▸ Tap BOSS GUIDE, there on the lair door — and read how the machine fights.";
                 default:
                     return "";
             }
