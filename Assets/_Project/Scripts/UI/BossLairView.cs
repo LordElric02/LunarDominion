@@ -4373,7 +4373,11 @@ namespace LunarDominion.UI
             viewportRt.offsetMin = Vector2.zero;
             viewportRt.offsetMax = Vector2.zero;
             var viewportImg = viewportGo.AddComponent<Image>();
-            viewportImg.color = new Color(0.03f, 0.07f, 0.16f, 0f);
+            // Opaque, page-coloured: the Mask's stencil
+            // follows this graphic's alpha, so a
+            // transparent viewport would clip the whole
+            // body away (the hero rail uses alpha 1).
+            viewportImg.color = new Color(0.03f, 0.07f, 0.16f, 1f);
             var mask = viewportGo.AddComponent<Mask>();
             mask.showMaskGraphic = false;
             scroll.viewport = viewportRt;
@@ -4508,6 +4512,9 @@ namespace LunarDominion.UI
             StrategyPageOpened = true;
             _strategyPage.SetActive(true);
             _strategyPage.transform.SetAsLastSibling();
+            if (_strategyContent != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(
+                    _strategyContent.GetComponent<RectTransform>());
             if (_strategyScroll != null)
                 _strategyScroll.verticalNormalizedPosition = 1f;
         }
