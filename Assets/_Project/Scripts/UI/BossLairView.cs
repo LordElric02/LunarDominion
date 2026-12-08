@@ -2401,12 +2401,13 @@ namespace LunarDominion.UI
                 UIHelpers.Hex("#1D4E79"), Color.white);
             var stratRt = _strategyButton.GetComponent<RectTransform>();
             // Above the fourth team slot (Patrick
-            // 2026-12-07): the anchors run past the
-            // bottom panel's top edge, so the button
-            // floats in the open band over slot 4's
-            // column (slot 4 spans panel x 0.825-0.98).
-            stratRt.anchorMin = new Vector2(0.825f, 1.04f);
-            stratRt.anchorMax = new Vector2(0.98f, 1.33f);
+            // 2026-12-07), shrunk to hug the book icon
+            // and the words, and set down from the top
+            // (his pass on the first placement: too
+            // much blue, too high). Centred over slot
+            // 4's column (panel x 0.825-0.98).
+            stratRt.anchorMin = new Vector2(0.846f, 0.73f);
+            stratRt.anchorMax = new Vector2(0.934f, 0.95f);
             stratRt.offsetMin = Vector2.zero;
             stratRt.offsetMax = Vector2.zero;
             _strategyButton.onClick.AddListener(OpenStrategyPage);
@@ -2414,12 +2415,12 @@ namespace LunarDominion.UI
             if (guideTex != null)
             {
                 var guideIcon = AddRawImageInRect(_strategyButton.gameObject, "GuideIcon",
-                    new Rect(0.385f, 0.37f, 0.615f, 0.97f));
+                    new Rect(0.316f, 0.40f, 0.684f, 0.98f));
                 guideIcon.texture = guideTex;
                 guideIcon.raycastTarget = false;
                 var guideLabel = UIHelpers.LabelInRect(_strategyButton.gameObject, "GuideLabel",
                     "BOSS GUIDE", 19, Color.white,
-                    new Rect(0.02f, 0.03f, 0.98f, 0.35f), TextAnchor.MiddleCenter);
+                    new Rect(0.01f, 0.02f, 0.99f, 0.38f), TextAnchor.MiddleCenter);
                 guideLabel.raycastTarget = false;
             }
             else
@@ -4390,7 +4391,7 @@ namespace LunarDominion.UI
             layout.padding = new RectOffset(16, 16, 14, 14);
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
-            layout.childControlHeight = false;
+            layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             var fitter = _strategyContent.AddComponent<ContentSizeFitter>();
