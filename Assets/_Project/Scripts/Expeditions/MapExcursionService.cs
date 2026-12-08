@@ -1729,7 +1729,7 @@ namespace LunarDominion.Expeditions
         private static string FormatBattleResult(BattleResult result)
         {
             var body = new StringBuilder();
-            body.AppendLine($"{result.EncounterName}  •  {result.Rounds} rounds  •  Energy spent: {result.EnergySpent}");
+            body.AppendLine($"{result.EncounterName}  •  {result.Rounds} {(result.Rounds == 1 ? "round" : "rounds")}  •  Energy spent: {result.EnergySpent}");
             if (result.Victory)
             {
                 body.AppendLine($"Reward: {CostText(result.RewardEarned)}");

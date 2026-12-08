@@ -579,7 +579,7 @@ namespace LunarDominion.Expeditions
             }
             else if (result.Rounds <= 5 && ePct >= 70)
             {
-                result.GuideVerdict = $"Overwhelmed: your army fell in {result.Rounds} rounds while the {encounter.DisplayName} "
+                result.GuideVerdict = $"Overwhelmed: your army fell in {result.Rounds} {(result.Rounds == 1 ? "round" : "rounds")} while the {encounter.DisplayName} "
                     + $"kept {ePct}% of its health ({p[0]:N0} vs {e[0]:N0} total).";
                 if (enemyClass != UnitClass.Support && playerClass != UnitClass.Support
                     && CombatService.CounterMultiplier(enemyClass, playerClass) >= 1.5f)
@@ -587,7 +587,7 @@ namespace LunarDominion.Expeditions
             }
             else
             {
-                result.GuideVerdict = $"Ground down in {result.Rounds} rounds \u2014 they finished with {ePct}% health. "
+                result.GuideVerdict = $"Ground down in {result.Rounds} {(result.Rounds == 1 ? "round" : "rounds")} \u2014 they finished with {ePct}% health. "
                     + "Levels or numbers close this gap.";
             }
 
