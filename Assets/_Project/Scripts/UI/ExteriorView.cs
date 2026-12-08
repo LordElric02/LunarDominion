@@ -4688,6 +4688,22 @@ namespace LunarDominion.UI
             else
             {
                 _searchIndex = 0;
+                // Mostly near, sometimes roam (Patrick
+                // 2026-12-07): a fresh camp search usually
+                // lands on the nearest camp, but about one
+                // time in four it starts from the far half
+                // of the standing field instead, so farming
+                // breaks out of the near ring on its own.
+                // Cycle taps, small fields, resource nodes,
+                // the lair and any tour-guided search are
+                // untouched.
+                bool campSearch = cat >= SearchCategory.Tier1 && cat <= SearchCategory.Tier6;
+                if (campSearch && _guideMode == 0 && _searchMatches.Count >= 6
+                    && UnityEngine.Random.value < 0.25f)
+                {
+                    _searchIndex = UnityEngine.Random.Range(
+                        _searchMatches.Count / 2, _searchMatches.Count);
+                }
             }
 
             RebuildSearchHighlights();
