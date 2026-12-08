@@ -6224,7 +6224,7 @@ namespace LunarDominion.UI
             else
             {
                 if (result.CasualtyNames.Count > 0)
-                    body.AppendLine("Injured: " + string.Join(", ", result.CasualtyNames) + " — heal them at the Hospital.");
+                    body.AppendLine("Injured: " + BattleResult.SummarizeNames(result.CasualtyNames) + " — heal them at the Hospital.");
                 if (result.HeroCasualtyNames.Count > 0)
                     body.AppendLine("Heroes down: " + string.Join(", ", result.HeroCasualtyNames) + " — heroes recover after the fight.");
             }

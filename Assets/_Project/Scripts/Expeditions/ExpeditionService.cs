@@ -56,6 +56,27 @@ namespace LunarDominion.Expeditions
         // they are not Hospital casualties like regular troops.
         public List<string> HeroCasualtyNames = new List<string>();
         public List<XpGain> XpGains = new List<XpGain>();
+
+        /// <summary>Report lines (2026-12-08, Patrick): a casualty
+        /// list names every fallen unit, so a big army's report
+        /// repeats one name dozens of times. The grouped form keeps
+        /// first-appearance order and collapses duplicates into
+        /// "Name \u00d7N" (a single entry stays bare).</summary>
+        public static string SummarizeNames(List<string> names)
+        {
+            var order = new List<string>();
+            var counts = new List<int>();
+            foreach (var name in names)
+            {
+                int idx = order.IndexOf(name);
+                if (idx < 0) { order.Add(name); counts.Add(1); }
+                else counts[idx]++;
+            }
+            var parts = new List<string>();
+            for (int i = 0; i < order.Count; i++)
+                parts.Add(counts[i] > 1 ? $"{order[i]} \u00d7{counts[i]}" : order[i]);
+            return string.Join(", ", parts);
+        }
     }
 
     /// <summary>Expedition rules only: tier gates, squad size, energy
