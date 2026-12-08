@@ -95,6 +95,10 @@ namespace LunarDominion.Expeditions
         // Raised when an excursion resolves (arrival outcome) or cannot
         // start — title + multi-line body for the info panel.
         public event Action<string, string> OnExcursionResult;
+        // Camp battle results (2026-12-08): carries the
+        // BattleResult itself so the Inbox message can keep the
+        // fight-graph series alongside the report text.
+        public event Action<string, string, BattleResult> OnBattleResult;
         // Raised when marching starts, finishes, or is cancelled, so the
         // panel can refresh its Send button.
         public event Action OnExcursionStateChanged;
@@ -1452,9 +1456,9 @@ namespace LunarDominion.Expeditions
                 // result, vanish the camp on victory, and march back.
                 Action resolve = () =>
                 {
-                    OnExcursionResult?.Invoke(
+                    OnBattleResult?.Invoke(
                         result.Victory ? "VICTORY!" : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT"),
-                        FormatBattleResult(result));
+                        FormatBattleResult(result), result);
                     // A defeated camp vanishes (camp field, 2026-11-10):
                     // the camp and its creatures disappear, and the slot
                     // refills after CampRespawnMinutes with a fresh tier
@@ -1508,9 +1512,9 @@ namespace LunarDominion.Expeditions
                 // animation is purely visual.
                 _view.PlayFightAnimation(slotIndex, point.Index, 0, -1, result.Victory, result.Rounds, CasualtyFrac(result, squad.Count), EnemyTypesOf(encounter), () =>
                 {
-                    OnExcursionResult?.Invoke(
+                    OnBattleResult?.Invoke(
                         result.Victory ? "VICTORY!" : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT"),
-                        FormatBattleResult(result));
+                        FormatBattleResult(result), result);
                     StartReturnMarch(slotIndex, point);
                 });
             }
@@ -1738,6 +1742,7 @@ namespace LunarDominion.Expeditions
                     body.AppendLine($"{who}: +{gain.XpGained} XP ({levelText})");
                 }
             }
+            AppendGuide(body, result);
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             return body.ToString();
@@ -1750,6 +1755,26 @@ namespace LunarDominion.Expeditions
             if (cost.Alloy > 0) parts.Add($"{cost.Alloy} Alloy");
             if (cost.Helium3 > 0) parts.Add($"{cost.Helium3} Helium-3");
             return parts.Count > 0 ? string.Join(", ", parts) : "None";
+        }
+
+        // Fight guide (2026-12-08, Patrick): the verdict under
+        // HOW THE FIGHT WENT (the chart itself renders in the
+        // Inbox from the saved health series), then the
+        // WHAT WOULD WIN recipes on a defeat. The gear line
+        // still closes the report, after this block.
+        internal static void AppendGuide(StringBuilder body, BattleResult result)
+        {
+            if (result == null) return;
+            if (!string.IsNullOrEmpty(result.GuideVerdict))
+            {
+                body.AppendLine("HOW THE FIGHT WENT");
+                body.AppendLine(result.GuideVerdict);
+            }
+            if (result.GuideLines != null && result.GuideLines.Count > 0)
+            {
+                body.AppendLine("WHAT WOULD WIN");
+                foreach (var line in result.GuideLines) body.AppendLine(line);
+            }
         }
     }
 }

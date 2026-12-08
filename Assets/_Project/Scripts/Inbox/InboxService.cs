@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LunarDominion.Core;
 
 namespace LunarDominion.Inbox
@@ -91,6 +92,20 @@ namespace LunarDominion.Inbox
             OnChanged?.Invoke();
         }
 
+        /// <summary>Battle-report delivery (2026-12-08): the
+        /// fight-graph health series are stored on the message
+        /// so the reading view can chart the fight.</summary>
+        public void Add(string title, string body, List<int> chartPlayerHp, List<int> chartEnemyHp)
+        {
+            var s = State;
+            if (s == null) return;
+            AddInternal(s, title ?? "", body ?? "", chartPlayerHp, chartEnemyHp);
+            Trim(s);
+            _saveGame?.Invoke();
+            _notifyChanged?.Invoke();
+            OnChanged?.Invoke();
+        }
+
         public void MarkRead(long id)
         {
             var s = State;
@@ -121,7 +136,8 @@ namespace LunarDominion.Inbox
             OnChanged?.Invoke();
         }
 
-        private void AddInternal(GameState s, string title, string body)
+        private void AddInternal(GameState s, string title, string body,
+            List<int> chartPlayerHp = null, List<int> chartEnemyHp = null)
         {
             if (s.Inbox == null) s.Inbox = new System.Collections.Generic.List<InboxMessage>();
             s.Inbox.Add(new InboxMessage
@@ -130,7 +146,9 @@ namespace LunarDominion.Inbox
                 Utc = DateTime.UtcNow.ToString("o"),
                 Title = title,
                 Body = body,
-                Read = false
+                Read = false,
+                ChartPlayerHp = chartPlayerHp != null ? new List<int>(chartPlayerHp) : null,
+                ChartEnemyHp = chartEnemyHp != null ? new List<int>(chartEnemyHp) : null
             });
             Trim(s);
         }

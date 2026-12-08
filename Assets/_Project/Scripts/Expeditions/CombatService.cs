@@ -25,6 +25,11 @@ namespace LunarDominion.Expeditions
         public List<int> DeadSquadIndices = new List<int>();
         // SquadIndex values of player units still alive at the end.
         public List<int> SurvivingSquadIndices = new List<int>();
+        // Fight graph (2026-12-08): total health of each side,
+        // index 0 = before round 1, then one entry per round —
+        // the defeat/victory guide charts these two lines.
+        public List<int> PlayerHealthByRound = new List<int>();
+        public List<int> EnemyHealthByRound = new List<int>();
     }
 
     /// <summary>Auto-resolved combat only (GDD §6, C8): no UI, no state
@@ -182,6 +187,7 @@ namespace LunarDominion.Expeditions
             }
 
             var outcome = new CombatOutcome();
+            RecordHealth(outcome, players, enemies);
             for (int round = 1; round <= 20; round++)
             {
                 outcome.Rounds = round;
@@ -196,6 +202,7 @@ namespace LunarDominion.Expeditions
                 }
                 if (AllDead(enemies))
                 {
+                    RecordHealth(outcome, players, enemies);
                     outcome.Victory = true;
                     break;
                 }
@@ -206,6 +213,7 @@ namespace LunarDominion.Expeditions
                     if (target == null) break;
                     target.Health -= Damage(attacker.Attack, target.Defense, attacker.Class, target.Class, attacker.Level, target.Level);
                 }
+                RecordHealth(outcome, players, enemies);
                 if (AllDead(players)) break;
             }
 
@@ -219,6 +227,15 @@ namespace LunarDominion.Expeditions
                 else outcome.DeadSquadIndices.Add(player.SquadIndex);
             }
             return outcome;
+        }
+
+        private static void RecordHealth(CombatOutcome outcome, List<Fighter> players, List<Fighter> enemies)
+        {
+            int p = 0, e = 0;
+            foreach (var f in players) if (f.Health > 0) p += f.Health;
+            foreach (var f in enemies) if (f.Health > 0) e += f.Health;
+            outcome.PlayerHealthByRound.Add(p);
+            outcome.EnemyHealthByRound.Add(e);
         }
 
         private static Fighter LowestHealth(List<Fighter> fighters)

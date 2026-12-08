@@ -56,6 +56,14 @@ namespace LunarDominion.Expeditions
         // they are not Hospital casualties like regular troops.
         public List<string> HeroCasualtyNames = new List<string>();
         public List<XpGain> XpGains = new List<XpGain>();
+        // Fight guide (2026-12-08, Patrick): the round-by-round
+        // health lines for the chart (copied from the outcome),
+        // a one-or-two-sentence verdict, and — on a defeat — the
+        // "what would win" recipes computed by AttachGuide.
+        public List<int> PlayerHealthByRound;
+        public List<int> EnemyHealthByRound;
+        public string GuideVerdict = "";
+        public List<string> GuideLines = new List<string>();
 
         /// <summary>Report lines (2026-12-08, Patrick): a casualty
         /// list names every fallen unit, so a big army's report
@@ -527,9 +535,210 @@ namespace LunarDominion.Expeditions
                 _energy.AddReserve(result.EnergyRefund);
             }
 
-            if (!encounter.IsBoss) OnCampFightResolved?.Invoke(result);
+            if (!encounter.IsBoss)
+            {
+                result.PlayerHealthByRound = outcome.PlayerHealthByRound;
+                result.EnemyHealthByRound = outcome.EnemyHealthByRound;
+                AttachGuide(result, squad, encounter);
+                OnCampFightResolved?.Invoke(result);
+            }
 
             return true;
+        }
+
+        // ---- Fight guide (2026-12-08, Patrick) ----
+        // Every camp report ends with a verdict on the fight;
+        // a defeat also gets "what would win" recipes, found by
+        // re-running the real combat rules on nearby versions
+        // of the squad that fought (levelled up, reinforced, or
+        // replaced by the counter class at the camp's own tier).
+        // Boss fights are excluded — ResolveFight's hook only
+        // runs this for camps.
+        private void AttachGuide(BattleResult result, List<SquadCombatant> squad, EncounterDefinition encounter)
+        {
+            var p = result.PlayerHealthByRound;
+            var e = result.EnemyHealthByRound;
+            if (p == null || e == null || p.Count == 0 || e.Count == 0 || p[0] <= 0 || e[0] <= 0) return;
+            int pPct = 100 * p[p.Count - 1] / p[0];
+            int ePct = 100 * e[e.Count - 1] / e[0];
+            if (result.Victory)
+            {
+                result.GuideVerdict = pPct >= 75
+                    ? "Comfortable win \u2014 your army's health held while theirs collapsed."
+                    : pPct >= 40
+                        ? "A solid win \u2014 both sides bled, yours slower."
+                        : "A costly win \u2014 the camp is yours, but the Hospital does the rest.";
+                return;
+            }
+            var enemyClass = DominantEnemyClass(encounter);
+            var playerClass = DominantPlayerClass(squad);
+            if (result.Timeout)
+            {
+                result.GuideVerdict = $"Out of time: after 20 rounds they held {ePct}% of their health to your {pPct}%. "
+                    + "This is a damage problem \u2014 more attack (levels, or the counter class) ends it.";
+            }
+            else if (result.Rounds <= 5 && ePct >= 70)
+            {
+                result.GuideVerdict = $"Overwhelmed: your army fell in {result.Rounds} rounds while the {encounter.DisplayName} "
+                    + $"kept {ePct}% of its health ({p[0]:N0} vs {e[0]:N0} total).";
+                if (enemyClass != UnitClass.Support && playerClass != UnitClass.Support
+                    && CombatService.CounterMultiplier(enemyClass, playerClass) >= 1.5f)
+                    result.GuideVerdict += $" Their {enemyClass} also counter your {playerClass} \u2014 the matchup was against you.";
+            }
+            else
+            {
+                result.GuideVerdict = $"Ground down in {result.Rounds} rounds \u2014 they finished with {ePct}% health. "
+                    + "Levels or numbers close this gap.";
+            }
+
+            // Recipe 1: the same squad, levelled.
+            int cap = _balance != null ? _balance.MaxUnitLevel : 20;
+            int firstWin = -1, firstRounds = 0, firstAlive = 0, comfyWin = -1, comfyAlive = 0;
+            for (int bonus = 1; bonus <= 12; bonus++)
+            {
+                bool capped = false;
+                foreach (var c in squad) if (c.Unit.Level + bonus > cap) capped = true;
+                if (capped) break;
+                var o = CombatService.Resolve(CloneSquad(squad, bonus, null, 0), encounter, _state.NexusLevel, _research, _gear);
+                if (o == null || !o.Victory) continue;
+                if (firstWin < 0) { firstWin = bonus; firstRounds = o.Rounds; firstAlive = o.SurvivingSquadIndices.Count; }
+                if (o.SurvivingSquadIndices.Count * 5 >= squad.Count * 3) { comfyWin = bonus; comfyAlive = o.SurvivingSquadIndices.Count; break; }
+            }
+            if (firstWin > 0)
+            {
+                result.GuideLines.Add(comfyWin > firstWin
+                    ? $"Level the army you have: +{firstWin} level(s) on every unit wins ({firstAlive} of {squad.Count} standing); +{comfyWin} wins comfortably ({comfyAlive} of {squad.Count})."
+                    : $"Level the army you have: +{firstWin} level(s) on every unit wins in {firstRounds} rounds ({firstAlive} of {squad.Count} standing).");
+            }
+
+            // Recipe 2: the counter class at the camp's own tier.
+            var counter = CounterClassOf(enemyClass);
+            if (counter != UnitClass.Support && encounter.Tier >= 2
+                && RecruitmentService.RequiredBarracksLevel(encounter.Tier) <= _state.NexusLevel)
+            {
+                UnitDefinition pick = null;
+                foreach (var u in _units)
+                    if (u != null && !u.IsHero && u.Class == counter && u.Tier == encounter.Tier) { pick = u; break; }
+                if (pick != null)
+                {
+                    int n = Math.Min(squad.Count, GameState.ArmySlotCapForNexus(_state.NexusLevel));
+                    for (int lvl = 1; lvl <= 12; lvl++)
+                    {
+                        var hypo = new List<SquadCombatant>();
+                        for (int i = 0; i < n; i++)
+                            hypo.Add(new SquadCombatant { Unit = new OwnedUnit { Id = pick.Id, Level = lvl }, Definition = pick, SquadIndex = i });
+                        var o = CombatService.Resolve(hypo, encounter, _state.NexusLevel, _research, _gear);
+                        if (o != null && o.Victory)
+                        {
+                            result.GuideLines.Add(lvl <= 1
+                                ? $"Tier up: {n}\u00d7 {pick.DisplayName} (Tier {pick.Tier} {pick.Class} \u2014 {BuildingName(pick.BarracksBuilding)} {RecruitmentService.RequiredBarracksLevel(pick.Tier)}) wins even at level 1."
+                                : $"Tier up: {n}\u00d7 {pick.DisplayName} (Tier {pick.Tier} {pick.Class} \u2014 {BuildingName(pick.BarracksBuilding)} {RecruitmentService.RequiredBarracksLevel(pick.Tier)}) wins at level {lvl}.");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Recipe 3: more of the squad's most common troop.
+            UnitDefinition common = null;
+            int commonCount = 0;
+            var tally = new Dictionary<UnitId, int>();
+            foreach (var c in squad)
+            {
+                if (c.Definition == null || c.Definition.IsHero) continue;
+                tally.TryGetValue(c.Definition.Id, out int n0);
+                tally[c.Definition.Id] = n0 + 1;
+                if (n0 + 1 > commonCount) { commonCount = n0 + 1; common = c.Definition; }
+            }
+            if (common != null)
+            {
+                int slotCap = GameState.ArmySlotCapForNexus(_state.NexusLevel);
+                foreach (float frac in new[] { 0.25f, 0.5f, 1.0f })
+                {
+                    int extra = Math.Max(1, (int)Math.Round(squad.Count * frac));
+                    if (squad.Count + extra > slotCap) extra = slotCap - squad.Count;
+                    if (extra <= 0) break;
+                    var o = CombatService.Resolve(CloneSquad(squad, 0, common, extra), encounter, _state.NexusLevel, _research, _gear);
+                    if (o != null && o.Victory)
+                    {
+                        result.GuideLines.Add($"More numbers: add {extra}\u00d7 {common.DisplayName} \u2014 {squad.Count + extra} units wins in {o.Rounds} rounds.");
+                        break;
+                    }
+                }
+            }
+
+            if (result.GuideLines.Count == 0)
+                result.GuideLines.Add("No quick fix \u2014 this camp outclasses your current roster. Farm the tier below, grow, and come back.");
+        }
+
+        private static List<SquadCombatant> CloneSquad(List<SquadCombatant> squad, int levelBonus, UnitDefinition extraDef, int extraCount)
+        {
+            var clone = new List<SquadCombatant>();
+            foreach (var c in squad)
+            {
+                clone.Add(new SquadCombatant
+                {
+                    Unit = new OwnedUnit { Id = c.Unit.Id, Level = c.Unit.Level + levelBonus, XP = c.Unit.XP, Serial = c.Unit.Serial },
+                    Definition = c.Definition,
+                    SquadIndex = c.SquadIndex
+                });
+            }
+            if (extraDef != null)
+            {
+                int lvl = 1;
+                foreach (var c in squad) if (c.Definition == extraDef) { lvl = c.Unit.Level; break; }
+                for (int i = 0; i < extraCount; i++)
+                    clone.Add(new SquadCombatant { Unit = new OwnedUnit { Id = extraDef.Id, Level = lvl }, Definition = extraDef, SquadIndex = clone.Count });
+            }
+            return clone;
+        }
+
+        private static UnitClass DominantEnemyClass(EncounterDefinition encounter)
+        {
+            var best = UnitClass.Infantry;
+            int bestCount = -1;
+            if (encounter.Spawns != null)
+                foreach (var sp in encounter.Spawns)
+                    if (sp != null && sp.Count > bestCount) { bestCount = sp.Count; best = sp.Class; }
+            return best;
+        }
+
+        private static UnitClass DominantPlayerClass(List<SquadCombatant> squad)
+        {
+            var counts = new Dictionary<UnitClass, int>();
+            var best = UnitClass.Infantry;
+            int bestCount = -1;
+            foreach (var c in squad)
+            {
+                if (c.Definition == null) continue;
+                counts.TryGetValue(c.Definition.Class, out int n0);
+                counts[c.Definition.Class] = n0 + 1;
+                if (n0 + 1 > bestCount) { bestCount = n0 + 1; best = c.Definition.Class; }
+            }
+            return best;
+        }
+
+        private static UnitClass CounterClassOf(UnitClass cls)
+        {
+            // The class that beats cls on the counter wheel.
+            switch (cls)
+            {
+                case UnitClass.Infantry: return UnitClass.Ranged;
+                case UnitClass.Ranged: return UnitClass.Mechanized;
+                case UnitClass.Mechanized: return UnitClass.Infantry;
+                default: return UnitClass.Support;
+            }
+        }
+
+        private static string BuildingName(BuildingId id)
+        {
+            switch (id)
+            {
+                case BuildingId.MarineFoundry: return "Marine Foundry";
+                case BuildingId.NovaArsenal: return "Nova Arsenal";
+                case BuildingId.AegisMotorPool: return "Aegis Motor Pool";
+                default: return "barracks";
+            }
         }
 
         /// <summary>Real-time boss fight, start (2026-11-10): the

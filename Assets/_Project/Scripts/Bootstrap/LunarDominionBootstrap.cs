@@ -473,6 +473,17 @@ namespace LunarDominion.Bootstrap
             RefreshMapNodeStates();
         }
 
+        // Camp battle result (2026-12-08): same Inbox delivery,
+        // plus the fight-graph health series rides along so the
+        // reading view can chart how the fight went.
+        private void OnExcursionBattle(string title, string body, BattleResult result)
+        {
+            _inbox?.Add(title, body,
+                result != null ? result.PlayerHealthByRound : null,
+                result != null ? result.EnemyHealthByRound : null);
+            RefreshMapNodeStates();
+        }
+
         // Marching started, finished, or cancelled: refresh the panel's
         // Send button — but never overwrite a result the player is
         // reading; tapping the point again refreshes it. And never pop
@@ -624,6 +635,7 @@ namespace LunarDominion.Bootstrap
                 _controller.Balance, _controller.UnitDefinitions, _controller.EncounterDefinitions,
                 _exteriorView, () => _controller.SaveGame(), () => _controller.NotifyChanged());
             _excursions.OnExcursionResult += OnExcursionResult;
+            _excursions.OnBattleResult += OnExcursionBattle;
             _excursions.OnExcursionStateChanged += OnExcursionStateChanged;
         }
 

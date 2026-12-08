@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LunarDominion.Core
 {
@@ -17,5 +18,11 @@ namespace LunarDominion.Core
         public string Title = "";
         public string Body = "";
         public bool Read;
+        // Fight graph (2026-12-08): for battle reports, the
+        // round-by-round total health of both sides (index 0 =
+        // before round 1). Null for every other message; the
+        // Inbox reading view renders the chart when present.
+        public List<int> ChartPlayerHp;
+        public List<int> ChartEnemyHp;
     }
 }

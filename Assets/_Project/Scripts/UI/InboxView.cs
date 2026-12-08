@@ -30,6 +30,10 @@ namespace LunarDominion.UI
         // the slot is parsed from the "New gear:" line, so old
         // saved messages get icons too, with no save change.
         private RawImage _detailGearIcon;
+        private RawImage _detailChart;
+        private Texture2D _chartTexture;
+        private bool _detailChartVisible;
+        private const float ChartHeight = 200f;
         private bool _detailIconVisible;
         private ScrollRect _detailScroll;
         private GameObject _detailScrollGo;
@@ -220,6 +224,23 @@ namespace LunarDominion.UI
             _detailGearIcon.raycastTarget = false;
             iconGo.SetActive(false);
 
+            // Fight chart (2026-12-08): a RawImage in the
+            // content for battle reports, rendered per message
+            // in UpdateDetailChart — the round-by-round health
+            // lines. It sits below the body text; the gear icon
+            // (when a drop also shows) goes below the chart.
+            var chartGo = new GameObject("DetailChart", typeof(RectTransform));
+            chartGo.transform.SetParent(contentGo.transform, false);
+            var chartRt = chartGo.GetComponent<RectTransform>();
+            chartRt.anchorMin = new Vector2(0, 1);
+            chartRt.anchorMax = new Vector2(0, 1);
+            chartRt.pivot = new Vector2(0, 1);
+            chartRt.anchoredPosition = new Vector2(8, -6);
+            chartRt.sizeDelta = new Vector2(640, ChartHeight);
+            _detailChart = chartGo.AddComponent<RawImage>();
+            _detailChart.raycastTarget = false;
+            chartGo.SetActive(false);
+
             var barGo = new GameObject("DetailScrollbar");
             barGo.transform.SetParent(scrollGo.transform, false);
             var barRt = barGo.AddComponent<RectTransform>();
@@ -377,6 +398,7 @@ namespace LunarDominion.UI
                 _detailTitle.text = found.Title;
                 _detailText.text = found.Body;
             }
+            UpdateDetailChart(found);
             UpdateDetailGearIcon(found != null ? found.Body : null);
             ResetDetailScroll();
         }
@@ -407,7 +429,8 @@ namespace LunarDominion.UI
                     _detailIconVisible = true;
                     float textH = _detailText != null ? _detailText.preferredHeight : 0f;
                     var iconRt = _detailGearIcon.GetComponent<RectTransform>();
-                    iconRt.anchoredPosition = new Vector2(8f, -(16f + textH));
+                    iconRt.anchoredPosition = new Vector2(8f,
+                        -(16f + textH + (_detailChartVisible ? ChartHeight + 12f : 0f)));
                 }
                 _detailGearIcon.gameObject.SetActive(_detailIconVisible);
             }
@@ -438,6 +461,88 @@ namespace LunarDominion.UI
             return null;
         }
 
+        // Fight chart (2026-12-08): when the open message
+        // carries the health series of a camp fight, render the
+        // two lines into a texture — blue for the player's
+        // army, red for the enemy — and show it under the body.
+        private void UpdateDetailChart(InboxMessage msg)
+        {
+            _detailChartVisible = false;
+            if (_detailChart == null) return;
+            var p = msg != null ? msg.ChartPlayerHp : null;
+            var e = msg != null ? msg.ChartEnemyHp : null;
+            if (p != null && e != null && p.Count >= 2 && e.Count >= 2)
+            {
+                float textH = _detailText != null ? _detailText.preferredHeight : 0f;
+                float w = 640f;
+                if (_detailScroll != null && _detailScroll.viewport != null
+                    && _detailScroll.viewport.rect.width > 40f)
+                    w = _detailScroll.viewport.rect.width - 16f;
+                var rt = _detailChart.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(w, ChartHeight);
+                rt.anchoredPosition = new Vector2(8f, -(16f + textH));
+                _detailChart.texture = RenderChartTexture(p, e);
+                _detailChartVisible = _detailChart.texture != null;
+            }
+            _detailChart.gameObject.SetActive(_detailChartVisible);
+        }
+
+        private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
+        {
+            const int W = 768, H = 240;
+            if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
+            {
+                if (_chartTexture != null) Destroy(_chartTexture);
+                _chartTexture = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            }
+            var px = new Color[W * H];
+            var bg = new Color(0.04f, 0.06f, 0.11f, 1f);
+            for (int i = 0; i < px.Length; i++) px[i] = bg;
+            var grid = new Color(0.16f, 0.22f, 0.33f, 1f);
+            for (int f = 1; f <= 3; f++)
+            {
+                int y = H * f / 4;
+                for (int x = 0; x < W; x++) px[y * W + x] = grid;
+            }
+            int maxHp = 1;
+            if (player.Count > 0) maxHp = Math.Max(maxHp, player[0]);
+            if (enemy.Count > 0) maxHp = Math.Max(maxHp, enemy[0]);
+            DrawSeries(px, W, H, enemy, maxHp, new Color(0.96f, 0.40f, 0.32f, 1f));
+            DrawSeries(px, W, H, player, maxHp, new Color(0.35f, 0.85f, 1f, 1f));
+            _chartTexture.SetPixels(px);
+            _chartTexture.Apply();
+            return _chartTexture;
+        }
+
+        private static void DrawSeries(Color[] px, int W, int H, List<int> series, int maxHp, Color color)
+        {
+            int n = series.Count;
+            if (n < 2) return;
+            const int padL = 10, padR = 10, padT = 10, padB = 10;
+            for (int i = 0; i < n - 1; i++)
+            {
+                float x0 = padL + (W - padL - padR) * (i / (float)(n - 1));
+                float x1 = padL + (W - padL - padR) * ((i + 1) / (float)(n - 1));
+                float y0 = padB + (H - padT - padB) * (Mathf.Clamp(series[i], 0, maxHp) / (float)maxHp);
+                float y1 = padB + (H - padT - padB) * (Mathf.Clamp(series[i + 1], 0, maxHp) / (float)maxHp);
+                int steps = Math.Max(Math.Abs((int)(x1 - x0)), Math.Abs((int)(y1 - y0)));
+                if (steps < 1) steps = 1;
+                for (int st = 0; st <= steps; st++)
+                {
+                    int cx = Mathf.RoundToInt(Mathf.Lerp(x0, x1, st / (float)steps));
+                    int cy = Mathf.RoundToInt(Mathf.Lerp(y0, y1, st / (float)steps));
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            int x = cx + dx, y = cy + dy;
+                            if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = color;
+                        }
+                    }
+                }
+            }
+        }
+
         private void ResetDetailScroll()
         {
             if (_detailText == null || _detailScroll == null) return;
@@ -445,7 +550,9 @@ namespace LunarDominion.UI
             // When the gear icon is showing it sits below the
             // text: gap + the 96px icon + bottom slack on top
             // of the usual padding.
-            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f + (_detailIconVisible ? 118f : 0f));
+            float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f
+                + (_detailChartVisible ? ChartHeight + 18f : 0f)
+                + (_detailIconVisible ? 118f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
             _detailScroll.verticalNormalizedPosition = 1f;
         }

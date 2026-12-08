@@ -3679,6 +3679,7 @@ namespace LunarDominion.UI
                         body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                 }
             }
+            MapExcursionService.AppendGuide(body, result);
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = EmphasizeOutcome(body.ToString());
@@ -6241,6 +6242,7 @@ namespace LunarDominion.UI
                         body.AppendLine($"{gain.UnitName}: Lv {gain.OldLevel} → Lv {gain.NewLevel}");
                 }
             }
+            MapExcursionService.AppendGuide(body, result);
             if (result.GearDrop != null)
                 body.AppendLine($"New gear: {GearService.DescribeShort(result.GearDrop)}");
             _resultText.text = EmphasizeOutcome(body.ToString());
