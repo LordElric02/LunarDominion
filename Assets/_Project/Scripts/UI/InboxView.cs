@@ -473,8 +473,8 @@ namespace LunarDominion.UI
                     float textH = _detailText != null ? _detailText.preferredHeight : 0f;
                     var iconRt = _detailGearIcon.GetComponent<RectTransform>();
                     iconRt.anchoredPosition = new Vector2(8f,
-                        -(16f + textH + (_detailChartVisible ? ChartHeight + 32f : 0f)
-                            + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)));
+                        -((_detailChartVisible ? 30f : 16f) + textH + (_detailChartVisible ? ChartHeight + 30f : 0f)
+                            + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 12f : 0f)));
                 }
                 _detailGearIcon.gameObject.SetActive(_detailIconVisible);
             }
@@ -525,7 +525,7 @@ namespace LunarDominion.UI
                 float w = panelW / 3f;
                 var rt = _detailChart.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(w, ChartHeight);
-                rt.anchoredPosition = new Vector2(Mathf.Max(8f, (panelW - w) / 2f), -(16f + textH));
+                rt.anchoredPosition = new Vector2(8f, -(30f + textH));
                 _detailChart.texture = RenderChartTexture(p, e);
                 _detailChartVisible = _detailChart.texture != null;
             }
@@ -535,7 +535,7 @@ namespace LunarDominion.UI
         private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
         {
             const int W = 768, H = 1248;
-            const int PadL = 110, PadR = 14, PadTop = 40, PadBottom = 44;
+            const int PadL = 110, PadR = 14, PadTop = 40, PadBottom = 64;
             if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
             {
                 if (_chartTexture != null) Destroy(_chartTexture);
@@ -570,7 +570,7 @@ namespace LunarDominion.UI
             {
                 int y = PadBottom + plotH * v / ceil;
                 for (int x = PadL - 5; x < PadL; x++) px[y * W + x] = axis;
-                string label = v.ToString();
+                string label = FormatChartValue(v);
                 DrawChartText(px, W, H, PadL - 10 - ChartTextWidth(label, 3), y - 7, label, labelColor, 3);
             }
 
@@ -594,6 +594,14 @@ namespace LunarDominion.UI
                     DrawChartText(px, W, H, x - ChartTextWidth(label, 3) / 2, PadBottom - 32, label, labelColor, 3);
                 }
             }
+
+            // Axis titles: HEALTH runs up the left edge
+            // (letters rotated, reading bottom to top), ROUNDS
+            // sits centred under the round numbers.
+            DrawChartTextUp(px, W, H, 17, PadBottom + plotH / 2 - ChartTextWidth("HEALTH", 3) / 2,
+                "HEALTH", labelColor, 3);
+            DrawChartText(px, W, H, PadL + plotW / 2 - ChartTextWidth("ROUNDS", 3) / 2, 6,
+                "ROUNDS", labelColor, 3);
 
             // Legend along the top.
             DrawLegendSwatch(px, W, H, PadL, H - 20, playerColor);
@@ -689,6 +697,43 @@ namespace LunarDominion.UI
             }
         }
 
+        // Compact axis values (Patrick's format): 1M, 500K,
+        // 1.7K, plain numbers under a thousand.
+        private static string FormatChartValue(int v)
+        {
+            if (v >= 1000000) return (v / 1000000.0).ToString("0.##", CultureInfo.InvariantCulture) + "M";
+            if (v >= 1000) return (v / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + "K";
+            return v.ToString();
+        }
+
+        // Text rotated 90 degrees counter-clockwise, reading
+        // bottom to top — for the HEALTH axis title.
+        private static void DrawChartTextUp(Color[] px, int W, int H, int xTop, int yBottom, string text, Color color, int scale)
+        {
+            int cy = yBottom;
+            foreach (char c in text)
+            {
+                var glyph = ChartGlyph(c);
+                for (int row = 0; row < 5; row++)
+                {
+                    for (int col = 0; col < 3; col++)
+                    {
+                        if (glyph[row][col] != '#') continue;
+                        for (int dx = 0; dx < scale; dx++)
+                        {
+                            for (int dy = 0; dy < scale; dy++)
+                            {
+                                int xx = xTop - (4 - row) * scale + dx;
+                                int yy = cy + col * scale + dy;
+                                if (xx >= 0 && xx < W && yy >= 0 && yy < H) px[yy * W + xx] = color;
+                            }
+                        }
+                    }
+                }
+                cy += 4 * scale;
+            }
+        }
+
         private static string[] ChartGlyph(char c)
         {
             switch (c)
@@ -704,6 +749,13 @@ namespace LunarDominion.UI
                 case '8': return new[] { ".#.", "#.#", ".#.", "#.#", ".#." };
                 case '9': return new[] { ".#.", "#.#", ".##", "..#", "##." };
                 case 'A': return new[] { ".#.", "#.#", "###", "#.#", "#.#" };
+                case 'D': return new[] { "##.", "#.#", "#.#", "#.#", "##." };
+                case 'H': return new[] { "#.#", "#.#", "###", "#.#", "#.#" };
+                case 'K': return new[] { "#.#", "#.#", "##.", "#.#", "#.#" };
+                case 'L': return new[] { "#..", "#..", "#..", "#..", "###" };
+                case 'S': return new[] { ".##", "#..", ".#.", "..#", "##." };
+                case 'T': return new[] { "###", ".#.", ".#.", ".#.", ".#." };
+                case '.': return new[] { "...", "...", "...", "...", ".#." };
                 case 'E': return new[] { "###", "#..", "##.", "#..", "###" };
                 case 'M': return new[] { "#.#", "###", "###", "#.#", "#.#" };
                 case 'N': return new[] { "#.#", "##.", ".##", "#.#", "#.#" };
@@ -719,7 +771,7 @@ namespace LunarDominion.UI
         {
             if (_detailText2 == null || !_detailText2Visible) return;
             float textH = _detailText != null ? _detailText.preferredHeight : 0f;
-            float y = 16f + textH + (_detailChartVisible ? ChartHeight + 30f : 0f);
+            float y = 30f + textH + (_detailChartVisible ? ChartHeight + 30f : 0f);
             var rt = _detailText2.GetComponent<RectTransform>();
             rt.anchoredPosition = new Vector2(0f, -y);
             rt.sizeDelta = new Vector2(rt.sizeDelta.x, _detailText2.preferredHeight);
@@ -733,7 +785,7 @@ namespace LunarDominion.UI
             // text: gap + the 96px icon + bottom slack on top
             // of the usual padding.
             float h = Mathf.Max(viewportH, _detailText.preferredHeight + 14f
-                + (_detailChartVisible ? ChartHeight + 38f : 0f)
+                + (_detailChartVisible ? ChartHeight + 54f : 0f)
                 + (_detailText2Visible && _detailText2 != null ? _detailText2.preferredHeight + 10f : 0f)
                 + (_detailIconVisible ? 118f : 0f));
             _detailContentRt.sizeDelta = new Vector2(0f, h);
