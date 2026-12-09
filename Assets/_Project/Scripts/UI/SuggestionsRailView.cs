@@ -173,8 +173,8 @@ namespace LunarDominion.UI
                 cardColor, UIHelpers.Hex("#FFD166"));
             _tabRoot = tab.gameObject;
             var tabRt = tab.GetComponent<RectTransform>();
-            tabRt.anchorMin = new Vector2(0f, 0.40f);
-            tabRt.anchorMax = new Vector2(0f, 0.60f);
+            tabRt.anchorMin = new Vector2(0f, 0.66f);
+            tabRt.anchorMax = new Vector2(0f, 0.86f);
             tabRt.offsetMin = Vector2.zero;
             tabRt.offsetMax = new Vector2(34f, 0f);
             tab.onClick.AddListener(() => { _expanded = true; ApplyVisibility(); });
