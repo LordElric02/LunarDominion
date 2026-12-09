@@ -534,8 +534,8 @@ namespace LunarDominion.UI
 
         private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
         {
-            const int W = 768, H = 1248;
-            const int PadL = 110, PadR = 14, PadTop = 40, PadBottom = 64;
+            const int W = 1024, H = 1656;
+            const int PadL = 110, PadR = 264, PadTop = 24, PadBottom = 64;
             if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
             {
                 if (_chartTexture != null) Destroy(_chartTexture);
@@ -571,7 +571,7 @@ namespace LunarDominion.UI
                 int y = PadBottom + plotH * v / ceil;
                 for (int x = PadL - 5; x < PadL; x++) px[y * W + x] = axis;
                 string label = FormatChartValue(v);
-                DrawChartText(px, W, H, PadL - 10 - ChartTextWidth(label, 3), y - 7, label, labelColor, 3);
+                DrawChartText(px, W, H, PadL - 12 - ChartTextWidth(label, 4), y - 10, label, labelColor, 4);
             }
 
             // The two health lines.
@@ -591,24 +591,26 @@ namespace LunarDominion.UI
                     int x = PadL + plotW * idx / (n - 1);
                     for (int y = PadBottom - 5; y < PadBottom; y++) px[y * W + x] = axis;
                     string label = idx.ToString();
-                    DrawChartText(px, W, H, x - ChartTextWidth(label, 3) / 2, PadBottom - 32, label, labelColor, 3);
+                    DrawChartText(px, W, H, x - ChartTextWidth(label, 4) / 2, PadBottom - 32, label, labelColor, 4);
                 }
             }
 
             // Axis titles: HEALTH runs up the left edge
             // (letters rotated, reading bottom to top), ROUNDS
             // sits centred under the round numbers.
-            DrawChartTextUp(px, W, H, 17, PadBottom + plotH / 2 - ChartTextWidth("HEALTH", 3) / 2,
-                "HEALTH", labelColor, 3);
-            DrawChartText(px, W, H, PadL + plotW / 2 - ChartTextWidth("ROUNDS", 3) / 2, 6,
-                "ROUNDS", labelColor, 3);
+            DrawChartTextUp(px, W, H, 19, PadBottom + plotH / 2 - ChartTextWidth("HEALTH", 4) / 2,
+                "HEALTH", labelColor, 4);
+            DrawChartText(px, W, H, PadL + plotW / 2 - ChartTextWidth("ROUNDS", 4) / 2, 4,
+                "ROUNDS", labelColor, 4);
 
-            // Legend along the top.
-            DrawLegendSwatch(px, W, H, PadL, H - 20, playerColor);
-            DrawChartText(px, W, H, PadL + 38, H - 27, "YOUR ARMY", playerColor, 3);
-            int enemyX = PadL + 38 + ChartTextWidth("YOUR ARMY", 3) + 30;
-            DrawLegendSwatch(px, W, H, enemyX, H - 20, enemyColor);
-            DrawChartText(px, W, H, enemyX + 38, H - 27, "ENEMY", enemyColor, 3);
+            // Legend down the right side of the graph
+            // (Patrick 2026-12-08): YOUR ARMY on top,
+            // ENEMY below it, in the reserved column.
+            int legendX = W - PadR + 22;
+            DrawLegendSwatch(px, W, H, legendX, H - 44, playerColor);
+            DrawChartText(px, W, H, legendX + 44, H - 54, "YOUR ARMY", playerColor, 4);
+            DrawLegendSwatch(px, W, H, legendX, H - 92, enemyColor);
+            DrawChartText(px, W, H, legendX + 44, H - 102, "ENEMY", enemyColor, 4);
 
             _chartTexture.SetPixels(px);
             _chartTexture.Apply();
@@ -626,8 +628,8 @@ namespace LunarDominion.UI
 
         private static void DrawLegendSwatch(Color[] px, int W, int H, int x, int y, Color color)
         {
-            for (int dx = 0; dx < 26; dx++)
-                for (int dy = -1; dy <= 1; dy++)
+            for (int dx = 0; dx < 36; dx++)
+                for (int dy = -2; dy <= 2; dy++)
                 {
                     int xx = x + dx, yy = y + dy;
                     if (xx >= 0 && xx < W && yy >= 0 && yy < H) px[yy * W + xx] = color;
