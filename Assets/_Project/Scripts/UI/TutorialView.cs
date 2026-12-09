@@ -489,11 +489,20 @@ namespace LunarDominion.UI
             statText.raycastTarget = false;
             Place(statText, 0.04f, 0.30f, 0.96f, 0.47f);
 
+            // The hero's role line, read from the same source
+            // as the Heroes menu's bio header (2026-12-08) so
+            // the pick card and the menu always agree.
+            var roleText = UIHelpers.Label(card, "Role", HeroesView.RoleLineFor(id), 19,
+                new Color(0.22f, 0.78f, 0.94f), TextAnchor.MiddleCenter);
+            roleText.fontStyle = FontStyle.Bold;
+            roleText.raycastTarget = false;
+            Place(roleText, 0.04f, 0.235f, 0.96f, 0.305f);
+
             var pitchText = UIHelpers.Label(card, "Pitch", pitch, 21,
                 Color.white, TextAnchor.UpperCenter);
             pitchText.verticalOverflow = VerticalWrapMode.Overflow;
             pitchText.raycastTarget = false;
-            Place(pitchText, 0.06f, 0.03f, 0.94f, 0.30f);
+            Place(pitchText, 0.06f, 0.03f, 0.94f, 0.225f);
 
             var pick = UIHelpers.Button(card, "Pick", "", 1,
                 new Color(0f, 0f, 0f, 0f), Color.clear);

@@ -644,21 +644,37 @@ namespace LunarDominion.UI
         // a role line plus what the hero actually does,
         // written from the SkillCatalog numbers so the text
         // never promises more than the skills deliver.
+        // The one-line role each hero carries (2026-12-08):
+        // the Heroes menu's bio header and the tour's starter
+        // pick cards both read it from here, so the two
+        // screens can never drift apart.
+        internal static string RoleLineFor(UnitId id)
+        {
+            switch (id)
+            {
+                case UnitId.HeroReyes: return "COMMANDER \u2014 BOSS-KILLER";
+                case UnitId.HeroVega: return "MARKSMAN \u2014 DAMAGE DEALER";
+                case UnitId.HeroOkafor: return "TANK \u2014 TEAM PROTECTOR";
+                case UnitId.HeroWard: return "MEDIC \u2014 TEAM SUPPORT";
+                default: return "";
+            }
+        }
+
         private static string BioFor(UnitId id)
         {
             switch (id)
             {
                 case UnitId.HeroReyes:
-                    return "<color=#37C8F0><b>COMMANDER — BOSS-KILLER</b></color>\n\n"
+                    return "<color=#37C8F0><b>" + RoleLineFor(id) + "</b></color>\n\n"
                         + "Elena leads from the front. Rally raises the whole team's attack and Bulwark its defense, and because infantry counters the mech, her own strikes hit Morbius 3 hardest of all — Precision Strike is the biggest single hit your team can land. If one hero belongs in every lair team, it's her.";
                 case UnitId.HeroVega:
-                    return "<color=#37C8F0><b>MARKSMAN — DAMAGE DEALER</b></color>\n\n"
+                    return "<color=#37C8F0><b>" + RoleLineFor(id) + "</b></color>\n\n"
                         + "Marcus has the highest attack of any hero — and the least health. Deadeye charges his next two shots to 1.5x damage, Piercing Shot ignores the boss's defense entirely, and Suppressing Fire cuts the boss's attack by 20%. Keep him standing and he ends fights.";
                 case UnitId.HeroOkafor:
-                    return "<color=#37C8F0><b>TANK — TEAM PROTECTOR</b></color>\n\n"
+                    return "<color=#37C8F0><b>" + RoleLineFor(id) + "</b></color>\n\n"
                         + "Obinna is the wall: the toughest hero you can field. Aegis Protocol shields the whole team, Guardian Taunt forces the boss's basic attacks onto him instead of your damage dealers, and Armor Break cracks the boss's defense open for everyone. The team's survival plan starts with him.";
                 case UnitId.HeroWard:
-                    return "<color=#37C8F0><b>MEDIC — TEAM SUPPORT</b></color>\n\n"
+                    return "<color=#37C8F0><b>" + RoleLineFor(id) + "</b></color>\n\n"
                         + "Elias keeps everyone else standing. Field Treatment heals the most wounded hero, Nano-Weave wraps the team in extra defense, and Vitality Serum raises one hero's health for the rest of the fight — one dose each. He barely scratches the boss himself; what he buys the team is time.";
                 default:
                     return "";
