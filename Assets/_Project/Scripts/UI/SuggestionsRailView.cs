@@ -65,13 +65,22 @@ namespace LunarDominion.UI
         public void Build(Canvas canvas, GameController controller)
         {
             _controller = controller;
-            var cardColor = new Color(0.05f, 0.09f, 0.17f, 0.96f);
+            var cardColor = new Color(0.09f, 0.15f, 0.27f, 0.98f);
 
             _root = UIHelpers.Panel(canvas.gameObject, "SuggestionsRail",
                 new Color(0f, 0f, 0f, 0f),
-                new Vector2(0.008f, 0.50f), new Vector2(0.228f, 0.875f),
+                new Vector2(0.008f, 0.56f), new Vector2(0.228f, 0.86f),
                 Vector2.zero, Vector2.zero);
             _root.GetComponent<Image>().raycastTarget = false;
+            // A dim backdrop behind the stack (Patrick
+            // 2026-12-09: the cards read dim against the
+            // bright terrain) — contrast first, then the
+            // brighter card colours do the rest.
+            var backdrop = UIHelpers.Panel(_root, "RailBackdrop",
+                new Color(0.03f, 0.05f, 0.10f, 0.55f),
+                new Vector2(-0.04f, -0.03f), new Vector2(1.04f, 1.03f),
+                Vector2.zero, Vector2.zero);
+            backdrop.GetComponent<Image>().raycastTarget = false;
 
             var head = UIHelpers.LabelInRect(_root, "RailHead",
                 "<b>SUGGESTED</b>", 13, UIHelpers.Hex("#FFD166"),
@@ -88,8 +97,8 @@ namespace LunarDominion.UI
 
             for (int i = 0; i < 3; i++)
             {
-                float top = 0.935f - i * 0.315f;
-                float bottom = top - 0.295f;
+                float top = 0.935f - i * 0.305f;
+                float bottom = top - 0.285f;
                 var card = UIHelpers.Panel(_root, "SuggestCard" + i, cardColor,
                     new Vector2(0f, bottom), new Vector2(1f, top),
                     Vector2.zero, Vector2.zero);
@@ -97,29 +106,29 @@ namespace LunarDominion.UI
 
                 var strip = UIHelpers.Panel(card, "TopStrip",
                     UIHelpers.Hex("#FFD166"),
-                    new Vector2(0f, 0f), new Vector2(0.016f, 1f),
+                    new Vector2(0f, 0f), new Vector2(0.024f, 1f),
                     Vector2.zero, Vector2.zero);
                 strip.GetComponent<Image>().raycastTarget = false;
                 _cardStrips[i] = strip;
 
                 var plate = UIHelpers.Panel(card, "Plate",
-                    UIHelpers.Hex("#12283F"),
+                    UIHelpers.Hex("#1B3A5C"),
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                     new Vector2(8f, -19f), new Vector2(46f, 19f));
                 plate.GetComponent<Image>().raycastTarget = false;
-                var plateText = UIHelpers.LabelInRect(plate, "PlateText", "", 13,
-                    UIHelpers.Hex("#7FD4FF"), new Rect(0f, 0f, 1f, 1f),
+                var plateText = UIHelpers.LabelInRect(plate, "PlateText", "", 14,
+                    UIHelpers.Hex("#A8E4FF"), new Rect(0f, 0f, 1f, 1f),
                     TextAnchor.MiddleCenter);
                 plateText.raycastTarget = false;
                 _cardPlates[i] = plateText;
 
-                var title = UIHelpers.LabelInRect(card, "Title", "", 15,
+                var title = UIHelpers.LabelInRect(card, "Title", "", 16,
                     Color.white, new Rect(0.21f, 0.50f, 0.90f, 0.97f),
                     TextAnchor.UpperLeft);
                 title.raycastTarget = false;
                 _cardTitles[i] = title;
-                var detail = UIHelpers.LabelInRect(card, "Detail", "", 12,
-                    UIHelpers.Hex("#9DB8D9"), new Rect(0.21f, 0.05f, 0.90f, 0.52f),
+                var detail = UIHelpers.LabelInRect(card, "Detail", "", 13,
+                    UIHelpers.Hex("#C4D9F2"), new Rect(0.21f, 0.05f, 0.90f, 0.52f),
                     TextAnchor.UpperLeft);
                 detail.raycastTarget = false;
                 _cardDetails[i] = detail;
