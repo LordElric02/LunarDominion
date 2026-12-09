@@ -71,7 +71,7 @@ namespace LunarDominion.UI
 
             _root = UIHelpers.Panel(canvas.gameObject, "SuggestionsRail",
                 new Color(0f, 0f, 0f, 0f),
-                new Vector2(0.008f, 0.56f), new Vector2(0.228f, 0.86f),
+                new Vector2(0.008f, 0.56f), new Vector2(0.228f, 0.815f),
                 Vector2.zero, Vector2.zero);
             _root.GetComponent<Image>().raycastTarget = false;
             // A dim backdrop behind the stack (Patrick
@@ -96,6 +96,27 @@ namespace LunarDominion.UI
             crt.offsetMin = Vector2.zero;
             crt.offsetMax = Vector2.zero;
             collapse.onClick.AddListener(() => { _expanded = false; ApplyVisibility(); });
+            // Collapse icon (Patrick 2026-12-09: the plain
+            // glyph was bland) — panel-with-chevron plate
+            // when the texture is installed; glyph fallback.
+            var collapseTex = Resources.Load<Texture2D>("Textures/RailCollapseIcon");
+            if (collapseTex != null)
+            {
+                var ctext = collapse.GetComponentInChildren<Text>();
+                if (ctext != null) ctext.text = "";
+                var iconGo = new GameObject("CollapseIcon");
+                iconGo.transform.SetParent(collapse.transform, false);
+                var iconImg = iconGo.AddComponent<Image>();
+                iconImg.sprite = Sprite.Create(collapseTex,
+                    new Rect(0f, 0f, collapseTex.width, collapseTex.height),
+                    new Vector2(0.5f, 0.5f));
+                iconImg.raycastTarget = false;
+                var irt = iconGo.GetComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0.16f, 0.12f);
+                irt.anchorMax = new Vector2(0.84f, 0.88f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+            }
 
             for (int i = 0; i < 3; i++)
             {
@@ -125,12 +146,12 @@ namespace LunarDominion.UI
                 _cardPlates[i] = plateText;
 
                 var title = UIHelpers.LabelInRect(card, "Title", "", 16,
-                    Color.white, new Rect(0.21f, 0.50f, 0.90f, 0.97f),
+                    Color.white, new Rect(0.21f, 0.56f, 0.90f, 0.97f),
                     TextAnchor.UpperLeft);
                 title.raycastTarget = false;
                 _cardTitles[i] = title;
-                var detail = UIHelpers.LabelInRect(card, "Detail", "", 13,
-                    UIHelpers.Hex("#C4D9F2"), new Rect(0.21f, 0.05f, 0.90f, 0.52f),
+                var detail = UIHelpers.LabelInRect(card, "Detail", "", 15,
+                    UIHelpers.Hex("#E6F1FF"), new Rect(0.21f, 0.03f, 0.90f, 0.54f),
                     TextAnchor.UpperLeft);
                 detail.raycastTarget = false;
                 _cardDetails[i] = detail;
@@ -175,8 +196,8 @@ namespace LunarDominion.UI
                 cardColor, UIHelpers.Hex("#FFD166"));
             _tabRoot = tab.gameObject;
             var tabRt = tab.GetComponent<RectTransform>();
-            tabRt.anchorMin = new Vector2(0f, 0.66f);
-            tabRt.anchorMax = new Vector2(0f, 0.86f);
+            tabRt.anchorMin = new Vector2(0f, 0.615f);
+            tabRt.anchorMax = new Vector2(0f, 0.815f);
             tabRt.offsetMin = Vector2.zero;
             tabRt.offsetMax = new Vector2(34f, 0f);
             tab.onClick.AddListener(() => { _expanded = true; ApplyVisibility(); });
