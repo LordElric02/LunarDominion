@@ -2299,6 +2299,21 @@ namespace LunarDominion.UI
                     else ApplyGuideButtonLocks(false, true);
                     if (_guideSent && _findBarOpen) SetFindBarOpen(false);
                 }
+                if (_guideMode == 2)
+                {
+                    // Step 10's node run gets step 8's lock
+                    // treatment (Patrick 2026-12-08): FIND is
+                    // live until Army 1 marches, then both
+                    // buttons lock for the march out — and
+                    // BASE stays locked for the whole step,
+                    // with no returned-home release; the step
+                    // ends on arrival at the node, and the
+                    // guidance mode clearing to 0 is what
+                    // frees both buttons again.
+                    if (_guideSent) ApplyGuideButtonLocks(false, false);
+                    else ApplyGuideButtonLocks(false, true);
+                    if (_guideSent && _findBarOpen) SetFindBarOpen(false);
+                }
                 if (marching0 && _followSlot != 0)
                 {
                     for (int r = 0; r < _marchRows.Length; r++)
