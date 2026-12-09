@@ -72,7 +72,6 @@ namespace LunarDominion.UI
         private bool _tour3Active;
         // Tour 3 probes (Bootstrap-wired).
         public System.Func<bool> IsGearPanelOpen { get; set; }
-        public System.Func<bool> GearPanelHasSelection { get; set; }
         public System.Func<bool> IsLairEnterOpen { get; set; }
         public System.Func<bool> IsLairFighting { get; set; }
         public System.Func<bool> IsStrategyPageOpened { get; set; }
@@ -88,11 +87,6 @@ namespace LunarDominion.UI
         private string[] _linesOverride;
         private string[] _afterOverride;
         private string[] _afterClipOverride;
-        // Tour 3 beat snapshots, taken at step entry.
-        private int _salvageAtEntry;
-        private int _gearLevelsAtEntry;
-        private bool _noSpareAtEntry;
-        private bool _gearStuckAtEntry;
         private GameController _controller;
 
         /// <summary>The base view, for camera glides to the
@@ -154,6 +148,13 @@ namespace LunarDominion.UI
         // CONFIRM); every other step turns it off.
         public System.Action<bool> SetArmyGuidance { get; set; }
         public System.Action<int> SetHeroesGuidance { get; set; }
+        // Tour 3's demonstration beats (2026-12-08
+        // rework): the current line index and the
+        // granted prop piece, fed to the Heroes screen
+        // so the gear panel's arrows can walk the
+        // scrap / level-up demonstration.
+        public System.Action<int> SetHeroesGuideLine { get; set; }
+        public System.Action<int> SetGearDemoPiece { get; set; }
 
         // Wired by Bootstrap to the ExteriorView: step 8
         // turns on its gold guide chevron (FIND → CAMP →
@@ -790,44 +791,46 @@ namespace LunarDominion.UI
                     };
                 case 31:
                     // Tour 3, L2 — scrap what doesn't serve
-                    // (Action, TOP layout over the Heroes
-                    // screen). Completes on a scrap; the
-                    // no-spares fallback swaps AfterLines[0]
-                    // at entry (see EnterStep).
+                    // (Tap, TOP layout over the Heroes
+                    // screen). DEMONSTRATION since the
+                    // 2026-12-08 rework (Patrick): the tour
+                    // used to require the scrap itself and
+                    // the beat kept stranding players
+                    // between two identical blades; now the
+                    // gear panel's arrows walk the buttons
+                    // while Mbenga explains, and the player
+                    // just taps through. One practice blade
+                    // is granted at entry (see EnterStep)
+                    // as the arrows' prop.
                     return new StepDef
                     {
-                        Kind = StepKind.Action,
+                        Kind = StepKind.Tap,
                         Top = true,
                         Lines = new[]
                         {
                             "Heroes menu. Pick an officer — any officer — and open their GEAR.",
-                            "First, a gift from the fabricators: two practice blades, run up for this lesson. They're in the list — spares, both.",
+                            "First, a gift from the fabricators: one practice blade, run up for this lesson. It's there in the list.",
                             "See the pieces nobody's wearing? Every spare in that list is two things at once: a tool you might use, or Salvage waiting to happen.",
-                            "Salvage is what makes good gear better — and scrapping is the only way it comes. Tap a spare piece, then SCRAP. A one-star piece gives ten; the rarer the piece, the more it gives."
-                        },
-                        AfterLines = new[]
-                        {
-                            "There. Ten Salvage, out of a piece that was gathering dust.",
+                            "Salvage is what makes good gear better — and scrapping is the only way it comes. This button — SCRAP — turns a spare into Salvage. A one-star piece gives ten; the rarer the piece, the more it gives.",
                             "Two protections before you get enthusiastic. LOCK a piece and it can't be scrapped — lock the keepers, Commander.",
                             "And when the locker fills with one-star clutter, SCRAP ALL 1★ clears it in one go. It asks twice — the first tap arms it. Even I don't scrap in bulk by accident."
                         }
                     };
                 case 32:
                     // Tour 3, L3 — Salvage makes steel
-                    // stronger (Action, TOP). Completes on a
-                    // level-up; the broke fallback swaps the
-                    // wrap-up at entry (see EnterStep).
+                    // stronger (Tap, TOP). Demonstration
+                    // like step 31 (2026-12-08 rework): the
+                    // arrows show LEVEL UP on the prop
+                    // blade; no level-up is required and
+                    // no Salvage is spent by the tour.
                     return new StepDef
                     {
-                        Kind = StepKind.Action,
+                        Kind = StepKind.Tap,
                         Top = true,
                         Lines = new[]
                         {
-                            "Now spend it. Equip the other blade first, if your officer's hands are empty — then tap the piece they're wearing, and LEVEL UP.",
-                            "Four Salvage takes a one-star piece to +1 — your scrap just paid for it, with change. Every level makes its main strength stronger."
-                        },
-                        AfterLines = new[]
-                        {
+                            "Now the other half: spending it. Select any piece — the practice blade will do — and its card shows LEVEL UP.",
+                            "Four Salvage takes a one-star piece to +1. Every level makes its main strength stronger.",
                             "Pieces climb to +12, no further. And watch for the milestones: at +4, +8, and +12, one of the piece's smaller strengths grows too.",
                             "Remember the shape of it: fights drop gear, spares become Salvage, Salvage levels the keepers. Nothing wasted. That's the whole economy of war, Commander.",
                             "And you won't want for material: the lair below pays a piece of gear for every victory. That's your mine, Commander — it just fights back."
@@ -972,26 +975,6 @@ namespace LunarDominion.UI
                     // waits out the farming.
                     return state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
                         && state.OccupiedNodeIndex[0] >= 0;
-                case 31:
-                    // Tour 3, L2: a scrap happened (Salvage
-                    // only ever rises by scrapping) — or the
-                    // no-spares fallback: the locker held
-                    // nothing unworn at entry, so opening the
-                    // gear panel is the whole lesson.
-                    if (_controller.Gear == null) return false;
-                    if (state.Salvage > _salvageAtEntry) return true;
-                    return _noSpareAtEntry && IsGearPanelOpen != null && IsGearPanelOpen();
-                case 32:
-                    // Tour 3, L3: a piece levelled (the sum
-                    // of all piece levels rose) — or the
-                    // broke fallback: no Salvage for even the
-                    // cheapest level and nothing to scrap, so
-                    // selecting a piece and seeing its price
-                    // completes the beat.
-                    if (_controller.Gear == null) return false;
-                    if (GearLevelsSum() > _gearLevelsAtEntry) return true;
-                    return _gearStuckAtEntry && IsGearPanelOpen != null && IsGearPanelOpen()
-                        && GearPanelHasSelection != null && GearPanelHasSelection();
                 case 33:
                     // Tour 3, L4: the lair enter screen is
                     // open with at least one hero picked.
@@ -1064,14 +1047,6 @@ namespace LunarDominion.UI
                     if (!MapOpen())
                         return "▸ Open the Map again: MENU, then Map.";
                     return "▸ Follow the gold arrow: tap FIND, then BIO, pick a green spring, and send Army 1 to occupy it.";
-                case 31:
-                    return IsGearPanelOpen != null && IsGearPanelOpen()
-                        ? "▸ Tap a spare piece — one nobody's wearing — then SCRAP."
-                        : "▸ Open Heroes, pick an officer, then GEAR — and scrap a spare piece.";
-                case 32:
-                    return IsGearPanelOpen != null && IsGearPanelOpen()
-                        ? "▸ Equip the spare blade if their hands are empty — then tap the worn piece and LEVEL UP."
-                        : "▸ Open Heroes, pick an officer, then GEAR — and level up a worn piece.";
                 case 33:
                     if (IsLairEnterOpen != null && IsLairEnterOpen())
                         return "▸ Pick your team — up to three heroes — from the rail on the left.";
@@ -1391,67 +1366,21 @@ namespace LunarDominion.UI
             if (_controller != null && _controller.State != null)
             {
                 var st = _controller.State;
-                if (step == 31 || step == 32)
+                if (step == 31 && _controller.Gear != null)
                 {
-                    if (step == 31 && _controller.Gear != null)
-                    {
-                        // The lesson's material, guaranteed
-                        // (Patrick 2026-12-07): two practice
-                        // blades — 1-star weapons at +0,
-                        // unworn — granted as the scrap beat
-                        // opens. One is the scrap demo (10
-                        // Salvage), the second is reserve,
-                        // so the scripted scrap and the
-                        // first level-up at step 32 are
-                        // always affordable, whatever the
-                        // player's locker held. Granted
-                        // before the spare scan below, so
-                        // the no-spare fallback never arms
-                        // on this path (it stays as a
-                        // safety net only).
-                        _controller.Gear.AddToInventory(
-                            _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
-                        _controller.Gear.AddToInventory(
-                            _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
-                        _controller.SaveGame();
-                    }
-                    _salvageAtEntry = st.Salvage;
-                    _gearLevelsAtEntry = GearLevelsSum();
-                    bool hasSpare = false;
-                    var inv = _controller.Gear != null ? _controller.Gear.Inventory : null;
-                    if (inv != null)
-                        foreach (var piece in inv)
-                            if (piece != null && piece.EquippedHero == 0) { hasSpare = true; break; }
-                    if (step == 31)
-                    {
-                        _noSpareAtEntry = !hasSpare;
-                        if (!hasSpare)
-                        {
-                            _afterOverride = new[]
-                            {
-                                "Nothing spare? Then your officers are wearing everything you own — a tidy locker. Keep the lesson anyway: when a piece stops serving, scrap it. Don't hoard.",
-                                "Two protections before you get enthusiastic. LOCK a piece and it can't be scrapped — lock the keepers, Commander.",
-                                "And when the locker fills with one-star clutter, SCRAP ALL 1★ clears it in one go. It asks twice — the first tap arms it. Even I don't scrap in bulk by accident."
-                            };
-                            _afterClipOverride = new[] { "s31_x00", null, null };
-                        }
-                    }
-                    else
-                    {
-                        // The cheapest level in the game
-                        // costs 4 Salvage (1-star, +0 to +1).
-                        _gearStuckAtEntry = st.Salvage < 4 && !hasSpare;
-                        if (_gearStuckAtEntry)
-                        {
-                            _afterOverride = new[]
-                            {
-                                "No Salvage yet? No matter — now you know the price. The lair below pays in gear; we'll earn some shortly.",
-                                "Pieces climb to +12, no further. And watch for the milestones: at +4, +8, and +12, one of the piece's smaller strengths grows too.",
-                                "Remember the shape of it: fights drop gear, spares become Salvage, Salvage levels the keepers. Nothing wasted. That's the whole economy of war, Commander."
-                            };
-                            _afterClipOverride = new[] { "s32_x00", "s32_a00", "s32_a01" };
-                        }
-                    }
+                    // The demonstration's prop (Patrick,
+                    // 2026-12-08 rework): one practice
+                    // blade, granted as the scrap lesson
+                    // opens. The tour no longer performs
+                    // the scrap or the level-up — the
+                    // gear panel's arrows show them — so
+                    // the blade is only something for the
+                    // arrows to point at; what the player
+                    // does with it is their own business.
+                    var prop = _controller.Gear.AddToInventory(
+                        _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
+                    _controller.SaveGame();
+                    if (SetGearDemoPiece != null) SetGearDemoPiece(prop.Id);
                 }
                 else if (step == 33)
                 {
@@ -1702,8 +1631,11 @@ namespace LunarDominion.UI
             if (SetHeroesGuidance == null) return;
             int mode = 0;
             if (_shownStep == 9 || _shownStep == 10) mode = 1;
-            // Tour 3's gear beats: 4 cues the gear panel's
-            // SCRAP button, 5 its LEVEL UP button.
+            // Tour 3's gear beats are demonstrations
+            // (2026-12-08 rework): 4 and 5 walk the Heroes
+            // way-in here, and the Heroes screen maps them
+            // to the gear panel's demo modes 7 and 8,
+            // whose arrows follow the current line.
             if (_shownStep == 31) mode = 4;
             if (_shownStep == 32) mode = 5;
             // Step 33 (the way out): 6 cues the panel's
@@ -1736,6 +1668,7 @@ namespace LunarDominion.UI
 
         private void ShowLine()
         {
+            if (SetHeroesGuideLine != null) SetHeroesGuideLine(_lineIndex);
             var def = CurrentStep();
             if (def == null) return;
             var lines = _phase == Phase.After ? AfterLinesOf(def) : LinesOf(def);
@@ -1911,15 +1844,6 @@ namespace LunarDominion.UI
             state.TutorialStep = _shownStep + 1;
             _controller.SaveGame();
             EnterStep(state.TutorialStep);
-        }
-
-        private int GearLevelsSum()
-        {
-            var inv = _controller != null && _controller.Gear != null ? _controller.Gear.Inventory : null;
-            if (inv == null) return 0;
-            int sum = 0;
-            foreach (var piece in inv) if (piece != null) sum += piece.Level;
-            return sum;
         }
 
         // ------------------------------------------------ helpers

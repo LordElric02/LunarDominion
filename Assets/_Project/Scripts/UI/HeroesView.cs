@@ -34,7 +34,6 @@ namespace LunarDominion.UI
         public bool IsShown { get { return _root != null && _root.activeSelf; } }
         public bool IsSkillsOpen => _skillsPanel != null && _skillsPanel.IsOpen;
         public bool IsGearPanelOpen => _gearPanel != null && _gearPanel.IsOpen;
-        public bool GearPanelHasSelection => _gearPanel != null && _gearPanel.HasSelection;
 
         // ---- tour guidance (step 9: the gear equip beat) ----
         // A gold chevron walks the player through it: the
@@ -79,9 +78,33 @@ namespace LunarDominion.UI
                 if (_gearPanel != null)
                 {
                     _gearPanel.TourGuidanceActive = value > 0;
-                    _gearPanel.TourGuideMode = value;
+                    _gearPanel.TourGuideMode = PanelModeFor(value);
                 }
             }
+        }
+
+        // Tour 3 demo feed-through (2026-12-08): the
+        // tour's current line and its granted prop piece,
+        // passed on to the gear panel's demo arrows.
+        private int _guideLineIndex;
+        private int _demoPieceId;
+        public int GuideLineIndex
+        {
+            get { return _guideLineIndex; }
+            set { _guideLineIndex = value; if (_gearPanel != null) _gearPanel.TourGuideLine = value; }
+        }
+        public int DemoPieceId
+        {
+            get { return _demoPieceId; }
+            set { _demoPieceId = value; if (_gearPanel != null) _gearPanel.DemoPieceId = value; }
+        }
+        private static int PanelModeFor(int heroesMode)
+        {
+            // The panel's demonstration modes: 7 walks
+            // the scrap lesson, 8 the level lesson.
+            if (heroesMode == 4) return 7;
+            if (heroesMode == 5) return 8;
+            return heroesMode;
         }
 
         private Button _backBtn;
@@ -428,7 +451,9 @@ namespace LunarDominion.UI
                 if (_selectedDef != null && _gearPanel != null)
                 {
                     _gearPanel.TourGuidanceActive = _tourGuideMode > 0;
-                    _gearPanel.TourGuideMode = _tourGuideMode;
+                    _gearPanel.TourGuideMode = PanelModeFor(_tourGuideMode);
+                    _gearPanel.TourGuideLine = _guideLineIndex;
+                    _gearPanel.DemoPieceId = _demoPieceId;
                     _gearPanel.Open(_selectedDef);
                 }
             });

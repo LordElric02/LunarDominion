@@ -203,6 +203,8 @@ namespace LunarDominion.Bootstrap
             _tutorialView.SetNameEditorLocked = locked => _topBar.SetNameEditorLocked(locked);
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = mode => { if (_heroesView != null) _heroesView.TourGuideMode = mode; };
+            _tutorialView.SetHeroesGuideLine = line => { if (_heroesView != null) _heroesView.GuideLineIndex = line; };
+            _tutorialView.SetGearDemoPiece = id => { if (_heroesView != null) _heroesView.DemoPieceId = id; };
             _tutorialView.SetMapGuidance = mode => { if (_exteriorView != null) _exteriorView.TourGuideMode = mode; };
             _tutorialView.SetMusicDucked = ducked => { if (_music != null) _music.SetDucked(ducked); };
             _tutorialView.SetMapReturnCue = active => { if (_exteriorView != null) _exteriorView.TourReturnCueActive = active; };
@@ -212,7 +214,6 @@ namespace LunarDominion.Bootstrap
             _tutorialView.IsResearchOpen = () => _researchView != null && _researchView.IsShown;
             _tutorialView.IsBaseOpen = () => _baseView != null && _baseView.IsVisible;
             _tutorialView.IsGearPanelOpen = () => _heroesView != null && _heroesView.IsGearPanelOpen;
-            _tutorialView.GearPanelHasSelection = () => _heroesView != null && _heroesView.GearPanelHasSelection;
             _tutorialView.IsLairEnterOpen = () => _lairView != null && _lairView.IsSelectMode;
             _tutorialView.IsLairFighting = () => _lairView != null && _lairView.IsFighting;
             _tutorialView.IsStrategyPageOpened = () => _lairView != null && _lairView.StrategyPageOpened;

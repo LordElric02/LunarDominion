@@ -576,6 +576,7 @@ namespace LunarDominion.UI
                 UnityEngine.Object.Destroy(_listContent.transform.GetChild(i).gameObject);
             int heroId = (int)_hero.Id;
             _firstFreeRowRect = null;
+            _demoRowRect = null;
             var pieces = new List<GearPiece>();
             foreach (var p in Gear.Inventory)
             {
@@ -631,6 +632,7 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
                 if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
+                if (piece.Id == _demoPieceId) _demoRowRect = rt;
                 rt.anchorMin = new Vector2(col == 0 ? 0f : 0.505f, 1f);
                 rt.anchorMax = new Vector2(col == 0 ? 0.495f : 1f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
@@ -834,6 +836,25 @@ namespace LunarDominion.UI
             get { return _tourGuideMode; }
             set { _tourGuideMode = value; UpdateGuideTarget(); }
         }
+        // Tour 3's demonstration walk (2026-12-08
+        // rework): the tour's current line, and the
+        // practice blade it granted as the arrows'
+        // prop. Modes 7 (scrap lesson) and 8 (level
+        // lesson) aim the chevron by line; nothing is
+        // required of the player.
+        private int _tourGuideLine;
+        public int TourGuideLine
+        {
+            get { return _tourGuideLine; }
+            set { _tourGuideLine = value; UpdateGuideTarget(); }
+        }
+        private int _demoPieceId;
+        public int DemoPieceId
+        {
+            get { return _demoPieceId; }
+            set { _demoPieceId = value; UpdateGuideTarget(); }
+        }
+        private RectTransform _demoRowRect;
         private Text _guideChevron;
         private RectTransform _guideAnchor;
         private RectTransform _firstFreeRowRect;
@@ -846,7 +867,9 @@ namespace LunarDominion.UI
             if (TourGuidanceActive && _root != null && _root.activeSelf && _hero != null && Gear != null)
             {
                 var piece = _selectedPieceId > 0 ? Gear.Find(_selectedPieceId) : null;
-                if (TourGuideMode == 6 && _closeBtnRect != null)
+                if (TourGuideMode == 7 || TourGuideMode == 8)
+                    _guideAnchor = DemoGuideTarget(piece);
+                else if (TourGuideMode == 6 && _closeBtnRect != null)
                     _guideAnchor = _closeBtnRect;
                 else if (TourGuideMode == 4 && piece != null && piece.EquippedHero == 0
                     && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
@@ -863,6 +886,35 @@ namespace LunarDominion.UI
             }
             if (_guideChevron != null)
                 _guideChevron.gameObject.SetActive(_guideAnchor != null);
+        }
+
+        // The demonstration's arrow walk: prefer the
+        // prop blade's row; when the player selects
+        // pieces for real along the way, point at the
+        // button the current line is talking about.
+        private RectTransform DemoGuideTarget(GearPiece selected)
+        {
+            var row = _demoRowRect != null ? _demoRowRect : _firstFreeRowRect;
+            if (TourGuideMode == 7)
+            {
+                if (_tourGuideLine == 3 && selected != null && selected.EquippedHero == 0
+                    && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
+                    return _scrapBtn.GetComponent<RectTransform>();
+                if (_tourGuideLine == 4 && selected != null
+                    && _lockBtn != null && _lockBtn.gameObject.activeInHierarchy)
+                    return _lockBtn.GetComponent<RectTransform>();
+                if (_tourGuideLine >= 5 && _scrapAll1 != null)
+                    return _scrapAll1.GetComponent<RectTransform>();
+                return row;
+            }
+            // Mode 8, the level lesson: line 1 points at
+            // LEVEL UP once a piece is selected; the
+            // closing narration (lines 2+) needs no arrow.
+            if (_tourGuideLine == 1 && selected != null
+                && _levelBtn != null && _levelBtn.gameObject.activeInHierarchy)
+                return _levelBtn.GetComponent<RectTransform>();
+            if (_tourGuideLine >= 2) return null;
+            return row;
         }
 
         public void TickGuide()
