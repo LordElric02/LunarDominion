@@ -69,7 +69,7 @@ namespace LunarDominion.UI
 
             _root = UIHelpers.Panel(canvas.gameObject, "SuggestionsRail",
                 new Color(0f, 0f, 0f, 0f),
-                new Vector2(0.008f, 0.115f), new Vector2(0.248f, 0.895f),
+                new Vector2(0.008f, 0.50f), new Vector2(0.228f, 0.875f),
                 Vector2.zero, Vector2.zero);
             _root.GetComponent<Image>().raycastTarget = false;
 
