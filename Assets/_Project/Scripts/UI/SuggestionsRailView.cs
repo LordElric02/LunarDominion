@@ -110,6 +110,7 @@ namespace LunarDominion.UI
                 iconImg.sprite = Sprite.Create(collapseTex,
                     new Rect(0f, 0f, collapseTex.width, collapseTex.height),
                     new Vector2(0.5f, 0.5f));
+                iconImg.preserveAspect = true;
                 iconImg.raycastTarget = false;
                 var irt = iconGo.GetComponent<RectTransform>();
                 irt.anchorMin = new Vector2(0.16f, 0.12f);
