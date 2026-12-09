@@ -154,7 +154,13 @@ namespace LunarDominion.UI
         // so the gear panel's arrows can walk the
         // scrap / level-up demonstration.
         public System.Action<int> SetHeroesGuideLine { get; set; }
-        public System.Action<int> SetGearDemoPiece { get; set; }
+        public System.Action<int, int> SetGearDemoPieces { get; set; }
+        public System.Action RefreshGearPanel { get; set; }
+        // The demonstration's two practice blades:
+        // the first is scrapped by the tour, the
+        // second levelled by it (2026-12-08).
+        private int _demoScrapId;
+        private int _demoKeeperId;
 
         // Wired by Bootstrap to the ExteriorView: step 8
         // turns on its gold guide chevron (FIND → CAMP →
@@ -792,16 +798,16 @@ namespace LunarDominion.UI
                 case 31:
                     // Tour 3, L2 — scrap what doesn't serve
                     // (Tap, TOP layout over the Heroes
-                    // screen). DEMONSTRATION since the
-                    // 2026-12-08 rework (Patrick): the tour
-                    // used to require the scrap itself and
-                    // the beat kept stranding players
-                    // between two identical blades; now the
-                    // gear panel's arrows walk the buttons
-                    // while Mbenga explains, and the player
-                    // just taps through. One practice blade
-                    // is granted at entry (see EnterStep)
-                    // as the arrows' prop.
+                    // screen). SCRIPTED DEMONSTRATION
+                    // (2026-12-08, Patrick's second rework):
+                    // two practice blades are granted at
+                    // entry; the first selects itself in
+                    // the gear panel, and the tap past
+                    // "Watch the blade" scraps it for real
+                    // (see OnAdvance). The player only
+                    // watches — a crowded locker cannot
+                    // hide the demo, because the piece's
+                    // own card is what is on screen.
                     return new StepDef
                     {
                         Kind = StepKind.Tap,
@@ -809,29 +815,31 @@ namespace LunarDominion.UI
                         Lines = new[]
                         {
                             "Heroes menu. Pick an officer — any officer — and open their GEAR.",
-                            "First, a gift from the fabricators: one practice blade, run up for this lesson. It's there in the list.",
+                            "First, a gift from the fabricators: two practice blades, run up for this lesson. Watch what they're really for.",
                             "See the pieces nobody's wearing? Every spare in that list is two things at once: a tool you might use, or Salvage waiting to happen.",
-                            "Salvage is what makes good gear better — and scrapping is the only way it comes. This button — SCRAP — turns a spare into Salvage. A one-star piece gives ten; the rarer the piece, the more it gives.",
-                            "Two protections before you get enthusiastic. LOCK a piece and it can't be scrapped — lock the keepers, Commander.",
-                            "And when the locker fills with one-star clutter, SCRAP ALL 1★ clears it in one go. It asks twice — the first tap arms it. Even I don't scrap in bulk by accident."
+                            "And scrapping is the only way Salvage comes. Watch the blade.",
+                            "There. Ten Salvage, out of a piece that was gathering dust."
                         }
                     };
                 case 32:
                     // Tour 3, L3 — Salvage makes steel
-                    // stronger (Tap, TOP). Demonstration
-                    // like step 31 (2026-12-08 rework): the
-                    // arrows show LEVEL UP on the prop
-                    // blade; no level-up is required and
-                    // no Salvage is spent by the tour.
+                    // stronger (Tap, TOP). The second blade
+                    // selects itself; the tap past "+1.
+                    // Watch" levels it for real with the
+                    // scrap's proceeds. The tour's only
+                    // arrow in either beat waits at the
+                    // LOCK line, over that blade's card.
                     return new StepDef
                     {
                         Kind = StepKind.Tap,
                         Top = true,
                         Lines = new[]
                         {
-                            "Now the other half: spending it. Select any piece — the practice blade will do — and its card shows LEVEL UP.",
-                            "Four Salvage takes a one-star piece to +1. Every level makes its main strength stronger.",
-                            "Pieces climb to +12, no further. And watch for the milestones: at +4, +8, and +12, one of the piece's smaller strengths grows too.",
+                            "Now spend it. The other blade — watch its card.",
+                            "Four Salvage takes a one-star piece to +1. Watch.",
+                            "Every level makes its main strength stronger. Pieces climb to +12, no further — and at +4, +8, and +12, one of its smaller strengths grows too.",
+                            "That blade's a keeper now. So: LOCK. A locked piece can't be scrapped — lock the keepers, Commander, and the clutter can go without fear.",
+                            "And when the locker fills with one-star clutter, SCRAP ALL 1★ clears it in one go. It asks twice — the first tap arms it. Even I don't scrap in bulk by accident.",
                             "Remember the shape of it: fights drop gear, spares become Salvage, Salvage levels the keepers. Nothing wasted. That's the whole economy of war, Commander.",
                             "And you won't want for material: the lair below pays a piece of gear for every victory. That's your mine, Commander — it just fights back."
                         }
@@ -1368,19 +1376,20 @@ namespace LunarDominion.UI
                 var st = _controller.State;
                 if (step == 31 && _controller.Gear != null)
                 {
-                    // The demonstration's prop (Patrick,
-                    // 2026-12-08 rework): one practice
-                    // blade, granted as the scrap lesson
-                    // opens. The tour no longer performs
-                    // the scrap or the level-up — the
-                    // gear panel's arrows show them — so
-                    // the blade is only something for the
-                    // arrows to point at; what the player
-                    // does with it is their own business.
-                    var prop = _controller.Gear.AddToInventory(
+                    // The demonstration's material
+                    // (2026-12-08): two practice blades.
+                    // Both are the tour's own grants, so
+                    // the scripted scrap (10 Salvage) and
+                    // level (4) always land, whatever the
+                    // player's locker holds.
+                    var scrapProp = _controller.Gear.AddToInventory(
                         _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
+                    var keeperProp = _controller.Gear.AddToInventory(
+                        _controller.Gear.GenerateForSlot(GearSlot.Weapon, 1));
+                    _demoScrapId = scrapProp.Id;
+                    _demoKeeperId = keeperProp.Id;
                     _controller.SaveGame();
-                    if (SetGearDemoPiece != null) SetGearDemoPiece(prop.Id);
+                    if (SetGearDemoPieces != null) SetGearDemoPieces(_demoScrapId, _demoKeeperId);
                 }
                 else if (step == 33)
                 {
@@ -1722,6 +1731,10 @@ namespace LunarDominion.UI
             if (def == null) return;
             if (_phase == Phase.Lines)
             {
+                // Tour 3's scripted demonstration: the
+                // tap past a "watch" line performs it.
+                if (_shownStep == 31 && _lineIndex == 3) DemoScrap();
+                else if (_shownStep == 32 && _lineIndex == 1) DemoLevel();
                 _lineIndex++;
                 if (_lineIndex < LinesOf(def).Length) { ShowLine(); return; }
                 if (def.Kind == StepKind.Tap) { NextStep(); return; }
@@ -1813,6 +1826,35 @@ namespace LunarDominion.UI
             _phase = Phase.After;
             _lineIndex = 0;
             ShowLine();
+        }
+
+        // The tour performs the demonstration itself:
+        // both pieces are its own grants, so the scrap
+        // always pays 10 and the level always costs 4.
+        // If the player beat the tour to a piece (used
+        // or scrapped it first), the action finds
+        // nothing to do and the lines still read true.
+        private void DemoScrap()
+        {
+            if (_controller == null || _controller.Gear == null || _demoScrapId <= 0) return;
+            var piece = _controller.Gear.Find(_demoScrapId);
+            if (piece == null || piece.EquippedHero != 0) return;
+            if (_controller.Gear.Scrap(_demoScrapId) >= 0)
+            {
+                _controller.SaveGame();
+                if (RefreshGearPanel != null) RefreshGearPanel();
+            }
+        }
+
+        private void DemoLevel()
+        {
+            if (_controller == null || _controller.Gear == null || _demoKeeperId <= 0) return;
+            if (_controller.Gear.Find(_demoKeeperId) == null) return;
+            if (_controller.Gear.TryLevelUp(_demoKeeperId))
+            {
+                _controller.SaveGame();
+                if (RefreshGearPanel != null) RefreshGearPanel();
+            }
         }
 
         private void NextStep()

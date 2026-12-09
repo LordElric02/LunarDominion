@@ -383,6 +383,7 @@ namespace LunarDominion.UI
             _root.SetActive(true);
             _root.transform.SetAsLastSibling();
             Rebuild();
+            TryAutoSelectDemo();
         }
 
         public void Close()
@@ -576,7 +577,6 @@ namespace LunarDominion.UI
                 UnityEngine.Object.Destroy(_listContent.transform.GetChild(i).gameObject);
             int heroId = (int)_hero.Id;
             _firstFreeRowRect = null;
-            _demoRowRect = null;
             var pieces = new List<GearPiece>();
             foreach (var p in Gear.Inventory)
             {
@@ -632,7 +632,6 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
                 if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
-                if (piece.Id == _demoPieceId) _demoRowRect = rt;
                 rt.anchorMin = new Vector2(col == 0 ? 0f : 0.505f, 1f);
                 rt.anchorMax = new Vector2(col == 0 ? 0.495f : 1f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
@@ -834,7 +833,7 @@ namespace LunarDominion.UI
         public int TourGuideMode
         {
             get { return _tourGuideMode; }
-            set { _tourGuideMode = value; UpdateGuideTarget(); }
+            set { _tourGuideMode = value; UpdateGuideTarget(); TryAutoSelectDemo(); }
         }
         // Tour 3's demonstration walk (2026-12-08
         // rework): the tour's current line, and the
@@ -848,13 +847,18 @@ namespace LunarDominion.UI
             get { return _tourGuideLine; }
             set { _tourGuideLine = value; UpdateGuideTarget(); }
         }
-        private int _demoPieceId;
-        public int DemoPieceId
+        private int _demoScrapId;
+        public int DemoScrapId
         {
-            get { return _demoPieceId; }
-            set { _demoPieceId = value; UpdateGuideTarget(); }
+            get { return _demoScrapId; }
+            set { _demoScrapId = value; }
         }
-        private RectTransform _demoRowRect;
+        private int _demoKeeperId;
+        public int DemoKeeperId
+        {
+            get { return _demoKeeperId; }
+            set { _demoKeeperId = value; }
+        }
         private Text _guideChevron;
         private RectTransform _guideAnchor;
         private RectTransform _firstFreeRowRect;
@@ -888,33 +892,50 @@ namespace LunarDominion.UI
                 _guideChevron.gameObject.SetActive(_guideAnchor != null);
         }
 
-        // The demonstration's arrow walk: prefer the
-        // prop blade's row; when the player selects
-        // pieces for real along the way, point at the
-        // button the current line is talking about.
+        // The demonstration's only arrow (Patrick
+        // 2026-12-08): LOCK, on the keeper blade's
+        // card, while Mbenga explains it. The scrap
+        // and the level-up are performed by the tour
+        // itself and need no pointing — and a crowded
+        // locker cannot hide a card that selects
+        // itself.
         private RectTransform DemoGuideTarget(GearPiece selected)
         {
-            var row = _demoRowRect != null ? _demoRowRect : _firstFreeRowRect;
-            if (TourGuideMode == 7)
-            {
-                if (_tourGuideLine == 3 && selected != null && selected.EquippedHero == 0
-                    && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
-                    return _scrapBtn.GetComponent<RectTransform>();
-                if (_tourGuideLine == 4 && selected != null
-                    && _lockBtn != null && _lockBtn.gameObject.activeInHierarchy)
-                    return _lockBtn.GetComponent<RectTransform>();
-                if (_tourGuideLine >= 5 && _scrapAll1 != null)
-                    return _scrapAll1.GetComponent<RectTransform>();
-                return row;
-            }
-            // Mode 8, the level lesson: line 1 points at
-            // LEVEL UP once a piece is selected; the
-            // closing narration (lines 2+) needs no arrow.
-            if (_tourGuideLine == 1 && selected != null
-                && _levelBtn != null && _levelBtn.gameObject.activeInHierarchy)
-                return _levelBtn.GetComponent<RectTransform>();
-            if (_tourGuideLine >= 2) return null;
-            return row;
+            if (TourGuideMode == 8 && _tourGuideLine == 3 && selected != null
+                && _lockBtn != null && _lockBtn.gameObject.activeInHierarchy)
+                return _lockBtn.GetComponent<RectTransform>();
+            return null;
+        }
+
+        // Select a piece from outside (the tour's
+        // scripted demonstration).
+        public void SelectPiece(int id)
+        {
+            if (id <= 0 || Gear == null || Gear.Find(id) == null) return;
+            if (_selectedPieceId == id) return;
+            _selectedPieceId = id;
+            _scrapArmStar = 0;
+            Rebuild();
+        }
+
+        // In the demo modes, the current demo piece
+        // selects itself when the panel opens or the
+        // beat changes under an open panel.
+        private void TryAutoSelectDemo()
+        {
+            if (_root == null || !_root.activeSelf) return;
+            if (TourGuideMode == 7) SelectPiece(_demoScrapId);
+            else if (TourGuideMode == 8) SelectPiece(_demoKeeperId);
+        }
+
+        // The tour changed the gear state behind the
+        // panel's back (the scripted scrap / level):
+        // redraw, dropping a selection that went away.
+        public void RefreshExternal()
+        {
+            if (_selectedPieceId > 0 && (Gear == null || Gear.Find(_selectedPieceId) == null))
+                _selectedPieceId = 0;
+            if (_root != null && _root.activeSelf) Rebuild();
         }
 
         public void TickGuide()

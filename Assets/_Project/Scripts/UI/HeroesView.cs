@@ -87,16 +87,29 @@ namespace LunarDominion.UI
         // tour's current line and its granted prop piece,
         // passed on to the gear panel's demo arrows.
         private int _guideLineIndex;
-        private int _demoPieceId;
+        private int _demoScrapId;
+        private int _demoKeeperId;
         public int GuideLineIndex
         {
             get { return _guideLineIndex; }
             set { _guideLineIndex = value; if (_gearPanel != null) _gearPanel.TourGuideLine = value; }
         }
-        public int DemoPieceId
+        public int DemoScrapId
         {
-            get { return _demoPieceId; }
-            set { _demoPieceId = value; if (_gearPanel != null) _gearPanel.DemoPieceId = value; }
+            get { return _demoScrapId; }
+            set { _demoScrapId = value; if (_gearPanel != null) _gearPanel.DemoScrapId = value; }
+        }
+        public int DemoKeeperId
+        {
+            get { return _demoKeeperId; }
+            set { _demoKeeperId = value; if (_gearPanel != null) _gearPanel.DemoKeeperId = value; }
+        }
+        // The tour changed gear state behind the
+        // panel's back (the scripted scrap / level):
+        // have the panel redraw.
+        public void RefreshGearPanel()
+        {
+            if (_gearPanel != null) _gearPanel.RefreshExternal();
         }
         private static int PanelModeFor(int heroesMode)
         {
@@ -453,7 +466,8 @@ namespace LunarDominion.UI
                     _gearPanel.TourGuidanceActive = _tourGuideMode > 0;
                     _gearPanel.TourGuideMode = PanelModeFor(_tourGuideMode);
                     _gearPanel.TourGuideLine = _guideLineIndex;
-                    _gearPanel.DemoPieceId = _demoPieceId;
+                    _gearPanel.DemoScrapId = _demoScrapId;
+                    _gearPanel.DemoKeeperId = _demoKeeperId;
                     _gearPanel.Open(_selectedDef);
                 }
             });

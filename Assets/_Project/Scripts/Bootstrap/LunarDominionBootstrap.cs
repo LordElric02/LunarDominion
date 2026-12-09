@@ -204,7 +204,8 @@ namespace LunarDominion.Bootstrap
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = mode => { if (_heroesView != null) _heroesView.TourGuideMode = mode; };
             _tutorialView.SetHeroesGuideLine = line => { if (_heroesView != null) _heroesView.GuideLineIndex = line; };
-            _tutorialView.SetGearDemoPiece = id => { if (_heroesView != null) _heroesView.DemoPieceId = id; };
+            _tutorialView.SetGearDemoPieces = (scrapId, keeperId) => { if (_heroesView != null) { _heroesView.DemoScrapId = scrapId; _heroesView.DemoKeeperId = keeperId; } };
+            _tutorialView.RefreshGearPanel = () => { if (_heroesView != null) _heroesView.RefreshGearPanel(); };
             _tutorialView.SetMapGuidance = mode => { if (_exteriorView != null) _exteriorView.TourGuideMode = mode; };
             _tutorialView.SetMusicDucked = ducked => { if (_music != null) _music.SetDucked(ducked); };
             _tutorialView.SetMapReturnCue = active => { if (_exteriorView != null) _exteriorView.TourReturnCueActive = active; };
