@@ -716,6 +716,17 @@ namespace LunarDominion.Boss
                     // A fresh turn ends this hero's Defend.
                     hero.Defending = false;
                     Busy = false;
+                    // The player always gives orders from the
+                    // home framing (Patrick 2026-12-09, phone
+                    // and PC: a boss-side shot — the drone
+                    // launch's BossCharge at the Phase-2 cross
+                    // is the repeat offender — could still be
+                    // holding when the order phase opened,
+                    // parking the camera on the boss with the
+                    // heroes behind it). Snap home on every
+                    // input opening; a return already in flight
+                    // makes this a no-op.
+                    if (Director != null) Director.SnapHome();
                     OnChanged?.Invoke();
                     return;
                 }
@@ -787,6 +798,7 @@ namespace LunarDominion.Boss
                 _pendingAttack = true;
                 _pendingSkillSlot = -1;
                 AwaitingTarget = true;
+                if (Director != null) Director.SnapHome();
                 OnChanged?.Invoke();
             }
             else
@@ -821,6 +833,7 @@ namespace LunarDominion.Boss
                 _pendingAttack = false;
                 _pendingSkillSlot = slot;
                 AwaitingTarget = true;
+                if (Director != null) Director.SnapHome();
                 OnChanged?.Invoke();
             }
             else
