@@ -42,6 +42,7 @@ namespace LunarDominion.Bootstrap
         private BuildingPanelView _buildingPanel;
         private HeroesView _heroesView;
         private BottomNavView _bottomNav;
+        private SuggestionsRailView _suggestionsRail;
         private ResearchView _researchView;
         private LeaderboardsView _leaderboardsView;
         private DevHUDView _devHud;
@@ -183,6 +184,38 @@ namespace LunarDominion.Bootstrap
             _bottomNav = new GameObject("BottomNavView").AddComponent<BottomNavView>();
             _bottomNav.Build(canvas);
             _bottomNav.OnTabSelected += OnTabSelected;
+
+            // Suggestions rail (2026-12-09, Patrick): scored
+            // action cards on the left edge of the Base and Map
+            // screens. The gates are explicit: never while any
+            // tour is running (his call), never in the lair, the
+            // intro, or over the Inbox. Army-out reads go through
+            // the field lambda so a DEV-reset service rebuild
+            // stays wired, like the recall hooks above.
+            _suggestionsRail = new GameObject("SuggestionsRailView").AddComponent<SuggestionsRailView>();
+            _suggestionsRail.Build(canvas, _controller);
+            _suggestionsRail.IsArmyOut = army => _excursions != null && _excursions.IsArmyOut(army);
+            _suggestionsRail.GoToTab = tab => OnTabSelected(tab);
+            _suggestionsRail.OpenBuilding = id =>
+            {
+                OnTabSelected(NavTab.Base);
+                var def = _controller.BuildingDefinitions.Find(d => d.Id == id);
+                if (def != null) OnBuildingSelected(def);
+            };
+            _suggestionsRail.CanShow = () =>
+            {
+                var st = _controller.State;
+                if (st == null || _lairOpen) return false;
+                if (_inboxView != null && _inboxView.IsShowing) return false;
+                bool onBaseOrMap = (_baseView != null && _baseView.IsVisible)
+                    || (_exteriorView != null && _exteriorView.IsVisible);
+                if (!onBaseOrMap) return false;
+                if (st.IntroState == 0) return false;
+                bool tourRunning = (st.TutorialStep >= 0 && st.TutorialStep != 99)
+                    || (st.ResearchTourStep >= 20 && st.ResearchTourStep != 99)
+                    || (st.LairTourStep >= 30 && st.LairTourStep != 99);
+                return !tourRunning;
+            };
 
             _devHud = new GameObject("DevHUDView").AddComponent<DevHUDView>();
             _devHud.Build(canvas, _controller);

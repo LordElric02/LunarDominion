@@ -1,0 +1,576 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LunarDominion.Core;
+using LunarDominion.Gear;
+using LunarDominion.Research;
+using LunarDominion.Units;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LunarDominion.UI
+{
+    /// <summary>Suggestions rail (Patrick 2026-12-09): a slim
+    /// stack of action cards docked on the LEFT edge of the Base
+    /// and Map screens — the right edge belongs to the march
+    /// tracker. Every second it scores each candidate suggestion
+    /// from the live game state and shows the best three; the
+    /// order is dynamic (Patrick: the same items must not sit in
+    /// the same positions), because each score is computed from
+    /// current numbers — energy at 99% outranks an army that just
+    /// got home, a fat Salvage bank outranks a quiet Lab.
+    /// The top card wears the gold edge. Tapping a card navigates;
+    /// the ✕ dismisses that suggestion until its facts change
+    /// materially. The header chevron folds the rail to an edge
+    /// tab with a count badge; it starts expanded.
+    /// Visibility is Bootstrap's call (CanShow): Base or Map only,
+    /// never while a tour is running (Patrick 2026-12-09), never
+    /// in the lair, the intro, or over the Inbox.</summary>
+    public class SuggestionsRailView : MonoBehaviour
+    {
+        private sealed class Suggestion
+        {
+            public string RuleId;
+            public float Score;
+            public string Plate;
+            public string Title;
+            public string Detail;
+            public string FactsKey;
+            public Action OnTap;
+        }
+
+        private GameController _controller;
+        private GameObject _root;
+        private GameObject _tabRoot;
+        private Text _badgeText;
+        private readonly GameObject[] _cards = new GameObject[3];
+        private readonly Text[] _cardPlates = new Text[3];
+        private readonly Text[] _cardTitles = new Text[3];
+        private readonly Text[] _cardDetails = new Text[3];
+        private readonly GameObject[] _cardStrips = new GameObject[3];
+        private readonly Suggestion[] _shown = new Suggestion[3];
+        private readonly Dictionary<string, string> _dismissed =
+            new Dictionary<string, string>();
+        private bool _expanded = true;
+        private bool _evaluated;
+        private float _timer;
+        private int _liveCount;
+        private string _signature = "";
+
+        public Func<bool> CanShow;
+        public Func<int, bool> IsArmyOut;
+        public Action<NavTab> GoToTab;
+        public Action<BuildingId> OpenBuilding;
+
+        public void Build(Canvas canvas, GameController controller)
+        {
+            _controller = controller;
+            var cardColor = new Color(0.05f, 0.09f, 0.17f, 0.96f);
+
+            _root = UIHelpers.Panel(canvas.gameObject, "SuggestionsRail",
+                new Color(0f, 0f, 0f, 0f),
+                new Vector2(0.008f, 0.115f), new Vector2(0.248f, 0.895f),
+                Vector2.zero, Vector2.zero);
+            _root.GetComponent<Image>().raycastTarget = false;
+
+            var head = UIHelpers.LabelInRect(_root, "RailHead",
+                "<b>SUGGESTED</b>", 13, UIHelpers.Hex("#FFD166"),
+                new Rect(0.01f, 0.945f, 0.78f, 1f), TextAnchor.MiddleLeft);
+            head.raycastTarget = false;
+            var collapse = UIHelpers.Button(_root, "RailCollapse", "‹", 17,
+                UIHelpers.Hex("#1A3450"), Color.white);
+            var crt = collapse.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.84f, 0.94f);
+            crt.anchorMax = new Vector2(1f, 1f);
+            crt.offsetMin = Vector2.zero;
+            crt.offsetMax = Vector2.zero;
+            collapse.onClick.AddListener(() => { _expanded = false; ApplyVisibility(); });
+
+            for (int i = 0; i < 3; i++)
+            {
+                float top = 0.935f - i * 0.315f;
+                float bottom = top - 0.295f;
+                var card = UIHelpers.Panel(_root, "SuggestCard" + i, cardColor,
+                    new Vector2(0f, bottom), new Vector2(1f, top),
+                    Vector2.zero, Vector2.zero);
+                _cards[i] = card;
+
+                var strip = UIHelpers.Panel(card, "TopStrip",
+                    UIHelpers.Hex("#FFD166"),
+                    new Vector2(0f, 0f), new Vector2(0.016f, 1f),
+                    Vector2.zero, Vector2.zero);
+                strip.GetComponent<Image>().raycastTarget = false;
+                _cardStrips[i] = strip;
+
+                var plate = UIHelpers.Panel(card, "Plate",
+                    UIHelpers.Hex("#12283F"),
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(8f, -19f), new Vector2(46f, 19f));
+                plate.GetComponent<Image>().raycastTarget = false;
+                var plateText = UIHelpers.LabelInRect(plate, "PlateText", "", 13,
+                    UIHelpers.Hex("#7FD4FF"), new Rect(0f, 0f, 1f, 1f),
+                    TextAnchor.MiddleCenter);
+                plateText.raycastTarget = false;
+                _cardPlates[i] = plateText;
+
+                var title = UIHelpers.LabelInRect(card, "Title", "", 15,
+                    Color.white, new Rect(0.21f, 0.50f, 0.90f, 0.97f),
+                    TextAnchor.UpperLeft);
+                title.raycastTarget = false;
+                _cardTitles[i] = title;
+                var detail = UIHelpers.LabelInRect(card, "Detail", "", 12,
+                    UIHelpers.Hex("#9DB8D9"), new Rect(0.21f, 0.05f, 0.90f, 0.52f),
+                    TextAnchor.UpperLeft);
+                detail.raycastTarget = false;
+                _cardDetails[i] = detail;
+                var go = UIHelpers.LabelInRect(card, "Go", "›", 20,
+                    UIHelpers.Hex("#FFD166"), new Rect(0.905f, 0.22f, 0.99f, 0.72f),
+                    TextAnchor.MiddleCenter);
+                go.raycastTarget = false;
+
+                int idx = i;
+                var tap = UIHelpers.Button(card, "Tap", "", 1,
+                    new Color(0f, 0f, 0f, 0f), Color.white);
+                var trt = tap.GetComponent<RectTransform>();
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = Vector2.zero;
+                trt.offsetMax = Vector2.zero;
+                tap.onClick.AddListener(() =>
+                {
+                    var s = _shown[idx];
+                    if (s != null && s.OnTap != null) s.OnTap();
+                });
+                var dismiss = UIHelpers.Button(card, "Dismiss", "✕", 11,
+                    new Color(0.07f, 0.11f, 0.20f, 1f), UIHelpers.Hex("#5F7899"));
+                var drt = dismiss.GetComponent<RectTransform>();
+                drt.anchorMin = new Vector2(0.90f, 0.70f);
+                drt.anchorMax = new Vector2(0.995f, 0.99f);
+                drt.offsetMin = Vector2.zero;
+                drt.offsetMax = Vector2.zero;
+                dismiss.onClick.AddListener(() =>
+                {
+                    var s = _shown[idx];
+                    if (s != null)
+                    {
+                        _dismissed[s.RuleId] = s.FactsKey;
+                        Evaluate();
+                        ApplyVisibility();
+                    }
+                });
+            }
+
+            var tab = UIHelpers.Button(canvas.gameObject, "SuggestionsTab", "»", 20,
+                cardColor, UIHelpers.Hex("#FFD166"));
+            _tabRoot = tab.gameObject;
+            var tabRt = tab.GetComponent<RectTransform>();
+            tabRt.anchorMin = new Vector2(0f, 0.40f);
+            tabRt.anchorMax = new Vector2(0f, 0.60f);
+            tabRt.offsetMin = Vector2.zero;
+            tabRt.offsetMax = new Vector2(34f, 0f);
+            tab.onClick.AddListener(() => { _expanded = true; ApplyVisibility(); });
+            var badge = UIHelpers.Panel(_tabRoot, "Badge",
+                new Color(0.85f, 0.25f, 0.22f, 1f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-17f, -17f), new Vector2(1f, 1f));
+            badge.GetComponent<Image>().raycastTarget = false;
+            _badgeText = UIHelpers.LabelInRect(badge, "BadgeText", "", 11,
+                Color.white, new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _badgeText.raycastTarget = false;
+
+            _root.SetActive(false);
+            _tabRoot.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (_root == null) return;
+            bool show = CanShow != null && CanShow();
+            if (!show)
+            {
+                if (_root.activeSelf) _root.SetActive(false);
+                if (_tabRoot.activeSelf) _tabRoot.SetActive(false);
+                return;
+            }
+            _timer += Time.deltaTime;
+            if (!_evaluated || _timer >= 1f)
+            {
+                _timer = 0f;
+                Evaluate();
+            }
+            ApplyVisibility();
+        }
+
+        private void ApplyVisibility()
+        {
+            bool any = _liveCount > 0;
+            bool rootOn = any && _expanded;
+            bool tabOn = any && !_expanded;
+            if (_root.activeSelf != rootOn) _root.SetActive(rootOn);
+            if (_tabRoot.activeSelf != tabOn) _tabRoot.SetActive(tabOn);
+        }
+
+        private void Evaluate()
+        {
+            _evaluated = true;
+            for (int i = 0; i < 3; i++) _shown[i] = null;
+            _liveCount = 0;
+            var state = _controller != null ? _controller.State : null;
+            if (state == null) { _signature = ""; return; }
+
+            var all = new List<Suggestion>();
+            AddInjured(all, state);
+            AddIdleArmy(all, state);
+            AddEnergy(all, state);
+            AddLair(all, state);
+            AddLab(all, state);
+            AddHero(all, state);
+            AddGear(all, state);
+            AddNexus(all, state);
+            AddFirstBuild(all, state);
+            AddRecruitHeadroom(all, state);
+            AddLowestStock(all, state, all.Exists(s => s.RuleId == "idle"));
+
+            var live = new List<Suggestion>();
+            foreach (var s in all)
+            {
+                string seen;
+                if (_dismissed.TryGetValue(s.RuleId, out seen) && seen == s.FactsKey)
+                    continue;
+                live.Add(s);
+            }
+            var ordered = live.OrderByDescending(s => s.Score).ToList();
+            _liveCount = ordered.Count;
+
+            var sig = new System.Text.StringBuilder();
+            for (int i = 0; i < ordered.Count && i < 3; i++)
+            {
+                var s = ordered[i];
+                _shown[i] = s;
+                sig.Append(s.RuleId).Append('|').Append(s.Title)
+                   .Append('|').Append(s.Detail).Append(';');
+            }
+            if (_badgeText != null) _badgeText.text = _liveCount.ToString();
+            if (sig.ToString() == _signature) return;
+            _signature = sig.ToString();
+            for (int i = 0; i < 3; i++)
+            {
+                var s = _shown[i];
+                _cards[i].SetActive(s != null);
+                if (s == null) continue;
+                _cardPlates[i].text = s.Plate;
+                _cardTitles[i].text = "<b>" + s.Title + "</b>";
+                _cardDetails[i].text = s.Detail;
+                _cardStrips[i].SetActive(i == 0);
+            }
+        }
+
+        private static string CostText(ResourceCost c)
+        {
+            var parts = new List<string>();
+            if (c.Biomass > 0) parts.Add($"{c.Biomass:N0} Biomass");
+            if (c.Alloy > 0) parts.Add($"{c.Alloy:N0} Alloy");
+            if (c.Helium3 > 0) parts.Add($"{c.Helium3:N0} Helium-3");
+            return string.Join(" · ", parts);
+        }
+
+        private void AddInjured(List<Suggestion> all, GameState state)
+        {
+            int n = state.Injured != null ? state.Injured.Count : 0;
+            if (n < 5 || _controller.Hospital == null) return;
+            var total = ResourceCost.Zero;
+            foreach (var unit in state.Injured)
+            {
+                var c = _controller.Hospital.HealCost(unit);
+                total = new ResourceCost(total.Biomass + c.Biomass,
+                    total.Alloy + c.Alloy, total.Helium3 + c.Helium3);
+            }
+            if (!_controller.Economy.CanAfford(total)) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "injured",
+                Score = 45f + Math.Min(30f, n * 1.5f),
+                Plate = "+",
+                Title = $"{n} troops are injured",
+                Detail = $"Healing is instant at the Hospital — {CostText(total)}.",
+                FactsKey = "inj" + (n / 5),
+                OnTap = () => { if (OpenBuilding != null) OpenBuilding(BuildingId.Hospital); }
+            });
+        }
+
+        private void AddIdleArmy(List<Suggestion> all, GameState state)
+        {
+            if (IsArmyOut == null) return;
+            for (int slot = 0; slot < GameState.MaxArmies; slot++)
+            {
+                if (!state.ArmyUnlocked(slot) || IsArmyOut(slot)) continue;
+                var roster = state.GetRoster(slot);
+                if (roster == null || roster.Count == 0) continue;
+                int s = slot;
+                all.Add(new Suggestion
+                {
+                    RuleId = "idle",
+                    Score = 58f,
+                    Plate = "A" + (s + 1),
+                    Title = $"Army {s + 1} is idle",
+                    Detail = "Send it to a camp or a node — idle troops earn nothing.",
+                    FactsKey = "idle" + s,
+                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                });
+                return;
+            }
+        }
+
+        private void AddEnergy(List<Suggestion> all, GameState state)
+        {
+            int cap = _controller.Balance != null
+                ? _controller.Balance.MaxEnergyFor(state.NexusLevel) : 0;
+            if (cap <= 0 || state.Energy < cap * 0.9f) return;
+            float pct = state.Energy / (float)cap;
+            all.Add(new Suggestion
+            {
+                RuleId = "energy",
+                Score = Math.Min(82f, 50f + (pct - 0.9f) * 300f),
+                Plate = "EN",
+                Title = "Energy nearly full",
+                Detail = $"{state.Energy:N0} / {cap:N0} — spend it before the midnight refill.",
+                FactsKey = "en" + (int)(pct * 20f),
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+            });
+        }
+
+        private void AddLair(List<Suggestion> all, GameState state)
+        {
+            if (state.NexusLevel < 10 || state.Heroes == null) return;
+            if (state.BossLevelDefeated <= 0)
+            {
+                if (state.Heroes.Count < 3) return;
+                all.Add(new Suggestion
+                {
+                    RuleId = "lairfirst",
+                    Score = 72f,
+                    Plate = "L1",
+                    Title = "Ready for Morbius 3",
+                    Detail = "Three heroes stand ready. Stage 1 costs 50 energy — a win pays a gear piece.",
+                    FactsKey = "lairfirst",
+                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                });
+                return;
+            }
+            int stage = Math.Min(state.BossLevelDefeated, 15);
+            int cost = 50 + 15 * (stage - 1);
+            if (state.TotalEnergy < cost) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "lairfarm",
+                Score = 46f + stage * 1.5f,
+                Plate = "L" + stage,
+                Title = $"Farm Morbius 3 — stage {stage}",
+                Detail = $"Beaten before. Every win pays a gear piece, and 30% of the {cost} energy comes back.",
+                FactsKey = "lairfarm" + stage,
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+            });
+        }
+
+        private void AddLab(List<Suggestion> all, GameState state)
+        {
+            var research = _controller.Research;
+            if (research == null || research.IsResearching) return;
+            if (state.GetLevel(BuildingId.ResearchLab) < 1) return;
+            if (_controller.ResearchDefinitions == null) return;
+            ResearchDefinition best = null;
+            ResourceCost bestCost = ResourceCost.Zero;
+            bool bestInProgress = false;
+            foreach (var def in _controller.ResearchDefinitions)
+            {
+                if (def == null) continue;
+                ResourceCost cost; string reason;
+                if (research.CheckResearch(def, out cost, out reason)
+                    != ResearchStatus.CanResearch) continue;
+                bool inProgress = research.GetLevel(def.Id) > 0;
+                if (best == null || (inProgress && !bestInProgress))
+                {
+                    best = def; bestCost = cost; bestInProgress = inProgress;
+                }
+            }
+            if (best == null) return;
+            int target = research.GetLevel(best.Id) + 1;
+            int timer = ResearchService.TimerMinutesForLevel(target);
+            string detail = bestCost.Biomass == 0 && bestCost.Alloy == 0 && bestCost.Helium3 == 0
+                ? $"{best.DisplayName} {target} is free — your first research. {timer} min."
+                : $"{best.DisplayName} {target} — {CostText(bestCost)}, {timer} min.";
+            all.Add(new Suggestion
+            {
+                RuleId = "lab",
+                Score = bestInProgress ? 62f : 50f,
+                Plate = "LAB",
+                Title = "The Lab is idle",
+                Detail = detail,
+                FactsKey = "lab" + (int)best.Id + ":" + target,
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Research); }
+            });
+        }
+
+        private void AddHero(List<Suggestion> all, GameState state)
+        {
+            if (_controller.Recruitment == null || _controller.UnitDefinitions == null) return;
+            foreach (var def in _controller.UnitDefinitions)
+            {
+                if (def == null || !def.IsHero) continue;
+                ResourceCost cost; string reason;
+                if (_controller.Recruitment.CheckRecruit(def, out cost, out reason)
+                    != RecruitStatus.CanRecruit) continue;
+                all.Add(new Suggestion
+                {
+                    RuleId = "hero",
+                    Score = 66f,
+                    Plate = "★",
+                    Title = $"Recruit {ShortHeroName(def.Id)}",
+                    Detail = $"{def.DisplayName} — {CostText(cost)}.",
+                    FactsKey = "hero" + (int)def.Id,
+                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Heroes); }
+                });
+                return;
+            }
+        }
+
+        private void AddGear(List<Suggestion> all, GameState state)
+        {
+            if (state.Salvage < 40 || state.GearInventory == null) return;
+            GearPiece best = null;
+            foreach (var piece in state.GearInventory)
+            {
+                if (piece == null || piece.EquippedHero == 0 || piece.Level >= 4) continue;
+                if (best == null || piece.Level < best.Level) best = piece;
+            }
+            if (best == null) return;
+            int cost = GearService.LevelUpCost(best);
+            if (state.Salvage < cost) return;
+            string hero = ShortHeroName((UnitId)best.EquippedHero);
+            string slot = ((GearSlot)best.Slot).ToString();
+            all.Add(new Suggestion
+            {
+                RuleId = "gear",
+                Score = 34f + Math.Min(26f, state.Salvage / 10f),
+                Plate = "GR",
+                Title = $"Level {hero}'s {slot}",
+                Detail = $"From +{best.Level} to +{best.Level + 1} costs {cost} Salvage — {state.Salvage:N0} banked.",
+                FactsKey = "gear" + best.Id + ":" + best.Level,
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Heroes); }
+            });
+        }
+
+        private void AddNexus(List<Suggestion> all, GameState state)
+        {
+            if (state.NexusLevel >= 30 || _controller.BuildingDefinitions == null) return;
+            var nexus = _controller.BuildingDefinitions.Find(d => d.IsCommandNexus);
+            if (nexus == null) return;
+            var cost = _controller.Economy.UpgradeCost(nexus, state.NexusLevel + 1);
+            if (cost.Biomass <= 0 || cost.Alloy <= 0) return;
+            float ratioB = state.Biomass / (float)cost.Biomass;
+            float ratioA = state.Alloy / (float)cost.Alloy;
+            float minRatio = Math.Min(ratioB, ratioA);
+            if (minRatio < 1.25f) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "nexus",
+                Score = 40f + Math.Min(24f, (minRatio - 1.25f) * 32f),
+                Plate = "NX",
+                Title = $"Nexus {state.NexusLevel + 1} is affordable",
+                Detail = $"{CostText(cost)} — with a surplus left over.",
+                FactsKey = "nx" + state.NexusLevel,
+                OnTap = () => { if (OpenBuilding != null) OpenBuilding(BuildingId.CommandNexus); }
+            });
+        }
+
+        private void AddFirstBuild(List<Suggestion> all, GameState state)
+        {
+            if (_controller.BuildingDefinitions == null) return;
+            foreach (var def in _controller.BuildingDefinitions)
+            {
+                if (def == null || def.IsCommandNexus) continue;
+                if (def.UnlockNexusLevel > state.NexusLevel) continue;
+                if (state.GetLevel(def.Id) > 0) continue;
+                var cost = _controller.Economy.UpgradeCost(def, 1);
+                if (!_controller.Economy.CanAfford(cost)) continue;
+                var d = def;
+                all.Add(new Suggestion
+                {
+                    RuleId = "build",
+                    Score = 60f,
+                    Plate = "BLD",
+                    Title = $"Build the {d.DisplayName}",
+                    Detail = $"Unlocked at Nexus {d.UnlockNexusLevel} — {CostText(cost)}.",
+                    FactsKey = "bld" + (int)d.Id,
+                    OnTap = () => { if (OpenBuilding != null) OpenBuilding(d.Id); }
+                });
+                return;
+            }
+        }
+
+        private void AddRecruitHeadroom(List<Suggestion> all, GameState state)
+        {
+            if (state.NexusLevel >= 10) return;
+            if (state.Biomass < 40 && state.Alloy < 60) return;
+            int cap = state.ArmySlotCap;
+            for (int slot = 0; slot < GameState.MaxArmies; slot++)
+            {
+                if (!state.ArmyUnlocked(slot)) continue;
+                var roster = state.GetRoster(slot);
+                int count = roster != null ? roster.Count : 0;
+                if (count >= cap / 2) continue;
+                int s = slot;
+                all.Add(new Suggestion
+                {
+                    RuleId = "recruit",
+                    Score = 38f,
+                    Plate = "RC",
+                    Title = $"Army {s + 1} is under strength",
+                    Detail = $"{count} of {cap} slots filled. Recruits wait in the Army tab.",
+                    FactsKey = "rc" + s + ":" + (count / 4),
+                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Army); }
+                });
+                return;
+            }
+        }
+
+        private void AddLowestStock(List<Suggestion> all, GameState state, bool idleArmyShown)
+        {
+            if (idleArmyShown) return;
+            int cap = _controller.Economy.StorageCap;
+            if (cap <= 0) return;
+            string[] names = { "Biomass", "Alloy", "Helium-3" };
+            int[] stocks = { state.Biomass, state.Alloy, state.Helium3 };
+            int worst = -1;
+            float worstRatio = 0.15f;
+            for (int i = 0; i < 3; i++)
+            {
+                float ratio = stocks[i] / (float)cap;
+                if (ratio < worstRatio) { worstRatio = ratio; worst = i; }
+            }
+            if (worst < 0) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "stock",
+                Score = 30f + (0.15f - worstRatio) / 0.15f * 22f,
+                Plate = "RS",
+                Title = $"{names[worst]} is running low",
+                Detail = $"{stocks[worst]:N0} of {cap:N0} stored. Farm a node from the Map.",
+                FactsKey = "rs" + worst + ":" + (int)(worstRatio * 50f),
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+            });
+        }
+
+        private static string ShortHeroName(UnitId id)
+        {
+            switch (id)
+            {
+                case UnitId.HeroReyes: return "Reyes";
+                case UnitId.HeroVega: return "Vega";
+                case UnitId.HeroOkafor: return "Okafor";
+                case UnitId.HeroWard: return "Ward";
+                default: return "Hero";
+            }
+        }
+    }
+}
