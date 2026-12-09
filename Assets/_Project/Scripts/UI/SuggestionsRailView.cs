@@ -236,6 +236,7 @@ namespace LunarDominion.UI
             AddLair(all, state);
             AddLab(all, state);
             AddHero(all, state);
+            AddMilestoneUpgrade(all, state);
             AddGear(all, state);
             AddNexus(all, state);
             AddFirstBuild(all, state);
@@ -454,6 +455,113 @@ namespace LunarDominion.UI
                     OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Heroes); }
                 });
                 return;
+            }
+        }
+
+        // Milestone upgrades (Patrick 2026-12-09): not every
+        // affordable upgrade — only the ones that unlock
+        // something. One card: the best milestone available.
+        private void AddMilestoneUpgrade(List<Suggestion> all, GameState state)
+        {
+            if (_controller.BuildingDefinitions == null) return;
+            var economy = _controller.Economy;
+
+            // Barracks tier gates, highest tier first: the
+            // next barracks level IS a tier unlock.
+            var barracks = new[] { BuildingId.MarineFoundry, BuildingId.NovaArsenal, BuildingId.AegisMotorPool };
+            for (int tier = 6; tier >= 2; tier--)
+            {
+                int gate = RecruitmentService.RequiredBarracksLevel(tier);
+                foreach (var bid in barracks)
+                {
+                    if (state.GetLevel(bid) != gate - 1) continue;
+                    if (state.NexusLevel < gate) continue;
+                    var def = _controller.BuildingDefinitions.Find(d => d.Id == bid);
+                    if (def == null) continue;
+                    var cost = economy.UpgradeCost(def, gate);
+                    if (!economy.CanAfford(cost)) continue;
+                    string unitName = null;
+                    if (_controller.UnitDefinitions != null)
+                    {
+                        var u = _controller.UnitDefinitions.Find(x => !x.IsHero
+                            && x.BarracksBuilding == bid && x.Tier == tier);
+                        if (u != null) unitName = u.DisplayName;
+                    }
+                    var b = bid;
+                    all.Add(new Suggestion
+                    {
+                        RuleId = "upgrade",
+                        Score = 64f,
+                        Plate = "UP",
+                        Title = $"Upgrade the {def.DisplayName}",
+                        Detail = unitName != null
+                            ? $"Level {gate} unlocks Tier {tier} — the {unitName}. {CostText(cost)}."
+                            : $"Level {gate} unlocks Tier {tier} units. {CostText(cost)}.",
+                        FactsKey = "up" + (int)b + ":" + gate,
+                        OnTap = () => { if (OpenBuilding != null) OpenBuilding(b); }
+                    });
+                    return;
+                }
+            }
+
+            // A started research waiting on Lab level.
+            var research = _controller.Research;
+            if (research != null && _controller.ResearchDefinitions != null
+                && state.GetLevel(BuildingId.ResearchLab) >= 1)
+            {
+                foreach (var def in _controller.ResearchDefinitions)
+                {
+                    if (def == null || research.GetLevel(def.Id) <= 0) continue;
+                    ResourceCost rc; string reason;
+                    if (research.CheckResearch(def, out rc, out reason)
+                        != ResearchStatus.LabLevelGate) continue;
+                    int labLevel = state.GetLevel(BuildingId.ResearchLab);
+                    if (labLevel >= state.NexusLevel) break;
+                    var labDef = _controller.BuildingDefinitions.Find(
+                        d => d.Id == BuildingId.ResearchLab);
+                    if (labDef == null) break;
+                    var cost = economy.UpgradeCost(labDef, labLevel + 1);
+                    if (!economy.CanAfford(cost)) break;
+                    all.Add(new Suggestion
+                    {
+                        RuleId = "upgrade",
+                        Score = 64f,
+                        Plate = "UP",
+                        Title = "Upgrade the Research Lab",
+                        Detail = $"{def.DisplayName} {research.GetLevel(def.Id) + 1} waits on Lab level {research.GetLevel(def.Id) + 1}. {CostText(cost)}.",
+                        FactsKey = "uplab:" + (labLevel + 1),
+                        OnTap = () => { if (OpenBuilding != null) OpenBuilding(BuildingId.ResearchLab); }
+                    });
+                    return;
+                }
+            }
+
+            // Hospital 10 unlocks Dr. Ward.
+            if (state.GetLevel(BuildingId.Hospital) == RecruitmentService.MedicHospitalLevel - 1
+                && state.NexusLevel >= RecruitmentService.MedicHospitalLevel
+                && (state.Heroes == null
+                    || !state.Heroes.Exists(h => h.Id == UnitId.HeroWard)))
+            {
+                var hospDef = _controller.BuildingDefinitions.Find(
+                    d => d.Id == BuildingId.Hospital);
+                if (hospDef != null)
+                {
+                    var cost = economy.UpgradeCost(hospDef,
+                        RecruitmentService.MedicHospitalLevel);
+                    if (economy.CanAfford(cost))
+                    {
+                        all.Add(new Suggestion
+                        {
+                            RuleId = "upgrade",
+                            Score = 64f,
+                            Plate = "UP",
+                            Title = "Upgrade the Hospital",
+                            Detail = $"Level {RecruitmentService.MedicHospitalLevel} unlocks Dr. Ward, your Medic. {CostText(cost)}.",
+                            FactsKey = "uphosp:10",
+                            OnTap = () => { if (OpenBuilding != null) OpenBuilding(BuildingId.Hospital); }
+                        });
+                    }
+                }
             }
         }
 
