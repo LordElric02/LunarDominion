@@ -4077,16 +4077,16 @@ namespace LunarDominion.UI
             // band (2026-12-01); _turnIntentText is now the
             // smaller boss-status line just under the row.
             SetHudRect(_turnIntentText,
-                fight ? new Vector2(0.22f, FightAnchorY(0.7685f, 0.6925f)) : new Vector2(0.22f, 0.6925f),
-                fight ? new Vector2(0.78f, FightAnchorY(0.7850f, 0.71f)) : new Vector2(0.78f, 0.71f));
+                fight ? new Vector2(0.22f, FightAnchorY(0.7335f, 0.6575f)) : new Vector2(0.22f, 0.6575f),
+                fight ? new Vector2(0.78f, FightAnchorY(0.7650f, 0.69f)) : new Vector2(0.78f, 0.69f));
             if (_intentRowRt != null)
             {
                 _intentRowRt.anchorMin = fight
-                    ? new Vector2(0.335f, FightAnchorY(0.7865f, 0.7125f))
-                    : new Vector2(0.335f, 0.7125f);
+                    ? new Vector2(0.305f, FightAnchorY(0.7665f, 0.6925f))
+                    : new Vector2(0.305f, 0.6925f);
                 _intentRowRt.anchorMax = fight
-                    ? new Vector2(0.665f, FightAnchorY(0.8295f, 0.7775f))
-                    : new Vector2(0.665f, 0.7775f);
+                    ? new Vector2(0.695f, FightAnchorY(0.8270f, 0.775f))
+                    : new Vector2(0.695f, 0.775f);
                 _intentRowRt.offsetMin = Vector2.zero;
                 _intentRowRt.offsetMax = Vector2.zero;
             }
@@ -4184,7 +4184,7 @@ namespace LunarDominion.UI
             slot.Root = root;
             slot.Plate = PlatePiece(root.transform, "Plate", UIHelpers.Hex("#12283F"),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-30f, -30f), new Vector2(30f, 30f));
+                new Vector2(-42f, -42f), new Vector2(42f, 42f));
             slot.Icon = PlatePiece(slot.Plate.transform, "Icon", Color.white,
                 Vector2.zero, Vector2.one,
                 new Vector2(3f, 3f), new Vector2(-3f, -3f));
@@ -4195,7 +4195,7 @@ namespace LunarDominion.UI
             {
                 slot.Icon.color = new Color(1f, 1f, 1f, 0f);
                 slot.Letter = UIHelpers.LabelInRect(slot.Plate.gameObject, "Letter",
-                    letter, 20, Color.white, new Rect(0f, 0f, 1f, 1f),
+                    letter, 27, Color.white, new Rect(0f, 0f, 1f, 1f),
                     TextAnchor.MiddleCenter);
                 slot.Letter.raycastTarget = false;
             }
@@ -4211,7 +4211,7 @@ namespace LunarDominion.UI
             badgeImg.color = UIHelpers.Hex("#10203A");
             badgeImg.raycastTarget = false;
             slot.Badge = badge;
-            slot.BadgeText = UIHelpers.LabelInRect(badge, "N", "", 15, Color.white,
+            slot.BadgeText = UIHelpers.LabelInRect(badge, "N", "", 18, Color.white,
                 new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
             slot.BadgeText.fontStyle = FontStyle.Bold;
             slot.BadgeText.raycastTarget = false;
@@ -4224,8 +4224,8 @@ namespace LunarDominion.UI
             var row = new GameObject("IntentRow");
             row.transform.SetParent(_turnHud.transform, false);
             _intentRowRt = row.AddComponent<RectTransform>();
-            _intentRowRt.anchorMin = new Vector2(0.335f, 0.7125f);
-            _intentRowRt.anchorMax = new Vector2(0.665f, 0.7775f);
+            _intentRowRt.anchorMin = new Vector2(0.305f, 0.6925f);
+            _intentRowRt.anchorMax = new Vector2(0.695f, 0.775f);
             _intentRowRt.offsetMin = Vector2.zero;
             _intentRowRt.offsetMax = Vector2.zero;
 
