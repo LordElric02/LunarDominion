@@ -61,6 +61,8 @@ namespace LunarDominion.UI
         public Func<int, bool> IsArmyOut;
         public Action<NavTab> GoToTab;
         public Action<BuildingId> OpenBuilding;
+        public Action OpenCampFind;
+        public Action OpenLair;
 
         public void Build(Canvas canvas, GameController controller)
         {
@@ -344,7 +346,11 @@ namespace LunarDominion.UI
                 Title = "Energy nearly full",
                 Detail = $"{state.Energy:N0} / {cap:N0} — spend it before the midnight refill.",
                 FactsKey = "en" + (int)(pct * 20f),
-                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                OnTap = () =>
+                {
+                    if (OpenCampFind != null) OpenCampFind();
+                    else if (GoToTab != null) GoToTab(NavTab.Map);
+                }
             });
         }
 
@@ -362,7 +368,11 @@ namespace LunarDominion.UI
                     Title = "Ready for Morbius 3",
                     Detail = "Three heroes stand ready. Stage 1 costs 50 energy — a win pays a gear piece.",
                     FactsKey = "lairfirst",
-                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                    OnTap = () =>
+                    {
+                        if (OpenLair != null) OpenLair();
+                        else if (GoToTab != null) GoToTab(NavTab.Map);
+                    }
                 });
                 return;
             }
@@ -377,7 +387,11 @@ namespace LunarDominion.UI
                 Title = $"Farm Morbius 3 — stage {stage}",
                 Detail = $"Beaten before. Every win pays a gear piece, and 30% of the {cost} energy comes back.",
                 FactsKey = "lairfarm" + stage,
-                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                OnTap = () =>
+                {
+                    if (OpenLair != null) OpenLair();
+                    else if (GoToTab != null) GoToTab(NavTab.Map);
+                }
             });
         }
 

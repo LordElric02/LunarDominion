@@ -4595,6 +4595,19 @@ namespace LunarDominion.UI
             _guideChevron.gameObject.SetActive(false);
         }
 
+        /// <summary>Suggestions rail (2026-12-09, Patrick):
+        /// the Energy-full card lands here — FIND open with
+        /// the camp tier menu dropped, ready for a tier pick.
+        /// The view must already be visible (the rail's wiring
+        /// switches to the Map tab first).</summary>
+        public void OpenCampFind()
+        {
+            SetFindBarOpen(true);
+            SetNodeMenuOpen(false);
+            RebuildCampMenu();
+            SetCampMenuOpen(true);
+        }
+
         private void SetFindBarOpen(bool open)
         {
             _findBarOpen = open;

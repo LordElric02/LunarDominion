@@ -202,6 +202,15 @@ namespace LunarDominion.Bootstrap
                 var def = _controller.BuildingDefinitions.Find(d => d.Id == id);
                 if (def != null) OnBuildingSelected(def);
             };
+            // Card destinations (Patrick 2026-12-09): Energy-full
+            // lands on the Map with FIND's camp menu open; the
+            // Morbius cards go straight into the lair.
+            _suggestionsRail.OpenCampFind = () =>
+            {
+                OnTabSelected(NavTab.Map);
+                _exteriorView.OpenCampFind();
+            };
+            _suggestionsRail.OpenLair = () => OpenLairView();
             _suggestionsRail.CanShow = () =>
             {
                 var st = _controller.State;
