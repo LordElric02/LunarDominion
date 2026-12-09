@@ -4334,10 +4334,10 @@ namespace LunarDominion.UI
         {
             _strategyPage = UIHelpers.Panel(_root, "BossGuidePage",
                 new Color(0.03f, 0.07f, 0.16f, 0.97f),
-                new Vector2(0.04f, 0.03f), new Vector2(0.96f, 0.97f),
+                new Vector2(0.10f, 0.03f), new Vector2(0.90f, 0.97f),
                 Vector2.zero, Vector2.zero);
             var header = UIHelpers.LabelInRect(_strategyPage, "GuideHeader",
-                "BOSS GUIDE — MORBIUS 3", 30, UIHelpers.Hex("#FFD166"),
+                "BOSS GUIDE — MORBIUS 3", 34, UIHelpers.Hex("#FFD166"),
                 new Rect(0.035f, 0.925f, 0.80f, 0.985f), TextAnchor.UpperLeft);
             header.raycastTarget = false;
             var close = UIHelpers.Button(_strategyPage, "GuideClose", "CLOSE", 20,
@@ -4392,7 +4392,7 @@ namespace LunarDominion.UI
             contentRt.anchoredPosition = Vector2.zero;
             contentRt.sizeDelta = Vector2.zero;
             var layout = _strategyContent.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 14;
+            layout.spacing = 10;
             layout.padding = new RectOffset(16, 16, 14, 14);
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
@@ -4404,35 +4404,41 @@ namespace LunarDominion.UI
             scroll.content = contentRt;
 
             StrategyTitle("HOW THE FIGHT FLOWS");
-            StrategyCard(120f, null, null, 20,
+            StrategyCard(140f, null, null, 24,
                 "<b>1 · YOUR ORDERS</b> — Each round, every living officer gets one order: a plain Attack, or one of their skills (each skill has a cooldown). Tap the machine — or a drone — to pick a target.");
-            StrategyCard(110f, null, null, 20,
+            StrategyCard(125f, null, null, 24,
                 "<b>2 · THE ROUND PLAYS</b> — Officers and the machine act in speed order. Fallen officers earn no XP — keep everyone standing.");
-            StrategyCard(110f, null, null, 20,
+            StrategyCard(125f, null, null, 24,
                 "<b>3 · TWENTY ROUNDS</b> — Drop it within 20 rounds. Run out and the fight is lost — and a loss costs nothing but the energy.");
 
-            StrategyTitle("READING ITS INTENT — THE ICONS ABOVE THE MACHINE");
-            StrategyCard(150f, "Strike", "S", 20,
-                "<b>BASIC ATTACK</b> — Strikes your lowest-health officer. A Taunt can pull it onto the tank.");
-            StrategyCard(175f, "Slam", "G", 20,
-                "<b>SEISMIC SLAM</b> — It charges one turn, then slams EVERY hero. See it charging: shields up, heals ready.");
-            StrategyCard(175f, "Sweep", "W", 20,
-                "<b>THERMAL SWEEP</b> — Every third boss turn it sweeps the whole line at reduced damage. Out-heal it, or end the fight first.");
-            StrategyCard(220f, "Barrage", "R", 20,
-                "<b>ROCKET BARRAGE · STAGE 13+</b> — Locks onto your lowest-health officer and fires next turn for heavy damage. Taunt can't move it — but if the marked officer falls first, it fizzles.");
-            StrategyCard(270f, "Drones", "D", 20,
-                "<b>DRONE WAVES</b> — At half health it launches two drones; stage 10+, a second wave at quarter health. Standard shoots the weakest, Suppressor strips DEF, Support (stage 12+) cleanses and armours the machine — kill it first.");
-            StrategyCard(220f, null, "V", 20,
-                "<b>CORE VENT</b> — After the drones launch, its core vents: the machine takes +25% damage until it acts. Melee officers standing in the vent take burn.");
+            // The intent cards run two to a row
+            // (Patrick 2026-12-09): the single column
+            // was mostly air at reading size.
+            StrategyTitle("READING ITS INTENT");
+            var intentRow1 = StrategyRow(230f);
+            StrategyCardInto(intentRow1.transform, 0f, "Strike", "S", 24,
+                "<b>BASIC ATTACK</b> — Strikes your lowest-health officer. A Taunt can pull it onto the tank.", 0.20f);
+            StrategyCardInto(intentRow1.transform, 0f, "Slam", "G", 24,
+                "<b>SEISMIC SLAM</b> — It charges one turn, then slams EVERY hero. See it charging: shields up, heals ready.", 0.20f);
+            var intentRow2 = StrategyRow(285f);
+            StrategyCardInto(intentRow2.transform, 0f, "Sweep", "W", 24,
+                "<b>THERMAL SWEEP</b> — Every third boss turn it sweeps the whole line at reduced damage. Out-heal it, or end the fight first.", 0.20f);
+            StrategyCardInto(intentRow2.transform, 0f, "Barrage", "R", 24,
+                "<b>ROCKET BARRAGE · STAGE 13+</b> — Locks onto your lowest-health officer and fires next turn for heavy damage. Taunt can't move it — but if the marked officer falls first, it fizzles.", 0.20f);
+            var intentRow3 = StrategyRow(335f);
+            StrategyCardInto(intentRow3.transform, 0f, "Drones", "D", 24,
+                "<b>DRONE WAVES</b> — At half health it launches two drones; stage 10+, a second wave at quarter health. Standard shoots the weakest, Suppressor strips DEF, Support (stage 12+) cleanses and armours the machine — kill it first.", 0.20f);
+            StrategyCardInto(intentRow3.transform, 0f, null, "V", 24,
+                "<b>CORE VENT</b> — After the drones launch, its core vents: the machine takes +25% damage until it acts. Melee officers standing in the vent take burn.", 0.20f);
 
-            StrategyCard(230f, null, null, 20,
+            StrategyCard(175f, null, null, 24,
                 "<b>THE CLIMB</b> — The machine hardens as you climb: from stage 5 it fights dirtier, and around stage 6 it becomes a wall for officers without real gear. The road up is a loop: farm the stages you can beat, scrap the spares, level the keepers, climb again.");
-            StrategyCard(230f, null, null, 20,
+            StrategyCard(175f, null, null, 24,
                 "<b>WHAT VICTORY PAYS</b> — One piece of gear, every time (stage 15: a 4★ piece, guaranteed) · experience for every officer left standing · Biomass, Alloy and Helium-3, scaling with the stage · 30% of the entry energy back. Defeat pays nothing and costs only the energy.");
 
             var foot = UIHelpers.LabelInRect(_strategyContent, "GuideFooter",
                 "Levels make an officer ready. Gear makes them dangerous.",
-                18, UIHelpers.Hex("#FFD166"),
+                21, UIHelpers.Hex("#FFD166"),
                 new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
             foot.raycastTarget = false;
             var footLe = foot.gameObject.AddComponent<LayoutElement>();
@@ -4457,32 +4463,56 @@ namespace LunarDominion.UI
         private void StrategyTitle(string text)
         {
             var t = UIHelpers.LabelInRect(_strategyContent, "GuideSection",
-                text, 24, UIHelpers.Hex("#7FD4FF"),
+                text, 28, UIHelpers.Hex("#7FD4FF"),
                 new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleLeft);
             t.raycastTarget = false;
             var le = t.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 42f;
+            le.preferredHeight = 52f;
         }
 
         private void StrategyCard(float height, string iconKey, string iconLetter,
             int fontSize, string text)
         {
+            StrategyCardInto(_strategyContent.transform, height, iconKey,
+                iconLetter, fontSize, text, -1f);
+        }
+
+        private GameObject StrategyRow(float height)
+        {
+            var row = new GameObject("GuideRow");
+            row.transform.SetParent(_strategyContent.transform, false);
+            row.AddComponent<RectTransform>();
+            var h = row.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 10;
+            h.childControlWidth = true;
+            h.childControlHeight = true;
+            h.childForceExpandWidth = true;
+            h.childForceExpandHeight = true;
+            var le = row.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            le.flexibleWidth = 1f;
+            return row;
+        }
+
+        private void StrategyCardInto(Transform parent, float height, string iconKey, string iconLetter,
+            int fontSize, string text, float labelX)
+        {
             var card = new GameObject("GuideCard");
-            card.transform.SetParent(_strategyContent.transform, false);
+            card.transform.SetParent(parent, false);
             card.AddComponent<RectTransform>();
             var cardImg = card.AddComponent<Image>();
             cardImg.color = UIHelpers.Hex("#131F38");
             cardImg.raycastTarget = false;
             var cardLe = card.AddComponent<LayoutElement>();
-            cardLe.preferredHeight = height;
+            if (height > 0f) cardLe.preferredHeight = height;
             cardLe.flexibleWidth = 1f;
             bool hasIcon = iconKey != null || iconLetter != null;
             if (hasIcon)
             {
                 var plate = PlatePiece(card.transform, "IconPlate",
                     UIHelpers.Hex("#12283F"),
-                    new Vector2(0.045f, 0.5f), new Vector2(0.045f, 0.5f),
-                    new Vector2(-32f, -32f), new Vector2(32f, 32f));
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(10f, -34f), new Vector2(74f, 34f));
                 var sprite = iconKey != null ? IntentIconSprite(iconKey) : null;
                 if (sprite != null)
                 {
@@ -4494,14 +4524,15 @@ namespace LunarDominion.UI
                 else
                 {
                     var letter = UIHelpers.LabelInRect(plate.gameObject, "Letter",
-                        iconLetter, 26, Color.white, new Rect(0f, 0f, 1f, 1f),
+                        iconLetter, 30, Color.white, new Rect(0f, 0f, 1f, 1f),
                         TextAnchor.MiddleCenter);
                     letter.raycastTarget = false;
                 }
             }
+            float textX = labelX >= 0f ? labelX : (hasIcon ? 0.085f : 0.03f);
             var label = UIHelpers.LabelInRect(card, "Text", text, fontSize,
                 UIHelpers.Hex("#D6EAF8"),
-                new Rect(hasIcon ? 0.085f : 0.03f, 0.05f, 0.975f, 0.95f),
+                new Rect(textX, 0.05f, 0.975f, 0.95f),
                 TextAnchor.UpperLeft);
             label.raycastTarget = false;
             label.verticalOverflow = VerticalWrapMode.Overflow;
