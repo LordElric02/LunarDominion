@@ -303,6 +303,47 @@ namespace LunarDominion.UI
         private const float DragYawPerPixel = 0.05f;
         private EncounterDefinition _turnEncounter;
         private List<SquadCombatant> _turnSquad;
+        // Fight result screen + replay (2026-12-09, Patrick):
+        // the last fight's recording and per-hero lines,
+        // captured before the fight object is destroyed, plus
+        // the result screen's built elements.
+        private List<int> _activeHeroIndices;
+        private FightRecording _lastRecording;
+        private BattleResult _lastResult;
+        private EncounterDefinition _lastEncounter;
+        private List<int> _lastHeroIndices;
+        private List<ResultHeroLine> _lastHeroLines;
+        private int _lastBossMaxHp;
+        private int _lastDronesDestroyed;
+        private bool _replayMode;
+        private GameObject _resultScreen;
+        private Text _resultHeadline;
+        private Text _resultSubline;
+        private Text _resultTotals;
+        private Text _resultRewards;
+        private readonly List<GameObject> _resultCards = new List<GameObject>();
+        private readonly List<RawImage> _resultPortraits = new List<RawImage>();
+        private readonly List<Text> _resultNames = new List<Text>();
+        private readonly List<Text> _resultLevels = new List<Text>();
+        private readonly List<Text> _resultDamage = new List<Text>();
+        private readonly List<RectTransform> _resultDamageBars = new List<RectTransform>();
+        private readonly List<Text> _resultDroneLine = new List<Text>();
+        private readonly List<Text> _resultHealing = new List<Text>();
+        private readonly List<RectTransform> _resultHealBars = new List<RectTransform>();
+        private readonly List<GameObject> _resultHealBlocks = new List<GameObject>();
+        private readonly List<Text> _resultStatus = new List<Text>();
+
+        private sealed class ResultHeroLine
+        {
+            public UnitId Id;
+            public string Name;
+            public int Level;
+            public int BossDamage;
+            public int DroneDamage;
+            public int HealingDone;
+            public bool Alive;
+            public int DownRound;
+        }
         // Turn-fight hero size (Patrick 2026-12-04): the
         // fight owns the constant; the view applies it to
         // the figures and their floating bars.
@@ -2429,6 +2470,7 @@ namespace LunarDominion.UI
                 if (btnText != null) btnText.text = "BOSS GUIDE";
             }
             BuildStrategyPage();
+            BuildResultScreen();
 
             // DEV kit toggle (Patrick 2026-11-30): equips
             // the picked team with the calibrated template
@@ -4639,6 +4681,7 @@ namespace LunarDominion.UI
         private void StartTurnBasedFight(EncounterDefinition boss)
         {
             var heroIndices = new List<int>(_selectedHeroIndices);
+            _activeHeroIndices = heroIndices;
             _fighting = true;
             RefreshFightButton();
             // Stand the staged heroes down (the fight builds
@@ -5446,6 +5489,12 @@ namespace LunarDominion.UI
 
         private void RefreshTurnPanel()
         {
+            // If a replay ran out of recorded orders it hands
+            // control back (fight-side IsReplaying goes false);
+            // follow it, so a player-finished fight completes
+            // normally instead of as a replay.
+            if (_replayMode && _turnFight != null && !_turnFight.IsReplaying)
+                _replayMode = false;
             if (_turnFight == null) return;
             if (_bossHpFill != null)
                 SetBossBarFraction(_turnFight.BossMaxHp > 0
@@ -5528,7 +5577,7 @@ namespace LunarDominion.UI
             bool inputReady = !_turnFight.Busy && !_turnFight.AwaitingTarget && !_turnFight.Finished
                 && _turnFight.SelectedHero >= 0;
             var acting = SelectedHeroState();
-            bool canOpen = inputReady && acting != null && acting.Alive && !acting.Acted;
+            bool canOpen = inputReady && acting != null && acting.Alive && !acting.Acted && !_replayMode;
             _actionBarOpen = canOpen;
             if (canOpen) _barForHero = _turnFight.SelectedHero;
             if (_actionBar != null) _actionBar.SetActive(_actionBarOpen && inputReady);
@@ -5537,7 +5586,8 @@ namespace LunarDominion.UI
             // fan opens on its own for the acting hero, so the
             // old "Tap X to act" prompt is retired.)
             string hintText;
-            if (_turnFight.Finished) hintText = "";
+            if (_replayMode && !_turnFight.Finished) hintText = "REPLAY — your orders, played back";
+            else if (_turnFight.Finished) hintText = "";
             else if (_turnFight.AwaitingTarget) hintText = "Tap an enemy to target it — tap elsewhere to cancel";
             else hintText = "";
             if (_turnHintText != null) _turnHintText.text = hintText;
@@ -5707,6 +5757,28 @@ namespace LunarDominion.UI
         private void OnTurnFightEnded(bool victory, bool timeout, List<int> fallen)
         {
             if (_turnEncounter == null || _turnSquad == null) return;
+            // Result screen + replay (2026-12-09): capture the
+            // recording and the per-hero stats NOW — the
+            // cleanup below destroys the fight object.
+            CaptureFightRecord();
+            if (_replayMode)
+            {
+                // A replay changes nothing: no completion, no
+                // rewards, no leaderboard, no save. Clean up
+                // and put the original result screen back.
+                _replayMode = false;
+                if (victory) PlayMechBossDeath();
+                EndTurnUiCleanup();
+                if (_headerGo != null) _headerGo.SetActive(true);
+                if (_bottomGo != null) _bottomGo.SetActive(true);
+                SetSelectMode(true);
+                _fighting = false;
+                RefreshHeroRows();
+                RefreshHeroFigures();
+                RefreshBossInfo();
+                if (_lastResult != null) ShowFightResultScreen(_lastResult);
+                return;
+            }
             if (victory) PlayMechBossDeath();
             int rounds = _turnFight != null ? _turnFight.Round : 0;
             var result = _controller.Expeditions.CompleteHeroesTurnBased(
@@ -5745,7 +5817,8 @@ namespace LunarDominion.UI
             }
             _controller.SaveGame();
             _controller.NotifyChanged();
-            ShowTurnResult(result);
+            _lastResult = result;
+            ShowFightResultScreen(result);
             RefreshHeroRows();
             RefreshHeroFigures();
             RefreshBossInfo();
@@ -5810,6 +5883,310 @@ namespace LunarDominion.UI
             body.AppendLine(heroesDown);
             _resultText.text = EmphasizeOutcome(body.ToString());
             SetResultGear(result.Victory ? result.GearDrop : null);
+        }
+
+        // ================= Fight result screen + replay (2026-12-09, Patrick) =================
+        // Option A of the mockups: one card per hero with the
+        // real portrait, damage to the boss as the big number,
+        // healing for the healer, and STANDING / DOWN — ROUND N
+        // status. WATCH REPLAY re-runs the fight from its
+        // recording (the combat math is deterministic, so the
+        // same orders reproduce it); BACK TO MATCHMAKING
+        // returns to the team picker.
+
+        private void CaptureFightRecord()
+        {
+            if (_turnFight == null) return;
+            _lastRecording = _turnFight.Recording;
+            _lastEncounter = _turnEncounter;
+            _lastHeroIndices = _activeHeroIndices;
+            _lastBossMaxHp = _turnFight.BossMaxHp;
+            _lastDronesDestroyed = _turnFight.DronesDestroyed;
+            _lastHeroLines = new List<ResultHeroLine>();
+            foreach (var hero in _turnFight.Heroes)
+            {
+                _lastHeroLines.Add(new ResultHeroLine
+                {
+                    Id = hero.Member.Definition.Id,
+                    Name = hero.Name,
+                    Level = hero.Level,
+                    BossDamage = hero.BossDamage,
+                    DroneDamage = hero.DroneDamage,
+                    HealingDone = hero.HealingDone,
+                    Alive = hero.Alive,
+                    DownRound = hero.DownRound,
+                });
+            }
+        }
+
+        private void BuildResultScreen()
+        {
+            _resultScreen = UIHelpers.Panel(_root, "FightResultScreen",
+                new Color(0.03f, 0.07f, 0.16f, 0.97f),
+                new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            _resultHeadline = UIHelpers.LabelInRect(_resultScreen, "ResultHeadline", "", 36,
+                Color.white, new Rect(0.06f, 0.885f, 0.94f, 0.965f), TextAnchor.MiddleCenter);
+            _resultHeadline.raycastTarget = false;
+            _resultSubline = UIHelpers.LabelInRect(_resultScreen, "ResultSubline", "", 17,
+                UIHelpers.Hex("#C8D8EC"), new Rect(0.06f, 0.83f, 0.94f, 0.885f), TextAnchor.MiddleCenter);
+            _resultSubline.raycastTarget = false;
+            _resultTotals = UIHelpers.LabelInRect(_resultScreen, "ResultTotals", "", 15,
+                UIHelpers.Hex("#8FA8C4"), new Rect(0.06f, 0.775f, 0.94f, 0.83f), TextAnchor.MiddleCenter);
+            _resultTotals.raycastTarget = false;
+            _resultRewards = UIHelpers.LabelInRect(_resultScreen, "ResultRewards", "", 15,
+                UIHelpers.Hex("#FFD76A"), new Rect(0.06f, 0.72f, 0.94f, 0.775f), TextAnchor.MiddleCenter);
+            _resultRewards.raycastTarget = false;
+
+            for (int i = 0; i < 4; i++)
+            {
+                float x0 = 0.04f + i * 0.235f;
+                var card = UIHelpers.Panel(_resultScreen, "ResultCard" + i,
+                    new Color(0.065f, 0.12f, 0.21f, 0.98f),
+                    new Vector2(x0, 0.145f), new Vector2(x0 + 0.22f, 0.715f),
+                    Vector2.zero, Vector2.zero);
+                card.GetComponent<Image>().raycastTarget = false;
+                _resultCards.Add(card);
+                var portrait = AddRawImageInRect(card, "Portrait", new Rect(0.22f, 0.615f, 0.78f, 0.97f));
+                portrait.raycastTarget = false;
+                _resultPortraits.Add(portrait);
+                var heroName = UIHelpers.LabelInRect(card, "Name", "", 15, Color.white,
+                    new Rect(0.04f, 0.52f, 0.96f, 0.615f), TextAnchor.MiddleCenter);
+                heroName.raycastTarget = false;
+                _resultNames.Add(heroName);
+                var heroLevel = UIHelpers.LabelInRect(card, "Level", "", 13, UIHelpers.Hex("#8FA8C4"),
+                    new Rect(0.04f, 0.465f, 0.96f, 0.52f), TextAnchor.MiddleCenter);
+                heroLevel.raycastTarget = false;
+                _resultLevels.Add(heroLevel);
+                var dmgCap = UIHelpers.LabelInRect(card, "DmgCap", "DAMAGE TO BOSS", 11, UIHelpers.Hex("#8FA8C4"),
+                    new Rect(0.04f, 0.40f, 0.96f, 0.465f), TextAnchor.MiddleCenter);
+                dmgCap.raycastTarget = false;
+                var dmg = UIHelpers.LabelInRect(card, "Damage", "", 26, UIHelpers.Hex("#FFD76A"),
+                    new Rect(0.04f, 0.29f, 0.96f, 0.40f), TextAnchor.MiddleCenter);
+                dmg.raycastTarget = false;
+                _resultDamage.Add(dmg);
+                var barBg = UIHelpers.Panel(card, "DmgBarBg", UIHelpers.Hex("#12233C"),
+                    new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.285f), Vector2.zero, Vector2.zero);
+                barBg.GetComponent<Image>().raycastTarget = false;
+                var barFill = UIHelpers.Panel(barBg, "DmgBarFill", UIHelpers.Hex("#35A7E8"),
+                    new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+                barFill.GetComponent<Image>().raycastTarget = false;
+                _resultDamageBars.Add(barFill.GetComponent<RectTransform>());
+                var drone = UIHelpers.LabelInRect(card, "DroneLine", "", 12, UIHelpers.Hex("#8FA8C4"),
+                    new Rect(0.04f, 0.195f, 0.96f, 0.25f), TextAnchor.MiddleCenter);
+                drone.raycastTarget = false;
+                _resultDroneLine.Add(drone);
+                var heal = UIHelpers.LabelInRect(card, "Healing", "", 14, UIHelpers.Hex("#3FE0A0"),
+                    new Rect(0.04f, 0.125f, 0.96f, 0.19f), TextAnchor.MiddleCenter);
+                heal.raycastTarget = false;
+                _resultHealing.Add(heal);
+                var healBg = UIHelpers.Panel(card, "HealBarBg", UIHelpers.Hex("#12233C"),
+                    new Vector2(0.08f, 0.09f), new Vector2(0.92f, 0.12f), Vector2.zero, Vector2.zero);
+                healBg.GetComponent<Image>().raycastTarget = false;
+                var healFill = UIHelpers.Panel(healBg, "HealBarFill", UIHelpers.Hex("#2BB673"),
+                    new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+                healFill.GetComponent<Image>().raycastTarget = false;
+                _resultHealBars.Add(healFill.GetComponent<RectTransform>());
+                _resultHealBlocks.Add(healBg);
+                var status = UIHelpers.LabelInRect(card, "Status", "", 13, Color.white,
+                    new Rect(0.04f, 0.02f, 0.96f, 0.085f), TextAnchor.MiddleCenter);
+                status.raycastTarget = false;
+                _resultStatus.Add(status);
+            }
+
+            var replayBtn = UIHelpers.Button(_resultScreen, "ResultReplay", "▸ WATCH REPLAY", 17,
+                UIHelpers.Hex("#7A1F1F"), Color.white);
+            var replayRt = replayBtn.GetComponent<RectTransform>();
+            replayRt.anchorMin = new Vector2(0.295f, 0.035f);
+            replayRt.anchorMax = new Vector2(0.49f, 0.125f);
+            replayRt.offsetMin = Vector2.zero;
+            replayRt.offsetMax = Vector2.zero;
+            replayBtn.onClick.AddListener(OnResultReplayClicked);
+            var backBtn = UIHelpers.Button(_resultScreen, "ResultBack", "BACK TO MATCHMAKING", 17,
+                UIHelpers.Hex("#1A3450"), Color.white);
+            var backRt = backBtn.GetComponent<RectTransform>();
+            backRt.anchorMin = new Vector2(0.51f, 0.035f);
+            backRt.anchorMax = new Vector2(0.705f, 0.125f);
+            backRt.offsetMin = Vector2.zero;
+            backRt.offsetMax = Vector2.zero;
+            backBtn.onClick.AddListener(OnResultBackClicked);
+            _resultScreen.SetActive(false);
+        }
+
+        private void ShowFightResultScreen(BattleResult result)
+        {
+            if (_resultScreen == null || result == null) return;
+            // The picker banner is superseded by this screen.
+            if (_resultText != null) _resultText.text = "";
+            SetResultGear(null);
+            _resultHeadline.text = result.Victory ? "VICTORY — MORBIUS 3 DOWN"
+                : (result.Timeout ? "DEFEAT — TIMEOUT" : "DEFEAT — SQUAD DOWN");
+            _resultHeadline.color = result.Victory ? UIHelpers.Hex("#3FE0A0") : UIHelpers.Hex("#FF5347");
+            _resultSubline.text = "Morbius 3 — Level " + result.BossLevelFought;
+            int totalBoss = 0;
+            int maxDmg = 1;
+            if (_lastHeroLines != null)
+            {
+                foreach (var line in _lastHeroLines)
+                {
+                    totalBoss += line.BossDamage;
+                    if (line.BossDamage > maxDmg) maxDmg = line.BossDamage;
+                }
+            }
+            int pct = _lastBossMaxHp > 0 ? Mathf.RoundToInt(100f * totalBoss / _lastBossMaxHp) : 0;
+            _resultTotals.text = "Boss damage " + totalBoss.ToString("N0") + " of " + _lastBossMaxHp.ToString("N0")
+                + " (" + pct + "%)  •  " + result.Rounds + (result.Rounds == 1 ? " round" : " rounds")
+                + "  •  " + _lastDronesDestroyed + (_lastDronesDestroyed == 1 ? " drone" : " drones") + " destroyed";
+            if (result.Victory)
+            {
+                var r = result.RewardEarned;
+                string rewards = "Rewards " + r.Biomass.ToString("N0") + "B  " + r.Alloy.ToString("N0") + "A  "
+                    + r.Helium3.ToString("N0") + "H  •  " + result.XpPool.ToString("N0") + " XP";
+                if (result.GearDrop != null)
+                    rewards += "  •  Gear: " + GearService.DescribeShort(result.GearDrop);
+                _resultRewards.text = rewards;
+                _resultRewards.gameObject.SetActive(true);
+            }
+            else
+            {
+                _resultRewards.gameObject.SetActive(false);
+            }
+            for (int i = 0; i < _resultCards.Count; i++)
+            {
+                var card = _resultCards[i];
+                if (_lastHeroLines == null || i >= _lastHeroLines.Count)
+                {
+                    card.SetActive(false);
+                    continue;
+                }
+                card.SetActive(true);
+                var line = _lastHeroLines[i];
+                var tex = HeroPortraitTexture(line.Id);
+                _resultPortraits[i].texture = tex;
+                _resultPortraits[i].gameObject.SetActive(tex != null);
+                _resultNames[i].text = line.Name;
+                _resultLevels[i].text = "Lv " + line.Level;
+                _resultDamage[i].text = line.BossDamage.ToString("N0");
+                var dmgRt = _resultDamageBars[i];
+                dmgRt.anchorMax = new Vector2(Mathf.Clamp01((float)line.BossDamage / maxDmg), dmgRt.anchorMax.y);
+                _resultDroneLine[i].text = line.DroneDamage > 0
+                    ? "+" + line.DroneDamage.ToString("N0") + " vs drones" : "";
+                bool hasHeal = line.HealingDone > 0;
+                _resultHealing[i].gameObject.SetActive(hasHeal);
+                _resultHealBlocks[i].SetActive(hasHeal);
+                if (hasHeal)
+                {
+                    _resultHealing[i].text = "HEALING DONE " + line.HealingDone.ToString("N0");
+                    var healRt = _resultHealBars[i];
+                    healRt.anchorMax = new Vector2(Mathf.Clamp01((float)line.HealingDone / maxDmg), healRt.anchorMax.y);
+                }
+                var status = _resultStatus[i];
+                if (line.Alive)
+                {
+                    status.text = "STANDING";
+                    status.color = UIHelpers.Hex("#3FE0A0");
+                }
+                else
+                {
+                    status.text = line.DownRound > 0 ? "DOWN — ROUND " + line.DownRound : "DOWN";
+                    status.color = UIHelpers.Hex("#FF7A6E");
+                }
+                var cardImg = card.GetComponent<Image>();
+                if (cardImg != null)
+                    cardImg.color = line.Alive
+                        ? new Color(0.065f, 0.12f, 0.21f, 0.98f)
+                        : new Color(0.14f, 0.09f, 0.13f, 0.98f);
+            }
+            _resultScreen.transform.SetAsLastSibling();
+            _resultScreen.SetActive(true);
+        }
+
+        private void OnResultBackClicked()
+        {
+            if (_resultScreen != null) _resultScreen.SetActive(false);
+        }
+
+        private void OnResultReplayClicked()
+        {
+            if (_lastRecording == null || _lastEncounter == null || _lastHeroIndices == null) return;
+            if (_resultScreen != null) _resultScreen.SetActive(false);
+            StartReplayFight();
+        }
+
+        // Re-runs the last fight from its recording: same
+        // team, same boss numbers, same hero stat blocks (the
+        // fight adopts them at Begin), no energy, no gates —
+        // and OnTurnFightEnded's replay branch applies no
+        // completion when it ends.
+        private void StartReplayFight()
+        {
+            _replayMode = true;
+            _activeHeroIndices = _lastHeroIndices;
+            _fighting = true;
+            RefreshFightButton();
+            RefreshHeroFigures();
+            SetSelectMode(false);
+            if (_headerGo != null) _headerGo.SetActive(false);
+            if (_bottomGo != null) _bottomGo.SetActive(false);
+            PresentSceneForMode();
+
+            if (!_controller.Expeditions.TryBuildHeroSquadForReplay(_lastHeroIndices, out var squad, out var reason))
+            {
+                _replayMode = false;
+                _fighting = false;
+                SetSelectMode(true);
+                if (_headerGo != null) _headerGo.SetActive(true);
+                if (_bottomGo != null) _bottomGo.SetActive(true);
+                RefreshFightButton();
+                RefreshHeroFigures();
+                if (_lastResult != null) ShowFightResultScreen(_lastResult);
+                return;
+            }
+
+            _turnEncounter = _lastEncounter;
+            _turnSquad = squad;
+            _bossPhase = 1;
+            var heroes = BuildTurnHeroes(squad);
+
+            var fightGo = new GameObject("TurnBasedBossFight");
+            fightGo.transform.SetParent(_sceneRoot.transform, false);
+            _turnFight = fightGo.AddComponent<TurnBasedBossFight>();
+            _turnFight.OnChanged += RefreshTurnPanel;
+            _turnFight.OnPhase2 += OnTurnPhase2;
+            _turnFight.OnHeroHeavyHit += OnHeroHeavyHit;
+            _turnFight.OnEnded += OnTurnFightEnded;
+            _turnActive = true;
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                // Same framing as a live fight (see
+                // StartTurnBasedFight): FOV 72 at (500, 15,
+                // -36) aiming at (500, 13, 6), set before the
+                // fight camera captures its home.
+                cam.transform.position = new Vector3(500f, 15f, -36f);
+                cam.transform.LookAt(new Vector3(500f, 13f, 6f));
+                cam.fieldOfView = 72f;
+            }
+            if (_bossHpText != null) _bossHpText.text = $"STAGE {_lastRecording.BossLevel}  •  {EncounterCatalog.BossName}  {_lastRecording.BossMaxHp} / {_lastRecording.BossMaxHp}";
+            SetBossBarFraction(1f);
+            if (_hudRoot != null) _hudRoot.SetActive(true);
+            if (_turnHud != null) _turnHud.SetActive(true);
+            if (_intentLegend != null) _intentLegend.SetActive(false);
+            SetFightChrome(true);
+            _actionBarOpen = false;
+            _barForHero = -1;
+            _surrenderArmUntil = 0f;
+            if (_surrenderLabel != null) _surrenderLabel.text = "Surrender";
+            if (_turnHudRoutine != null) StopCoroutine(_turnHudRoutine);
+            _turnHudRoutine = StartCoroutine(TurnHudRoutine());
+            EnsureMechBand();
+            ResetMechBossPose();
+            _turnFight.DroneVisualIsWalker = _walkerDroneTemplate != null;
+            _turnFight.ArmReplay(_lastRecording);
+            _turnFight.Begin(heroes, _lastRecording.BossMaxHp, _lastRecording.BossAtk,
+                _lastRecording.BossDef, _lastRecording.BossLevel, _lastRecording.EnemyScale,
+                _aresRoot.transform, _aresVisual.transform, _slamRing,
+                _walkerDroneTemplate != null ? _walkerDroneTemplate : _droneTemplate);
         }
 
         // Force-stop (the view is hiding mid-fight): no completion

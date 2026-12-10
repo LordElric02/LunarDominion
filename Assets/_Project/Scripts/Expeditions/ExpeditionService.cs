@@ -913,6 +913,37 @@ namespace LunarDominion.Expeditions
             return TryStartHeroesRealtime(encounter, squadHeroIndices, out squad, out reason, allowLockedTier);
         }
 
+        /// <summary>Replay squad build (2026-12-09): the same
+        /// squad assembly as a fight start, but with no gate
+        /// checks and no energy spend — a replay re-runs a
+        /// fight that was already paid for, so nothing about
+        /// the player's current state may block it.</summary>
+        public bool TryBuildHeroSquadForReplay(List<int> squadHeroIndices,
+            out List<SquadCombatant> squad, out string reason)
+        {
+            squad = new List<SquadCombatant>();
+            if (squadHeroIndices != null)
+            {
+                for (int i = 0; i < squadHeroIndices.Count; i++)
+                {
+                    int heroIndex = squadHeroIndices[i];
+                    if (_state.Heroes == null || heroIndex < 0 || heroIndex >= _state.Heroes.Count) continue;
+                    var owned = _state.Heroes[heroIndex];
+                    var def = _units.Find(u => u.Id == owned.Id);
+                    if (def == null) continue;
+                    squad.Add(new SquadCombatant { Unit = owned, Definition = def, SquadIndex = i });
+                }
+            }
+            if (squad.Count == 0)
+            {
+                reason = "The replay team is no longer available.";
+                squad = null;
+                return false;
+            }
+            reason = "Replay started.";
+            return true;
+        }
+
         /// <summary>Turn-based boss fight, completion: the same XP
         /// pool / reward / ladder rules as the real-time path (hero
         /// boss rate, flawless bonus, fallen heroes recover

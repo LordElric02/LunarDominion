@@ -44,6 +44,14 @@ namespace LunarDominion.Boss
         public int Shield;
         public int ShieldRounds;
         public bool Alive = true;
+        // Result screen (2026-12-09, Patrick): per-hero fight
+        // totals for the post-fight cards — damage dealt to
+        // the boss and to his drones, healing performed
+        // (Ward), and the round the hero fell (0 = never).
+        public int BossDamage;
+        public int DroneDamage;
+        public int HealingDone;
+        public int DownRound;
         public bool Acted;
         public bool Defending;
         public int AtkBuffRounds;
@@ -120,6 +128,50 @@ namespace LunarDominion.Boss
     /// 50% HP, Phase 2 core venting). 20 rounds; the boss still
     /// standing at the cap is a timeout defeat. All damage flows
     /// through CombatService.Damage; buffs scale its inputs.</summary>
+    /// <summary>One player order in a turn-based boss fight,
+    /// recorded as it is given (fight replay, 2026-12-09).
+    /// The fight's combat math is deterministic, so applying
+    /// the same orders to the same starting numbers
+    /// reproduces the fight exactly.</summary>
+    public class FightDecision
+    {
+        public const int Attack = 0;
+        public const int Skill = 1;
+        public const int Target = 2;
+        public const int Cancel = 3;
+        public const int Defend = 4;
+        public const int Surrender = 5;
+
+        public int Kind;
+        public int Slot;    // skill slot when Kind == Skill
+        public int Target;  // 0 = the boss, 1.. = drones when Kind == Target
+    }
+
+    /// <summary>One hero's starting stat block in a recording.</summary>
+    public class RecordedHeroStats
+    {
+        public int MaxHp;
+        public int Atk;
+        public int Def;
+        public int Speed;
+        public int Accuracy;
+        public int Resistance;
+    }
+
+    /// <summary>Everything needed to re-run a finished fight:
+    /// the boss numbers, each hero's starting stat block, and
+    /// the player's orders in the order they were given.</summary>
+    public class FightRecording
+    {
+        public int BossLevel;
+        public int BossMaxHp;
+        public int BossAtk;
+        public int BossDef;
+        public float EnemyScale;
+        public readonly List<RecordedHeroStats> Heroes = new List<RecordedHeroStats>();
+        public readonly List<FightDecision> Decisions = new List<FightDecision>();
+    }
+
     public class TurnBasedBossFight : MonoBehaviour
     {
         // ---- Tuning (the spec's numbers) ----
@@ -202,6 +254,19 @@ namespace LunarDominion.Boss
         // the view at fight end for Robot Lair Damage points.
         public int TotalBossDamageDealt { get; private set; }
         public int TotalDroneDamageDealt { get; private set; }
+        public int DronesDestroyed { get; private set; }
+        /// <summary>This fight's replay recording: built at
+        /// Begin from the starting numbers, with the player's
+        /// orders appended as they are given. Null before
+        /// Begin.</summary>
+        public FightRecording Recording { get; private set; }
+        /// <summary>True while this fight is a replay: input
+        /// from the view is ignored and the recorded orders
+        /// drive the heroes.</summary>
+        public bool IsReplaying { get; private set; }
+        private FightRecording _replaySource;
+        private Queue<FightDecision> _replayQueue;
+        private bool _drivingReplay;
         public int BossAtk { get; private set; }
         public int BossDef { get; private set; }
         public int BossLevel { get; private set; }
@@ -445,6 +510,16 @@ namespace LunarDominion.Boss
             _shake = Mathf.Max(_shake, strength);
         }
 
+        /// <summary>Arm this fight as a replay before Begin:
+        /// Begin adopts the recording's starting numbers (the
+        /// live ones may have moved since — XP from the
+        /// original fight can level a hero) and the heroes
+        /// are driven by its recorded orders.</summary>
+        public void ArmReplay(FightRecording recording)
+        {
+            _replaySource = recording;
+        }
+
         public void Begin(List<TurnHeroState> heroes, int bossMaxHp, int bossAtk, int bossDef,
             int bossLevel, float enemyScale, Transform bossRoot, Transform bossVisual,
             TelegraphRing slamRing, GameObject droneTemplate)
@@ -464,6 +539,7 @@ namespace LunarDominion.Boss
             BossHp = bossMaxHp;
             TotalBossDamageDealt = 0;
             TotalDroneDamageDealt = 0;
+            DronesDestroyed = 0;
             BossAtk = bossAtk;
             BossDef = bossDef;
             BossLevel = bossLevel;
@@ -481,6 +557,51 @@ namespace LunarDominion.Boss
             if (_cam != null) _camBasePos = _cam.transform.position;
             if (Director == null) Director = gameObject.AddComponent<BossFightCamera>();
             if (_cam != null) Director.CaptureHome(_cam, bossRoot);
+            // Result screen + replay (2026-12-09): snapshot
+            // the starting numbers. A replay-armed fight
+            // adopts the recording's stat blocks instead and
+            // queues its orders.
+            if (_replaySource != null)
+            {
+                Recording = _replaySource;
+                IsReplaying = true;
+                _replayQueue = new Queue<FightDecision>(_replaySource.Decisions);
+                for (int i = 0; i < Heroes.Count && i < _replaySource.Heroes.Count; i++)
+                {
+                    var snap = _replaySource.Heroes[i];
+                    var hero = Heroes[i];
+                    hero.MaxHp = snap.MaxHp;
+                    hero.Atk = snap.Atk;
+                    hero.Def = snap.Def;
+                    hero.Speed = snap.Speed;
+                    hero.Accuracy = snap.Accuracy;
+                    hero.Resistance = snap.Resistance;
+                    hero.Hp = hero.MaxHp;
+                }
+            }
+            else
+            {
+                Recording = new FightRecording
+                {
+                    BossLevel = bossLevel,
+                    BossMaxHp = bossMaxHp,
+                    BossAtk = bossAtk,
+                    BossDef = bossDef,
+                    EnemyScale = enemyScale,
+                };
+                foreach (var hero in Heroes)
+                {
+                    Recording.Heroes.Add(new RecordedHeroStats
+                    {
+                        MaxHp = hero.MaxHp,
+                        Atk = hero.Atk,
+                        Def = hero.Def,
+                        Speed = hero.Speed,
+                        Accuracy = hero.Accuracy,
+                        Resistance = hero.Resistance,
+                    });
+                }
+            }
             SetupRig();
             AddLog($"{EncounterCatalog.BossName} awakens. Choose each hero's action.");
             StartRound();
@@ -728,6 +849,7 @@ namespace LunarDominion.Boss
                     // makes this a no-op.
                     if (Director != null) Director.SnapHome();
                     OnChanged?.Invoke();
+                    if (IsReplaying) DriveReplay();
                     return;
                 }
                 if (actor.Kind == ActorKind.Boss)
@@ -757,6 +879,45 @@ namespace LunarDominion.Boss
         {
             _orderStep++;
             AdvanceToNextActor();
+        }
+
+        private void RecordDecision(int kind, int slot = 0, int target = 0)
+        {
+            if (IsReplaying || Recording == null) return;
+            Recording.Decisions.Add(new FightDecision { Kind = kind, Slot = slot, Target = target });
+        }
+
+        // Replay driver: while the fight waits on a hero's
+        // order, feed it the next recorded decision. A decision
+        // that starts an action sets Busy synchronously (the
+        // routines set it on their first line), which ends
+        // the loop; the next input opening re-enters from
+        // AdvanceToNextActor. Running out of decisions hands
+        // control back to the player rather than soft-locking.
+        private void DriveReplay()
+        {
+            int guard = 0;
+            while (IsReplaying && !Finished && !Busy && guard++ < 64)
+            {
+                if (_replayQueue == null || _replayQueue.Count == 0)
+                {
+                    IsReplaying = false;
+                    OnChanged?.Invoke();
+                    return;
+                }
+                var d = _replayQueue.Dequeue();
+                _drivingReplay = true;
+                switch (d.Kind)
+                {
+                    case FightDecision.Attack: ChooseAttack(); break;
+                    case FightDecision.Skill: ChooseSkill(d.Slot); break;
+                    case FightDecision.Defend: ChooseDefend(); break;
+                    case FightDecision.Target: ChooseTarget(d.Target); break;
+                    case FightDecision.Cancel: CancelTarget(); break;
+                    case FightDecision.Surrender: Surrender(); break;
+                }
+                _drivingReplay = false;
+            }
         }
 
         private bool AllHeroesDown()
@@ -791,8 +952,10 @@ namespace LunarDominion.Boss
 
         public void ChooseAttack()
         {
+            if (IsReplaying && !_drivingReplay) return;
             var hero = CurrentHero();
             if (hero == null) return;
+            RecordDecision(FightDecision.Attack);
             if (DronesAlive())
             {
                 _pendingAttack = true;
@@ -809,8 +972,10 @@ namespace LunarDominion.Boss
 
         public void ChooseDefend()
         {
+            if (IsReplaying && !_drivingReplay) return;
             var hero = CurrentHero();
             if (hero == null) return;
+            RecordDecision(FightDecision.Defend);
             hero.Defending = true;
             hero.Acted = true;
             AddLog($"{hero.Name} defends (half damage until their next turn).");
@@ -821,6 +986,7 @@ namespace LunarDominion.Boss
 
         public void ChooseSkill(int slot)
         {
+            if (IsReplaying && !_drivingReplay) return;
             var hero = CurrentHero();
             if (hero == null) return;
             if (slot < 0 || slot > 2) return;
@@ -828,6 +994,7 @@ namespace LunarDominion.Boss
             var skill = skills[slot];
             if (skill == null || hero.Cooldowns[slot] > 0) return;
             if (skill.Id == HeroSkillId.VitalitySerum && !HasSerumTarget()) return;
+            RecordDecision(FightDecision.Skill, slot);
             if (skill.IsAttack && DronesAlive())
             {
                 _pendingAttack = false;
@@ -845,6 +1012,7 @@ namespace LunarDominion.Boss
         /// <summary>target: 0 = the boss, 1.. = Drones[target-1].</summary>
         public void ChooseTarget(int target)
         {
+            if (IsReplaying && !_drivingReplay) return;
             if (!AwaitingTarget) return;
             // Not CurrentHero(): that guard returns null while
             // AwaitingTarget is set, which deadlocked this
@@ -861,6 +1029,7 @@ namespace LunarDominion.Boss
                 drone = Drones[target - 1];
                 if (!drone.Alive) return;
             }
+            RecordDecision(FightDecision.Target, 0, target);
             AwaitingTarget = false;
             if (_pendingAttack) StartCoroutine(AttackRoutine(hero, drone));
             else if (_pendingSkillSlot >= 0) StartCoroutine(SkillRoutine(hero, _pendingSkillSlot, drone));
@@ -870,7 +1039,9 @@ namespace LunarDominion.Boss
 
         public void CancelTarget()
         {
+            if (IsReplaying && !_drivingReplay) return;
             if (!AwaitingTarget) return;
+            RecordDecision(FightDecision.Cancel);
             AwaitingTarget = false;
             _pendingAttack = false;
             _pendingSkillSlot = -1;
@@ -1235,6 +1406,7 @@ namespace LunarDominion.Boss
                     int before = target.Hp;
                     target.Hp = Mathf.Min(target.MaxHp,
                         target.Hp + Mathf.RoundToInt(target.MaxHp * HealFrac));
+                    hero.HealingDone += target.Hp - before;
                     SfxDirector.Play(SfxClip.Buff);
                     AddLog($"{hero.Name} uses FIELD TREATMENT — {target.Name} recovers {target.Hp - before} HP.");
                     StartCoroutine(ContactFlashRoutine(FigureChest(target.Figure.transform),
@@ -1260,6 +1432,7 @@ namespace LunarDominion.Boss
                     int boost = Mathf.RoundToInt(target.MaxHp * VitalityFrac);
                     target.MaxHp += boost;
                     target.Hp += boost;
+                    hero.HealingDone += boost;
                     target.SerumStacks++;
                     SfxDirector.Play(SfxClip.Buff);
                     AddLog($"{hero.Name} uses VITALITY SERUM — {target.Name}'s max HP rises by {boost}!");
@@ -1286,7 +1459,9 @@ namespace LunarDominion.Boss
         private void ApplyBossDamage(TurnHeroState hero, int dmg, string label, bool crit = false)
         {
             if (_ventActive) dmg = Mathf.RoundToInt(dmg * VentVulnMult);
-            TotalBossDamageDealt += Mathf.Min(dmg, BossHp);
+            int dealt = Mathf.Min(dmg, BossHp);
+            TotalBossDamageDealt += dealt;
+            hero.BossDamage += dealt;
             BossHp = Mathf.Max(0, BossHp - dmg);
             _recoil = Mathf.Min(1f, _recoil + 0.55f);
             bool isCrit = crit || _ventActive;
@@ -1324,7 +1499,9 @@ namespace LunarDominion.Boss
 
         private void ApplyDroneDamage(TurnHeroState hero, TurnDroneState drone, int dmg, string label)
         {
-            TotalDroneDamageDealt += Mathf.Min(dmg, drone.Hp);
+            int dealt = Mathf.Min(dmg, drone.Hp);
+            TotalDroneDamageDealt += dealt;
+            hero.DroneDamage += dealt;
             drone.Hp = Mathf.Max(0, drone.Hp - dmg);
             RefreshDroneBar(drone);
             if (dmg > 0 && drone.Figure != null)
@@ -1334,6 +1511,7 @@ namespace LunarDominion.Boss
             if (drone.Hp <= 0 && drone.Alive)
             {
                 drone.Alive = false;
+                DronesDestroyed++;
                 SfxDirector.Play(SfxClip.DroneDown);
                 if (drone.BarRoot != null) drone.BarRoot.SetActive(false);
                 AddLog($"{drone.Name} destroyed!");
@@ -1429,6 +1607,7 @@ namespace LunarDominion.Boss
             if (hero.Hp <= 0)
             {
                 hero.Alive = false;
+                hero.DownRound = Round;
                 AddLog($"{hero.Name} is DOWN!");
                 AddShake(0.25f);
                 SfxDirector.Play(SfxClip.HeroFall);
@@ -2154,6 +2333,8 @@ namespace LunarDominion.Boss
         public void Surrender()
         {
             if (Finished) return;
+            if (IsReplaying && !_drivingReplay) return;
+            RecordDecision(FightDecision.Surrender);
             _surrendered = true;
             StopAllCoroutines();
             StartCoroutine(FinishRoutine(false, false));
