@@ -71,7 +71,7 @@ namespace LunarDominion.UI
 
             _root = UIHelpers.Panel(canvas.gameObject, "SuggestionsRail",
                 new Color(0f, 0f, 0f, 0f),
-                new Vector2(0.008f, 0.56f), new Vector2(0.228f, 0.815f),
+                new Vector2(0.008f, 0.485f), new Vector2(0.228f, 0.815f),
                 Vector2.zero, Vector2.zero);
             _root.GetComponent<Image>().raycastTarget = false;
             // A dim backdrop behind the stack (Patrick
@@ -147,12 +147,12 @@ namespace LunarDominion.UI
                 _cardPlates[i] = plateText;
 
                 var title = UIHelpers.LabelInRect(card, "Title", "", 16,
-                    Color.white, new Rect(0.21f, 0.56f, 0.90f, 0.97f),
+                    Color.white, new Rect(0.21f, 0.61f, 0.90f, 0.97f),
                     TextAnchor.UpperLeft);
                 title.raycastTarget = false;
                 _cardTitles[i] = title;
-                var detail = UIHelpers.LabelInRect(card, "Detail", "", 15,
-                    UIHelpers.Hex("#E6F1FF"), new Rect(0.21f, 0.03f, 0.90f, 0.54f),
+                var detail = UIHelpers.LabelInRect(card, "Detail", "", 17,
+                    UIHelpers.Hex("#9FD8FF"), new Rect(0.21f, 0.03f, 0.90f, 0.58f),
                     TextAnchor.UpperLeft);
                 detail.raycastTarget = false;
                 _cardDetails[i] = detail;
