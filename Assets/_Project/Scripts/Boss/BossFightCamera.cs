@@ -283,9 +283,17 @@ namespace LunarDominion.Boss
                 }
                 case BossShot.Phase2Push:
                 {
-                    // The slow dolly-in when Phase 2 begins; this
-                    // closer framing becomes the new home for the
-                    // rest of the fight.
+                    // The slow dolly-in when Phase 2 begins. It
+                    // used to become the new home for the rest
+                    // of the fight, but the closer framing crops
+                    // the heroes at the bottom of the frame —
+                    // their bars and status tags run off the
+                    // screen (Patrick 2026-12-09, twice: the
+                    // 11:54 stage-15 shot and the 22:16 stage-6
+                    // shot, both Phase 2). Now the push plays as
+                    // a moment and the camera comes back to the
+                    // captured home for the player's orders
+                    // (SnapHome at every input opening).
                     target = new Pose
                     {
                         Pos = _home.Pos + new Vector3(0f, -0.5f, 3.0f),
@@ -342,7 +350,10 @@ namespace LunarDominion.Boss
             _blending = true;
             _returning = false;
             _returnAt = hold < 0f ? -1f : Time.time + blend + hold;
-            if (shot == BossShot.Phase2Push) _home = target;
+            // No home rebase on Phase2Push (2026-12-09): the
+            // pushed pose becomes the shot's resting pose until
+            // the next shot or the input-opening SnapHome, but
+            // _home stays the captured framing the heroes fit.
         }
 
         /// <summary>Tap-to-skip: blend straight back to the home

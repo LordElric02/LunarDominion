@@ -5958,7 +5958,7 @@ namespace LunarDominion.UI
                     new Rect(0.04f, 0.465f, 0.96f, 0.52f), TextAnchor.MiddleCenter);
                 heroLevel.raycastTarget = false;
                 _resultLevels.Add(heroLevel);
-                var dmgCap = UIHelpers.LabelInRect(card, "DmgCap", "DAMAGE TO BOSS", 11, UIHelpers.Hex("#8FA8C4"),
+                var dmgCap = UIHelpers.LabelInRect(card, "DmgCap", "DAMAGE TO BOSS", 15, Color.white,
                     new Rect(0.04f, 0.40f, 0.96f, 0.465f), TextAnchor.MiddleCenter);
                 dmgCap.raycastTarget = false;
                 var dmg = UIHelpers.LabelInRect(card, "Damage", "", 26, UIHelpers.Hex("#FFD76A"),
