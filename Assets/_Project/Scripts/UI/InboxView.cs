@@ -535,7 +535,7 @@ namespace LunarDominion.UI
         private Texture2D RenderChartTexture(List<int> player, List<int> enemy)
         {
             const int W = 1024, H = 1656;
-            const int PadL = 110, PadR = 264, PadTop = 24, PadBottom = 64;
+            const int PadL = 110, PadR = 360, PadTop = 24, PadBottom = 64;
             if (_chartTexture == null || _chartTexture.width != W || _chartTexture.height != H)
             {
                 if (_chartTexture != null) Destroy(_chartTexture);
@@ -606,11 +606,14 @@ namespace LunarDominion.UI
             // Legend down the right side of the graph
             // (Patrick 2026-12-08): YOUR ARMY on top,
             // ENEMY below it, in the reserved column.
+            // Labels doubled to scale 8 (Patrick
+            // 2026-12-09) — PadR grew with them so
+            // YOUR ARMY still fits the canvas.
             int legendX = W - PadR + 22;
             DrawLegendSwatch(px, W, H, legendX, H - 44, playerColor);
-            DrawChartText(px, W, H, legendX + 44, H - 54, "YOUR ARMY", playerColor, 4);
+            DrawChartText(px, W, H, legendX + 44, H - 64, "YOUR ARMY", playerColor, 8);
             DrawLegendSwatch(px, W, H, legendX, H - 92, enemyColor);
-            DrawChartText(px, W, H, legendX + 44, H - 102, "ENEMY", enemyColor, 4);
+            DrawChartText(px, W, H, legendX + 44, H - 112, "ENEMY", enemyColor, 8);
 
             _chartTexture.SetPixels(px);
             _chartTexture.Apply();
