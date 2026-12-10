@@ -143,8 +143,8 @@ namespace LunarDominion.Boss
         public const int Surrender = 5;
 
         public int Kind;
-        public int Slot;    // skill slot when Kind == Skill
-        public int Target;  // 0 = the boss, 1.. = drones when Kind == Target
+        public int Slot;       // skill slot when Kind == Skill
+        public int TargetIndex; // 0 = the boss, 1.. = drones when Kind == Target
     }
 
     /// <summary>One hero's starting stat block in a recording.</summary>
@@ -884,7 +884,7 @@ namespace LunarDominion.Boss
         private void RecordDecision(int kind, int slot = 0, int target = 0)
         {
             if (IsReplaying || Recording == null) return;
-            Recording.Decisions.Add(new FightDecision { Kind = kind, Slot = slot, Target = target });
+            Recording.Decisions.Add(new FightDecision { Kind = kind, Slot = slot, TargetIndex = target });
         }
 
         // Replay driver: while the fight waits on a hero's
@@ -912,7 +912,7 @@ namespace LunarDominion.Boss
                     case FightDecision.Attack: ChooseAttack(); break;
                     case FightDecision.Skill: ChooseSkill(d.Slot); break;
                     case FightDecision.Defend: ChooseDefend(); break;
-                    case FightDecision.Target: ChooseTarget(d.Target); break;
+                    case FightDecision.Target: ChooseTarget(d.TargetIndex); break;
                     case FightDecision.Cancel: CancelTarget(); break;
                     case FightDecision.Surrender: Surrender(); break;
                 }
