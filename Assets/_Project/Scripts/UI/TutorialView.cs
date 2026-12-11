@@ -1237,6 +1237,19 @@ namespace LunarDominion.UI
                 return;
             }
             var st = _controller.State;
+            if (st.TutorialStep > LastBuiltStep && st.TutorialStep != StepDone)
+            {
+                // Saves that played Tour 1 out to the end
+                // before NextStep learned to stamp StepDone
+                // sit on LastBuiltStep + 1 forever — which
+                // the suggestions rail's gate reads as
+                // "tour still running," so the rail never
+                // appeared after Tour 1 (Patrick's Jasper
+                // check, 2026-12-10). Count them complete,
+                // same as the LairTourStep 35 heal below.
+                st.TutorialStep = StepDone;
+                _controller.SaveGame();
+            }
             // Tour 2 trigger (2026-12-06, Patrick): Mbenga's
             // Nexus 5 return, per the design doc — it fires
             // when the Lab gate is met, Tour 1 is not
@@ -1883,7 +1896,12 @@ namespace LunarDominion.UI
                 EnterStep(next);
                 return;
             }
-            state.TutorialStep = _shownStep + 1;
+            // Tour 1 ends AT LastBuiltStep like the other
+            // tours end at theirs (2026-12-10): the old
+            // bare increment parked finishers on step 12,
+            // which read as "tour running" to the
+            // suggestions rail's gate.
+            state.TutorialStep = _shownStep >= LastBuiltStep ? StepDone : _shownStep + 1;
             _controller.SaveGame();
             EnterStep(state.TutorialStep);
         }
