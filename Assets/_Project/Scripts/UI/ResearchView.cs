@@ -80,7 +80,7 @@ namespace LunarDominion.UI
             // the quick-select row, removed 2026-11-06.
             _root = UIHelpers.Panel(canvas.gameObject, "ResearchPanel", UIHelpers.Hex("#16202F"),
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
-            AddCircuitLayer(_root, 0.55f);
+            AddCircuitLayer(_root, 0.35f);
             UIHelpers.LabelInRect(_root, "Title", "RESEARCH", 36, Color.white,
                 new Rect(0.04f, 0.90f, 0.96f, 0.98f), TextAnchor.MiddleCenter);
             // BACK to Base, same pattern as the Heroes/Army screens
@@ -121,14 +121,14 @@ namespace LunarDominion.UI
         {
             _treeRoot = UIHelpers.Panel(_root, "TreeArea", UIHelpers.Hex("#0F1724"),
                 new Vector2(0.02f, 0.02f), new Vector2(0.635f, 0.78f), Vector2.zero, Vector2.zero);
-            AddCircuitLayer(_treeRoot, 0.9f);
+            AddCircuitLayer(_treeRoot, 0.55f);
         }
 
         private void BuildDetailPanel()
         {
             _detailPanel = UIHelpers.Panel(_root, "DetailPanel", UIHelpers.Hex("#1A2436"),
                 new Vector2(0.65f, 0.02f), new Vector2(0.98f, 0.78f), Vector2.zero, Vector2.zero);
-            AddCircuitLayer(_detailPanel, 0.4f);
+            AddCircuitLayer(_detailPanel, 0.25f);
 
             // Art banner (2026-12-10 gloss pass): the selected
             // node's painted art, cover-filled into the banner by
