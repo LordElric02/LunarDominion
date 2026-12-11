@@ -66,6 +66,7 @@ namespace LunarDominion.UI
         private GameController _controller;
         private static Sprite _hexSprite;
         private static Sprite _sheenSprite;
+        private static Sprite _circuitSprite;
 
         public event Action OnBackToBaseClicked;
 
@@ -79,6 +80,7 @@ namespace LunarDominion.UI
             // the quick-select row, removed 2026-11-06.
             _root = UIHelpers.Panel(canvas.gameObject, "ResearchPanel", UIHelpers.Hex("#16202F"),
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
+            AddCircuitLayer(_root, 0.55f);
             UIHelpers.LabelInRect(_root, "Title", "RESEARCH", 36, Color.white,
                 new Rect(0.04f, 0.90f, 0.96f, 0.98f), TextAnchor.MiddleCenter);
             // BACK to Base, same pattern as the Heroes/Army screens
@@ -119,12 +121,14 @@ namespace LunarDominion.UI
         {
             _treeRoot = UIHelpers.Panel(_root, "TreeArea", UIHelpers.Hex("#0F1724"),
                 new Vector2(0.02f, 0.02f), new Vector2(0.635f, 0.78f), Vector2.zero, Vector2.zero);
+            AddCircuitLayer(_treeRoot, 0.9f);
         }
 
         private void BuildDetailPanel()
         {
             _detailPanel = UIHelpers.Panel(_root, "DetailPanel", UIHelpers.Hex("#1A2436"),
                 new Vector2(0.65f, 0.02f), new Vector2(0.98f, 0.78f), Vector2.zero, Vector2.zero);
+            AddCircuitLayer(_detailPanel, 0.4f);
 
             // Art banner (2026-12-10 gloss pass): the selected
             // node's painted art, cover-filled into the banner by
@@ -229,6 +233,118 @@ namespace LunarDominion.UI
             tex.Apply();
             _sheenSprite = Sprite.Create(tex, new Rect(0, 0, 1, h), new Vector2(0.5f, 0.5f), 100f);
             return _sheenSprite;
+        }
+
+        // Circuit-trace background layer (Patrick's request,
+        // 2026-12-10, after the mockups' circuit backdrops): a
+        // generated trace pattern stretched over the surface at
+        // low alpha, always the bottom child, never raycast.
+        private static void AddCircuitLayer(GameObject parent, float alpha)
+        {
+            var go = new GameObject("CircuitBg");
+            go.transform.SetParent(parent.transform, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = GetCircuitSprite();
+            img.color = new Color(1f, 1f, 1f, alpha);
+            img.raycastTarget = false;
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        // One shared circuit-board texture, drawn once with a
+        // fixed seed: axis-aligned traces with joint dots and end
+        // pads on transparency, dim steel blue so it reads as
+        // texture under the content, not decoration over it.
+        private static Sprite GetCircuitSprite()
+        {
+            if (_circuitSprite != null) return _circuitSprite;
+            const int w = 1024;
+            const int h = 512;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[w * h];
+            var clear = new Color(0, 0, 0, 0);
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = clear;
+            var trace = new Color(0.36f, 0.52f, 0.78f, 0.45f);
+            var dot = new Color(0.45f, 0.65f, 0.95f, 0.6f);
+            var rand = new System.Random(20261210);
+
+            void SetPx(int x, int y, Color c)
+            {
+                if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = c;
+            }
+            void HLine(int x0, int x1, int y)
+            {
+                if (x0 > x1) { int t = x0; x0 = x1; x1 = t; }
+                for (int x = x0; x <= x1; x++) { SetPx(x, y, trace); SetPx(x, y + 1, trace); }
+            }
+            void VLine(int x, int y0, int y1)
+            {
+                if (y0 > y1) { int t = y0; y0 = y1; y1 = t; }
+                for (int y = y0; y <= y1; y++) { SetPx(x, y, trace); SetPx(x + 1, y, trace); }
+            }
+            void Disc(int cx, int cy, int r, Color c)
+            {
+                for (int y = cy - r; y <= cy + r; y++)
+                {
+                    for (int x = cx - r; x <= cx + r; x++)
+                    {
+                        int dx = x - cx;
+                        int dy = y - cy;
+                        if (dx * dx + dy * dy <= r * r) SetPx(x, y, c);
+                    }
+                }
+            }
+            void Pad(int cx, int cy)
+            {
+                for (int y = cy - 4; y <= cy + 4; y++)
+                {
+                    for (int x = cx - 4; x <= cx + 4; x++)
+                    {
+                        bool edge = x == cx - 4 || x == cx + 4 || y == cy - 4 || y == cy + 4;
+                        if (edge) SetPx(x, y, dot);
+                    }
+                }
+            }
+
+            for (int i = 0; i < 42; i++)
+            {
+                int x = rand.Next(20, w - 20);
+                int y = rand.Next(20, h - 20);
+                int segments = 2 + rand.Next(4);
+                bool horizontal = rand.Next(2) == 0;
+                Disc(x, y, 3, dot);
+                for (int s = 0; s < segments; s++)
+                {
+                    int len = 40 + rand.Next(180);
+                    if (horizontal)
+                    {
+                        int nx = x + (rand.Next(2) == 0 ? len : -len);
+                        nx = Mathf.Clamp(nx, 8, w - 9);
+                        HLine(x, nx, y);
+                        x = nx;
+                    }
+                    else
+                    {
+                        int ny = y + (rand.Next(2) == 0 ? len : -len);
+                        ny = Mathf.Clamp(ny, 8, h - 9);
+                        VLine(x, y, ny);
+                        y = ny;
+                    }
+                    Disc(x, y, 3, dot);
+                    horizontal = !horizontal;
+                }
+                int cap = rand.Next(3);
+                if (cap == 0) Disc(x, y, 5, dot);
+                else if (cap == 1) Pad(x, y);
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _circuitSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return _circuitSprite;
         }
 
         // Painted node art from Resources/Icons/Research/<Id>.png,
@@ -521,7 +637,9 @@ namespace LunarDominion.UI
                 {
                     var lineGo = new GameObject("Link");
                     lineGo.transform.SetParent(_treeRoot.transform, false);
-                    lineGo.transform.SetAsFirstSibling();
+                    // Sibling 1: above the circuit background layer
+                    // (child 0), below the nodes.
+                    lineGo.transform.SetSiblingIndex(1);
                     var img = lineGo.AddComponent<Image>();
                     img.color = UIHelpers.Hex("#33465E");
                     img.raycastTarget = false;
