@@ -752,7 +752,12 @@ namespace LunarDominion.UI
                             ? $"{count} of {cap} slots filled — {reserve} in reserve. Army {s + 1} is out; assign them when it returns."
                             : $"{count} of {cap} slots filled — {reserve} in reserve. Assign them in the Army tab.",
                         FactsKey = "rc" + s + ":" + (count / 4) + ":" + (reserve / 4) + (outNow ? ":out" : ""),
-                        OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Army); }
+                        // While the army is out the card is
+                        // information only (Patrick 2026-12-10):
+                        // a tap must not carry the player to a
+                        // locked screen, so no destination.
+                        OnTap = outNow ? (Action)null
+                            : () => { if (GoToTab != null) GoToTab(NavTab.Army); }
                     });
                     return;
                 }
