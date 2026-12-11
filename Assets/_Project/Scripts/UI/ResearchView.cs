@@ -44,8 +44,6 @@ namespace LunarDominion.UI
         private GameObject _root;
         private GameObject _treeRoot;
         private GameObject _detailPanel;
-        private Text _labText;
-        private Text _activeText;
         private Button[] _branchButtons;
         private ResearchBranch[] _branches = { ResearchBranch.Base, ResearchBranch.Combat, ResearchBranch.Expeditions };
         private ResearchBranch _selected = ResearchBranch.Base;
@@ -88,10 +86,6 @@ namespace LunarDominion.UI
             backRt.offsetMin = Vector2.zero;
             backRt.offsetMax = Vector2.zero;
             backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
-            _labText = UIHelpers.LabelInRect(_root, "LabStatus", "", 24, Color.white,
-                new Rect(0.04f, 0.84f, 0.96f, 0.90f), TextAnchor.MiddleCenter);
-            _activeText = UIHelpers.LabelInRect(_root, "Active", "", 24, UIHelpers.Hex("#FFD166"),
-                new Rect(0.04f, 0.78f, 0.96f, 0.84f), TextAnchor.MiddleCenter);
 
             string[] labels = { "Base", "Combat", "Expeditions" };
             _branchButtons = new Button[3];
@@ -101,8 +95,8 @@ namespace LunarDominion.UI
                 var btn = UIHelpers.Button(_root, labels[i] + "Tab", labels[i], 26,
                     UIHelpers.Hex("#1A2436"), Color.white);
                 var rt = btn.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(i * 0.333f + 0.01f, 0.69f);
-                rt.anchorMax = new Vector2((i + 1) * 0.333f - 0.01f, 0.77f);
+                rt.anchorMin = new Vector2(i * 0.333f + 0.01f, 0.80f);
+                rt.anchorMax = new Vector2((i + 1) * 0.333f - 0.01f, 0.88f);
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
                 btn.onClick.AddListener(() => SelectBranch(branch));
@@ -118,13 +112,13 @@ namespace LunarDominion.UI
         private void BuildTreeArea()
         {
             _treeRoot = UIHelpers.Panel(_root, "TreeArea", UIHelpers.Hex("#0F1724"),
-                new Vector2(0.02f, 0.02f), new Vector2(0.635f, 0.67f), Vector2.zero, Vector2.zero);
+                new Vector2(0.02f, 0.02f), new Vector2(0.635f, 0.78f), Vector2.zero, Vector2.zero);
         }
 
         private void BuildDetailPanel()
         {
             _detailPanel = UIHelpers.Panel(_root, "DetailPanel", UIHelpers.Hex("#1A2436"),
-                new Vector2(0.65f, 0.02f), new Vector2(0.98f, 0.67f), Vector2.zero, Vector2.zero);
+                new Vector2(0.65f, 0.02f), new Vector2(0.98f, 0.78f), Vector2.zero, Vector2.zero);
             _detailName = UIHelpers.LabelInRect(_detailPanel, "Name", "", 27, Color.white,
                 new Rect(0.05f, 0.86f, 0.95f, 0.97f));
             _detailName.fontStyle = FontStyle.Bold;
@@ -182,22 +176,10 @@ namespace LunarDominion.UI
         public void Refresh()
         {
             if (_root == null || !_root.activeSelf) return;
-            int labLevel = _controller.State.GetLevel(BuildingId.ResearchLab);
-            _labText.text = labLevel == 0
-                ? "Research Lab not built — build it on the Base tab first."
-                : $"Research Lab level {labLevel}  •  Nexus {_controller.State.NexusLevel}";
-
-            if (_controller.Research != null && _controller.Research.IsResearching)
-            {
-                var active = _controller.Research.ActiveDefinition;
-                string name = active != null ? active.DisplayName : "Research";
-                _activeText.text = $"Researching: {name} level {_controller.Research.ActiveTargetLevel} — {_controller.Research.RemainingText(DateTime.UtcNow)} left";
-            }
-            else
-            {
-                _activeText.text = "One research at a time. Cost is paid at start; the level applies when the timer finishes.";
-            }
-
+            // The Lab-status and active-research header lines were
+            // removed 2026-12-10 at Patrick's direction (the content
+            // area took their space); the active countdown still
+            // shows in the detail panel when its node is selected.
             for (int i = 0; i < _branchButtons.Length; i++)
             {
                 var img = _branchButtons[i].GetComponent<Image>();
