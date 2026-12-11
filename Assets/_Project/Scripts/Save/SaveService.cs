@@ -145,6 +145,7 @@ namespace LunarDominion.Save
         public int LairTourStep = -1;
         public int StarterHeroId;
         public int IntroState = -1;
+        public bool FirstFarmQuickUsed;
         public bool ShopStarterBought;
         public string LastCanisterDate = "";
         public string LastWarChestDate = "";
@@ -296,6 +297,7 @@ namespace LunarDominion.Save
                 LairTourStep = state.LairTourStep,
                 StarterHeroId = state.StarterHeroId,
                 IntroState = state.IntroState,
+                FirstFarmQuickUsed = state.FirstFarmQuickUsed,
                 ShopStarterBought = state.ShopStarterBought,
                 LastCanisterDate = state.LastCanisterDate,
                 LastWarChestDate = state.LastWarChestDate,
@@ -361,6 +363,7 @@ namespace LunarDominion.Save
                     LairTourStep = data.LairTourStep,
                     StarterHeroId = data.StarterHeroId,
                     IntroState = data.IntroState,
+                    FirstFarmQuickUsed = data.FirstFarmQuickUsed,
                     ShopStarterBought = data.ShopStarterBought,
                     LastCanisterDate = data.LastCanisterDate ?? "",
                     LastWarChestDate = data.LastWarChestDate ?? "",

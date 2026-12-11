@@ -261,6 +261,16 @@ namespace LunarDominion.Core
         // skipped. Same arming pattern as TutorialStep.
         public int IntroState = -1;
 
+        // First farm (2026-12-11, Patrick): an account's
+        // first-ever node occupation runs quick (see
+        // MapExcursionService.FirstFarmMinutes) so Tour 1's
+        // closing beat pays its harvest inside the first
+        // session instead of asking a new player to wait
+        // ~13 minutes with nothing to do. False = the quick
+        // farm is still waiting; BeginOccupation flips it
+        // when the first farm starts.
+        public bool FirstFarmQuickUsed;
+
         // Shop purchase limits (2026-11-30): the Starter
         // Pack's once-per-account flag and the Daily Canister
         // / War Chest stamps. Dates are local "yyyy-MM-dd"

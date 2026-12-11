@@ -62,6 +62,11 @@ namespace LunarDominion.Expeditions
         public const float NodeRegenHours = 8f;
         // Occupation: 120 min / troops sent (8 troops = 15 min).
         public const float OccupationMinutesPerTroop = 120f;
+        // First farm (2026-12-11, Patrick): an account's
+        // first-ever occupation takes this long instead of
+        // the 120/troops rule, so Tour 1's closing beat pays
+        // its harvest inside the first session.
+        public const float FirstFarmMinutes = 2f;
         // Camp respawn (camp field, 2026-11-10, Patrick): a defeated
         // camp's slot refills after this many real-time minutes, with
         // a fresh tier rolled by Nexus level (RollCampTier). With 15
@@ -699,6 +704,20 @@ namespace LunarDominion.Expeditions
             var slot = _slots[slotIndex];
             int troops = Math.Max(1, (slot.Squad != null ? slot.Squad.Count : 0) + (slot.HeroSquad != null ? slot.HeroSquad.Count : 0));
             float minutes = OccupationMinutesPerTroop / troops;
+            // First farm (2026-12-11, Patrick): the account's
+            // first-ever occupation runs at FirstFarmMinutes
+            // — the tour sends a new player farming as its
+            // closing beat, and the normal ~13 minutes left
+            // them with nothing to do in their first session.
+            // Consumed here, at the start, so a recall can't
+            // bank it for a later farm; every farm after runs
+            // the normal rule. (Existing saves load the flag
+            // false and simply get one quick farm too.)
+            if (!_state.FirstFarmQuickUsed)
+            {
+                _state.FirstFarmQuickUsed = true;
+                minutes = Math.Min(minutes, FirstFarmMinutes);
+            }
             EnsureOccupationArrays();
             _state.OccupiedNodeIndex[slotIndex] = point.Index;
             // A load-time replay passes the march's true arrival
