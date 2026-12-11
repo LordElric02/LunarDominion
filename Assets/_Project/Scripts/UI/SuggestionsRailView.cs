@@ -697,7 +697,6 @@ namespace LunarDominion.UI
         private void AddRecruitHeadroom(List<Suggestion> all, GameState state)
         {
             if (state.NexusLevel >= 10) return;
-            if (state.Biomass < 40 && state.Alloy < 60) return;
             int cap = state.ArmySlotCap;
             for (int slot = 0; slot < GameState.MaxArmies; slot++)
             {
@@ -706,15 +705,82 @@ namespace LunarDominion.UI
                 int count = roster != null ? roster.Count : 0;
                 if (count >= cap / 2) continue;
                 int s = slot;
+                // Reserve = owned troops in no roster: the
+                // pool the Army tab assigns FROM. The old
+                // card always claimed "recruits wait in the
+                // Army tab" — but recruiting happens at a
+                // barracks, and with an empty reserve the
+                // Army tab has nothing to add (Patrick
+                // 2026-12-10, the Jasper state: all 9 owned
+                // troops already assigned).
+                int reserve = 0;
+                if (state.Army != null)
+                {
+                    foreach (var unit in state.Army)
+                    {
+                        if (unit == null) continue;
+                        bool assigned = false;
+                        for (int a = 0; a < GameState.MaxArmies && !assigned; a++)
+                        {
+                            var r = state.GetRoster(a);
+                            if (r != null && r.Contains(unit)) assigned = true;
+                        }
+                        if (!assigned) reserve++;
+                    }
+                }
+                if (reserve > 0)
+                {
+                    all.Add(new Suggestion
+                    {
+                        RuleId = "recruit",
+                        Score = 38f,
+                        Plate = "RC",
+                        Title = $"Army {s + 1} is under strength",
+                        Detail = $"{count} of {cap} slots filled — {reserve} in reserve. Assign them in the Army tab.",
+                        FactsKey = "rc" + s + ":" + (count / 4) + ":" + (reserve / 4),
+                        OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Army); }
+                    });
+                    return;
+                }
+                // Empty reserve: the bottleneck is recruiting
+                // itself. Point at the barracks of the
+                // cheapest troop recruitable right now
+                // (CheckRecruit covers barracks standing,
+                // tier gate and price); if nothing can be
+                // recruited, the card has no action — the
+                // stock card's farm push is the useful one.
+                UnitDefinition best = null;
+                ResourceCost bestCost = ResourceCost.Zero;
+                int bestTotal = int.MaxValue;
+                if (_controller.Recruitment != null && _controller.UnitDefinitions != null)
+                {
+                    foreach (var def in _controller.UnitDefinitions)
+                    {
+                        if (def == null || def.IsHero) continue;
+                        ResourceCost c; string why;
+                        if (_controller.Recruitment.CheckRecruit(def, out c, out why)
+                            != RecruitStatus.CanRecruit) continue;
+                        int total = c.Biomass + c.Alloy + c.Helium3;
+                        if (total < bestTotal) { best = def; bestCost = c; bestTotal = total; }
+                    }
+                }
+                if (best == null) return;
+                var bd = best;
+                string barracks = "barracks";
+                if (_controller.BuildingDefinitions != null)
+                {
+                    var bdef = _controller.BuildingDefinitions.Find(d => d.Id == bd.BarracksBuilding);
+                    if (bdef != null) barracks = bdef.DisplayName;
+                }
                 all.Add(new Suggestion
                 {
                     RuleId = "recruit",
                     Score = 38f,
                     Plate = "RC",
                     Title = $"Army {s + 1} is under strength",
-                    Detail = $"{count} of {cap} slots filled. Recruits wait in the Army tab.",
-                    FactsKey = "rc" + s + ":" + (count / 4),
-                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Army); }
+                    Detail = $"{count} of {cap} slots filled, none in reserve. Recruit at the {barracks} — {CostText(bestCost)} a troop.",
+                    FactsKey = "rcr" + s + ":" + (int)bd.Id,
+                    OnTap = () => { if (OpenBuilding != null) OpenBuilding(bd.BarracksBuilding); }
                 });
                 return;
             }
