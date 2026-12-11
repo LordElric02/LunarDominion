@@ -59,6 +59,7 @@ namespace LunarDominion.UI
 
         public Func<bool> CanShow;
         public Func<int, bool> IsArmyOut;
+        public Func<MapPointKind, bool> IsFarmingResource;
         public Action<NavTab> GoToTab;
         public Action<BuildingId> OpenBuilding;
         public Action OpenCampFind;
@@ -349,7 +350,14 @@ namespace LunarDominion.UI
                     Title = $"Army {s + 1} is idle",
                     Detail = "Send it to a camp or a node — idle troops earn nothing.",
                     FactsKey = "idle" + s,
-                    OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+                    // Opens the camp menu, not just the Map
+                    // (Patrick 2026-12-10): the camp list is
+                    // where an idle army gets spent.
+                    OnTap = () =>
+                    {
+                        if (OpenCampFind != null) OpenCampFind();
+                        else if (GoToTab != null) GoToTab(NavTab.Map);
+                    }
                 });
                 return;
             }
@@ -360,6 +368,29 @@ namespace LunarDominion.UI
             int cap = _controller.Balance != null
                 ? _controller.Balance.MaxEnergyFor(state.NexusLevel) : 0;
             if (cap <= 0 || state.Energy < cap * 0.9f) return;
+            // Spendable check (Patrick 2026-12-10): near-full
+            // energy earns a card only when something can
+            // actually spend it — a free army with troops for
+            // a camp, or the lair (Nexus 10+, a hero standing,
+            // stage price in hand). Right after Tour 1 the
+            // only army is out farming and the lair is locked,
+            // so the old card pointed at a FIND menu the
+            // player could not use. The card returns on its
+            // own once an army is home — evaluation is live.
+            bool campRoute = true; // legacy assumption when unwired
+            bool lairRoute = state.NexusLevel >= 10 && state.Heroes != null
+                && state.Heroes.Count >= 1 && state.TotalEnergy >= 50;
+            if (IsArmyOut != null)
+            {
+                campRoute = false;
+                for (int slot = 0; slot < GameState.MaxArmies; slot++)
+                {
+                    if (!state.ArmyUnlocked(slot) || IsArmyOut(slot)) continue;
+                    var roster = state.GetRoster(slot);
+                    if (roster != null && roster.Count > 0) { campRoute = true; break; }
+                }
+                if (!campRoute && !lairRoute) return;
+            }
             float pct = state.Energy / (float)cap;
             all.Add(new Suggestion
             {
@@ -371,7 +402,9 @@ namespace LunarDominion.UI
                 FactsKey = "en" + (int)(pct * 20f),
                 OnTap = () =>
                 {
-                    if (OpenCampFind != null) OpenCampFind();
+                    if (campRoute && OpenCampFind != null) OpenCampFind();
+                    else if (!campRoute && lairRoute && OpenLair != null) OpenLair();
+                    else if (OpenCampFind != null) OpenCampFind();
                     else if (GoToTab != null) GoToTab(NavTab.Map);
                 }
             });
@@ -702,6 +735,13 @@ namespace LunarDominion.UI
                 if (ratio < worstRatio) { worstRatio = ratio; worst = i; }
             }
             if (worst < 0) return;
+            // Already on it (Patrick 2026-12-10): an army out
+            // farming exactly this resource is the remedy in
+            // motion — don't suggest what is already
+            // happening. (The post-Tour-1 state: Army 1
+            // farming Biomass while the card cried Biomass.)
+            var kinds = new[] { MapPointKind.Biomass, MapPointKind.Alloy, MapPointKind.Helium3 };
+            if (IsFarmingResource != null && IsFarmingResource(kinds[worst])) return;
             all.Add(new Suggestion
             {
                 RuleId = "stock",

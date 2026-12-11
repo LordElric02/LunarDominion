@@ -127,6 +127,17 @@ namespace LunarDominion.Expeditions
             return army >= 0 && army < ArmySlotCount && _slots[army].Busy;
         }
 
+        /// <summary>True while any army is out at a node of the
+        /// given kind — marching to it or farming it — so the
+        /// suggestions rail can tell "already being farmed" from
+        /// "nobody is on it" (Patrick 2026-12-10).</summary>
+        public bool IsFarmingResource(MapPointKind kind)
+        {
+            foreach (var s in _slots)
+                if (s.Busy && s.Point != null && s.Point.Kind == kind) return true;
+            return false;
+        }
+
         /// <summary>The standing army's roster members that can
         /// march right now: assigned and not injured. Heroes are
         /// never injured, so they always count when assigned.</summary>

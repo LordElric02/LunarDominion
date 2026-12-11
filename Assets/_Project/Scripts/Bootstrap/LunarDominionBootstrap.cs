@@ -196,6 +196,7 @@ namespace LunarDominion.Bootstrap
             _suggestionsRail = new GameObject("SuggestionsRailView").AddComponent<SuggestionsRailView>();
             _suggestionsRail.Build(canvas, _controller);
             _suggestionsRail.IsArmyOut = army => _excursions != null && _excursions.IsArmyOut(army);
+            _suggestionsRail.IsFarmingResource = kind => _excursions != null && _excursions.IsFarmingResource(kind);
             _suggestionsRail.GoToTab = tab => OnTabSelected(tab);
             _suggestionsRail.OpenBuilding = id =>
             {
