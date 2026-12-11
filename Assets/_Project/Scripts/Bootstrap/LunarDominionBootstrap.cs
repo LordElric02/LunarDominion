@@ -175,6 +175,7 @@ namespace LunarDominion.Bootstrap
 
             _researchView = new GameObject("ResearchView").AddComponent<ResearchView>();
             _researchView.Build(canvas, _controller);
+            _researchView.OnBackToBaseClicked += () => OnTabSelected(NavTab.Base);
 
             _leaderboardsView = new GameObject("LeaderboardsView").AddComponent<LeaderboardsView>();
             _leaderboardsView.Build(canvas, _controller);

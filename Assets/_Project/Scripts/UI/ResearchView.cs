@@ -34,6 +34,8 @@ namespace LunarDominion.UI
         private List<Row> _rows = new List<Row>();
         private GameController _controller;
 
+        public event Action OnBackToBaseClicked;
+
         public void Build(Canvas canvas, GameController controller)
         {
             _controller = controller;
@@ -47,6 +49,17 @@ namespace LunarDominion.UI
                 new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 200 + safe.Bottom), new Vector2(-20, 920 - safe.Top));
             UIHelpers.LabelInRect(_root, "Title", "RESEARCH", 36, Color.white,
                 new Rect(0.04f, 0.90f, 0.96f, 0.98f), TextAnchor.MiddleCenter);
+            // BACK to Base, same pattern as the Heroes/Army screens
+            // (added 2026-12-10 at Patrick's request — Research was
+            // the only main screen with no way out but the nav tabs).
+            var backBtn = UIHelpers.Button(_root, "BackToBase", "BACK", 24,
+                UIHelpers.Hex("#1A2436"), Color.white);
+            var backRt = backBtn.GetComponent<RectTransform>();
+            backRt.anchorMin = new Vector2(0.875f, 0.905f);
+            backRt.anchorMax = new Vector2(0.97f, 0.975f);
+            backRt.offsetMin = Vector2.zero;
+            backRt.offsetMax = Vector2.zero;
+            backBtn.onClick.AddListener(() => { if (OnBackToBaseClicked != null) OnBackToBaseClicked(); });
             _labText = UIHelpers.LabelInRect(_root, "LabStatus", "", 24, Color.white,
                 new Rect(0.04f, 0.84f, 0.96f, 0.90f), TextAnchor.MiddleCenter);
             _activeText = UIHelpers.LabelInRect(_root, "Active", "", 24, UIHelpers.Hex("#FFD166"),
