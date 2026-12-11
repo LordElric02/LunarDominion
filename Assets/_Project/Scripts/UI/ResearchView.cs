@@ -27,6 +27,8 @@ namespace LunarDominion.UI
             public ResearchDefinition Def;
             public Image Outer;
             public Image Inner;
+            public Image Glow;
+            public Image Art;
             public Text Glyph;
             public Text NameText;
             public Text LvText;
@@ -58,8 +60,12 @@ namespace LunarDominion.UI
         private Text _detailCost;
         private Button _detailButton;
         private Image[] _detailPips;
+        private Image _detailArt;
+        private Text _detailArtGlyph;
+        private Dictionary<ResearchId, Sprite> _iconCache = new Dictionary<ResearchId, Sprite>();
         private GameController _controller;
         private static Sprite _hexSprite;
+        private static Sprite _sheenSprite;
 
         public event Action OnBackToBaseClicked;
 
@@ -119,11 +125,39 @@ namespace LunarDominion.UI
         {
             _detailPanel = UIHelpers.Panel(_root, "DetailPanel", UIHelpers.Hex("#1A2436"),
                 new Vector2(0.65f, 0.02f), new Vector2(0.98f, 0.78f), Vector2.zero, Vector2.zero);
+
+            // Art banner (2026-12-10 gloss pass): the selected
+            // node's painted art, cover-filled into the banner by
+            // an AspectRatioFitter under a rectangular mask, with a
+            // sheen overlay. Falls back to a large monogram when no
+            // art is installed for the node.
+            var banner = UIHelpers.Panel(_detailPanel, "ArtBanner", UIHelpers.Hex("#0F1724"),
+                new Vector2(0.05f, 0.66f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero);
+            var bannerMask = banner.AddComponent<Mask>();
+            bannerMask.showMaskGraphic = true;
+            var artGo = new GameObject("Art");
+            artGo.transform.SetParent(banner.transform, false);
+            _detailArt = artGo.AddComponent<Image>();
+            _detailArt.raycastTarget = false;
+            var artRt = artGo.GetComponent<RectTransform>();
+            artRt.anchorMin = Vector2.zero;
+            artRt.anchorMax = Vector2.one;
+            artRt.offsetMin = Vector2.zero;
+            artRt.offsetMax = Vector2.zero;
+            var fitter = artGo.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = 1f;
+            AddSheen(banner, 0f);
+            _detailArtGlyph = UIHelpers.LabelInRect(banner, "ArtGlyph", "", 54, UIHelpers.Hex("#3D5878"),
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _detailArtGlyph.fontStyle = FontStyle.Bold;
+            _detailArtGlyph.raycastTarget = false;
+
             _detailName = UIHelpers.LabelInRect(_detailPanel, "Name", "", 27, Color.white,
-                new Rect(0.05f, 0.86f, 0.95f, 0.97f));
+                new Rect(0.05f, 0.565f, 0.95f, 0.65f));
             _detailName.fontStyle = FontStyle.Bold;
             _detailLevel = UIHelpers.LabelInRect(_detailPanel, "Level", "", 21, UIHelpers.Hex("#9FD8FF"),
-                new Rect(0.05f, 0.775f, 0.95f, 0.855f));
+                new Rect(0.05f, 0.50f, 0.95f, 0.555f));
             _detailPips = new Image[ResearchCatalog.MaxResearchLevel];
             for (int i = 0; i < _detailPips.Length; i++)
             {
@@ -133,28 +167,91 @@ namespace LunarDominion.UI
                 img.color = UIHelpers.Hex("#0F1724");
                 var rt = go.GetComponent<RectTransform>();
                 float minX = 0.05f + i * 0.105f;
-                rt.anchorMin = new Vector2(minX, 0.725f);
-                rt.anchorMax = new Vector2(minX + 0.085f, 0.76f);
+                rt.anchorMin = new Vector2(minX, 0.455f);
+                rt.anchorMax = new Vector2(minX + 0.085f, 0.485f);
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
                 _detailPips[i] = img;
             }
             _detailDesc = UIHelpers.LabelInRect(_detailPanel, "Desc", "", 20, UIHelpers.Hex("#D7E3EF"),
-                new Rect(0.05f, 0.60f, 0.95f, 0.72f), TextAnchor.UpperLeft);
+                new Rect(0.05f, 0.365f, 0.95f, 0.45f), TextAnchor.UpperLeft);
             _detailCurrent = UIHelpers.LabelInRect(_detailPanel, "Current", "", 20, Color.white,
-                new Rect(0.05f, 0.505f, 0.95f, 0.585f));
+                new Rect(0.05f, 0.30f, 0.95f, 0.36f));
             _detailNext = UIHelpers.LabelInRect(_detailPanel, "Next", "", 20, UIHelpers.Hex("#57D95E"),
-                new Rect(0.05f, 0.415f, 0.95f, 0.495f));
+                new Rect(0.05f, 0.24f, 0.95f, 0.295f));
             _detailCost = UIHelpers.LabelInRect(_detailPanel, "Cost", "", 20, UIHelpers.Hex("#FFD166"),
-                new Rect(0.05f, 0.27f, 0.95f, 0.40f), TextAnchor.UpperLeft);
+                new Rect(0.05f, 0.155f, 0.95f, 0.235f), TextAnchor.UpperLeft);
             _detailButton = UIHelpers.Button(_detailPanel, "DetailResearch", "RESEARCH", 24,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var brt = _detailButton.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.05f, 0.04f);
-            brt.anchorMax = new Vector2(0.95f, 0.17f);
+            brt.anchorMin = new Vector2(0.05f, 0.03f);
+            brt.anchorMax = new Vector2(0.95f, 0.135f);
             brt.offsetMin = Vector2.zero;
             brt.offsetMax = Vector2.zero;
             _detailButton.onClick.AddListener(OnDetailResearchClicked);
+            AddSheen(_detailButton.gameObject, 0.45f);
+        }
+
+        // A soft white gradient sheen over the top of a surface
+        // (gloss pass, 2026-12-10). bottomInset trims it to the
+        // upper part of the surface. Never raycast-blocking.
+        private static void AddSheen(GameObject parent, float bottomInset)
+        {
+            var go = new GameObject("Sheen");
+            go.transform.SetParent(parent.transform, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = GetSheenSprite();
+            img.color = Color.white;
+            img.raycastTarget = false;
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, bottomInset);
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        // Vertical gradient sprite: clear at the bottom, a soft
+        // white wash at the top. Drawn once, shared by every sheen.
+        private static Sprite GetSheenSprite()
+        {
+            if (_sheenSprite != null) return _sheenSprite;
+            const int h = 64;
+            var tex = new Texture2D(1, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[h];
+            for (int y = 0; y < h; y++)
+            {
+                float t = y / (float)(h - 1);
+                float a = t < 0.45f ? 0f : (t - 0.45f) / 0.55f * 0.30f;
+                pixels[y] = new Color(1f, 1f, 1f, a);
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _sheenSprite = Sprite.Create(tex, new Rect(0, 0, 1, h), new Vector2(0.5f, 0.5f), 100f);
+            return _sheenSprite;
+        }
+
+        // Painted node art from Resources/Icons/Research/<Id>.png,
+        // or null when none is installed (callers fall back to the
+        // monogram). Loads as a Sprite when the import allows it,
+        // otherwise wraps the Texture2D, so the art works either
+        // way the PNG was imported.
+        private Sprite LoadIconSprite(ResearchId id)
+        {
+            if (_iconCache.TryGetValue(id, out var cached)) return cached;
+            string path = "Icons/Research/" + id.ToString();
+            Sprite sprite = Resources.Load<Sprite>(path);
+            if (sprite == null)
+            {
+                var tex = Resources.Load<Texture2D>(path);
+                if (tex != null)
+                {
+                    sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f), 100f);
+                }
+            }
+            _iconCache[id] = sprite;
+            return sprite;
         }
 
         public bool IsShown => _root != null && _root.activeSelf;
@@ -243,6 +340,12 @@ namespace LunarDominion.UI
                 else node.Inner.color = UIHelpers.Hex("#131C2A");
 
                 node.Glyph.color = prereqMet || level > 0 ? Color.white : UIHelpers.Hex("#7E93AB");
+                if (node.Art != null)
+                {
+                    node.Art.color = prereqMet || level > 0
+                        ? Color.white : new Color(0.45f, 0.45f, 0.45f, 1f);
+                }
+                if (node.Glow != null) node.Glow.gameObject.SetActive(selected);
                 node.NameText.color = prereqMet || level > 0 ? Color.white : UIHelpers.Hex("#8FA6BD");
                 node.LvText.text = researchingThis
                     ? "Researching"
@@ -268,6 +371,11 @@ namespace LunarDominion.UI
             if (node == null || _controller.Research == null) return;
             var def = node.Def;
             int level = _controller.Research.GetLevel(def.Id);
+            var icon = LoadIconSprite(def.Id);
+            _detailArt.sprite = icon;
+            _detailArt.gameObject.SetActive(icon != null);
+            _detailArtGlyph.text = Monogram(def.Id);
+            _detailArtGlyph.gameObject.SetActive(icon == null);
             _detailName.text = def.DisplayName.ToUpperInvariant();
             _detailLevel.text = $"Level {level} / {ResearchCatalog.MaxResearchLevel}";
             for (int i = 0; i < _detailPips.Length; i++)
@@ -438,12 +546,48 @@ namespace LunarDominion.UI
             rt.sizeDelta = new Vector2(190, 250);
             rt.anchoredPosition = Vector2.zero;
 
+            var glow = AddHexImage(root, "HexGlow", 152, 10);
+            glow.color = new Color(1f, 0.82f, 0.4f, 0.35f);
+            glow.raycastTarget = false;
+            glow.gameObject.SetActive(false);
             var outer = AddHexImage(root, "HexOuter", 124, -4);
             var inner = AddHexImage(root, "HexInner", 106, -13);
+
+            // Painted art inside the hex (gloss pass, 2026-12-10):
+            // a hex-masked square showing the node's icon art, or
+            // hidden so the monogram glyph shows instead.
+            var icon = LoadIconSprite(def.Id);
+            var artMaskGo = new GameObject("ArtMask");
+            artMaskGo.transform.SetParent(root.transform, false);
+            var artMaskRt = artMaskGo.AddComponent<RectTransform>();
+            artMaskRt.anchorMin = new Vector2(0.5f, 1f);
+            artMaskRt.anchorMax = new Vector2(0.5f, 1f);
+            artMaskRt.pivot = new Vector2(0.5f, 1f);
+            artMaskRt.sizeDelta = new Vector2(102, 102);
+            artMaskRt.anchoredPosition = new Vector2(0, -15);
+            var artMaskImg = artMaskGo.AddComponent<Image>();
+            artMaskImg.sprite = GetHexSprite();
+            artMaskImg.color = Color.white;
+            artMaskImg.raycastTarget = false;
+            var artMask = artMaskGo.AddComponent<Mask>();
+            artMask.showMaskGraphic = false;
+            var artGo = new GameObject("Art");
+            artGo.transform.SetParent(artMaskGo.transform, false);
+            var art = artGo.AddComponent<Image>();
+            art.sprite = icon;
+            art.raycastTarget = false;
+            var artRt = artGo.GetComponent<RectTransform>();
+            artRt.anchorMin = Vector2.zero;
+            artRt.anchorMax = Vector2.one;
+            artRt.offsetMin = Vector2.zero;
+            artRt.offsetMax = Vector2.zero;
+            artMaskGo.SetActive(icon != null);
+
             var glyph = UIHelpers.LabelInRect(root, "Glyph", Monogram(def.Id), 30, Color.white,
                 new Rect(0.08f, 0.47f, 0.92f, 0.99f), TextAnchor.MiddleCenter);
             glyph.fontStyle = FontStyle.Bold;
             glyph.raycastTarget = false;
+            glyph.gameObject.SetActive(icon == null);
             var name = UIHelpers.LabelInRect(root, "Name", def.DisplayName, 21, Color.white,
                 new Rect(0f, 0.20f, 1f, 0.47f), TextAnchor.MiddleCenter);
             name.raycastTarget = false;
@@ -479,6 +623,8 @@ namespace LunarDominion.UI
                 Def = def,
                 Outer = outer,
                 Inner = inner,
+                Glow = glow,
+                Art = art,
                 Glyph = glyph,
                 NameText = name,
                 LvText = lv,
