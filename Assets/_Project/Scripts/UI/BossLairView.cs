@@ -2577,9 +2577,13 @@ namespace LunarDominion.UI
             var title = UIHelpers.LabelInRect(_teamSlotsGo, "TeamTitle", "FIGHT TEAM", 20, UIHelpers.Hex("#9FB6CC"),
                 new Rect(0f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
             title.raycastTarget = false;
+            // Hint rides on the title line, right of
+            // "FIGHT TEAM" (Patrick 2026-12-10): at the
+            // bottom of the slots block it hid behind the
+            // FIGHT / Back to Map buttons.
             var hint = UIHelpers.LabelInRect(_teamSlotsGo, "TeamHint",
                 "Tap a hero to add — tap a filled slot to remove. Your team is remembered for next time.", 17, UIHelpers.Hex("#7E97AD"),
-                new Rect(0f, 0f, 1f, 0.13f), TextAnchor.MiddleLeft);
+                new Rect(0.13f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
             hint.raycastTarget = false;
             for (int i = 0; i < 4; i++)
             {
