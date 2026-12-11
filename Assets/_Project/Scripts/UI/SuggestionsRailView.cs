@@ -730,24 +730,28 @@ namespace LunarDominion.UI
                 }
                 if (reserve > 0)
                 {
-                    // But not while that army is out
-                    // (Patrick 2026-12-10, the Junker state):
-                    // its roster is locked until it returns,
-                    // so "assign them" would send the player
-                    // to a screen that can only say no. The
-                    // card comes back on its own when the
-                    // army is home — evaluation is live. The
-                    // recruit variant below needs no such
-                    // check: barracks work while armies march.
-                    if (IsArmyOut != null && IsArmyOut(s)) continue;
+                    // While that army is out, the card
+                    // says so instead of sending the player
+                    // in blind (Patrick 2026-12-10, the
+                    // Junker state): the roster is locked
+                    // until it returns, so the wording —
+                    // not the destination — carries the
+                    // fact. The Army tab shows the lock and
+                    // the reserve count; assignment unlocks
+                    // when the army is home. The recruit
+                    // variant below needs no such note:
+                    // barracks work while armies march.
+                    bool outNow = IsArmyOut != null && IsArmyOut(s);
                     all.Add(new Suggestion
                     {
                         RuleId = "recruit",
                         Score = 38f,
                         Plate = "RC",
                         Title = $"Army {s + 1} is under strength",
-                        Detail = $"{count} of {cap} slots filled — {reserve} in reserve. Assign them in the Army tab.",
-                        FactsKey = "rc" + s + ":" + (count / 4) + ":" + (reserve / 4),
+                        Detail = outNow
+                            ? $"{count} of {cap} slots filled — {reserve} in reserve. Army {s + 1} is out; assign them when it returns."
+                            : $"{count} of {cap} slots filled — {reserve} in reserve. Assign them in the Army tab.",
+                        FactsKey = "rc" + s + ":" + (count / 4) + ":" + (reserve / 4) + (outNow ? ":out" : ""),
                         OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Army); }
                     });
                     return;
