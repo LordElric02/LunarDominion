@@ -2408,22 +2408,25 @@ namespace LunarDominion.UI
             _fightButton = UIHelpers.Button(_bottomGo, "FightButton", "FIGHT", 28,
                 UIHelpers.Hex("#B71C1C"), Color.white);
             var fightRt = _fightButton.GetComponent<RectTransform>();
-            // Narrower buttons that hug their labels
-            // (Patrick 2026-11-30): a centred pair instead
-            // of two half-screen bars.
-            fightRt.anchorMin = new Vector2(0.22f, 0.02f);
-            fightRt.anchorMax = new Vector2(0.48f, 0.14f);
-            fightRt.offsetMin = Vector2.zero;
-            fightRt.offsetMax = Vector2.zero;
+            // Text-hugging pair, centred under the team
+            // slots (Patrick 2026-12-10): both buttons the
+            // width of the "Back to Map" label plus padding
+            // (240 units), anchored on the slots' centre
+            // line (panel x 0.65 = slots span 0.32-0.98)
+            // with a 20-unit gap between them.
+            fightRt.anchorMin = new Vector2(0.65f, 0.02f);
+            fightRt.anchorMax = new Vector2(0.65f, 0.14f);
+            fightRt.offsetMin = new Vector2(-250f, 0f);
+            fightRt.offsetMax = new Vector2(-10f, 0f);
             _fightButton.onClick.AddListener(OnFightClicked);
 
             _closeButton = UIHelpers.Button(_bottomGo, "CloseButton", "Back to Map", 28,
                 UIHelpers.Hex("#1A2436"), Color.white);
             var closeRt = _closeButton.GetComponent<RectTransform>();
-            closeRt.anchorMin = new Vector2(0.52f, 0.02f);
-            closeRt.anchorMax = new Vector2(0.78f, 0.14f);
-            closeRt.offsetMin = Vector2.zero;
-            closeRt.offsetMax = Vector2.zero;
+            closeRt.anchorMin = new Vector2(0.65f, 0.02f);
+            closeRt.anchorMax = new Vector2(0.65f, 0.14f);
+            closeRt.offsetMin = new Vector2(10f, 0f);
+            closeRt.offsetMax = new Vector2(250f, 0f);
             _closeButton.onClick.AddListener(() => OnCloseClicked?.Invoke());
 
             // Boss Strategy (Patrick 2026-12-07): the
