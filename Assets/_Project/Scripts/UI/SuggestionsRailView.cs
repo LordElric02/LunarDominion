@@ -730,6 +730,16 @@ namespace LunarDominion.UI
                 }
                 if (reserve > 0)
                 {
+                    // But not while that army is out
+                    // (Patrick 2026-12-10, the Junker state):
+                    // its roster is locked until it returns,
+                    // so "assign them" would send the player
+                    // to a screen that can only say no. The
+                    // card comes back on its own when the
+                    // army is home — evaluation is live. The
+                    // recruit variant below needs no such
+                    // check: barracks work while armies march.
+                    if (IsArmyOut != null && IsArmyOut(s)) continue;
                     all.Add(new Suggestion
                     {
                         RuleId = "recruit",
