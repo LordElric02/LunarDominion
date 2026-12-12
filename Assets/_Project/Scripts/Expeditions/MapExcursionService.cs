@@ -62,11 +62,14 @@ namespace LunarDominion.Expeditions
         public const float NodeRegenHours = 8f;
         // Occupation: 120 min / troops sent (8 troops = 15 min).
         public const float OccupationMinutesPerTroop = 120f;
-        // First farm (2026-12-11, Patrick): an account's
-        // first-ever occupation takes this long instead of
-        // the 120/troops rule, so Tour 1's closing beat pays
-        // its harvest inside the first session.
-        public const float FirstFarmMinutes = 2f;
+        // First farm (2026-12-11, Patrick; shortened to 5
+        // seconds the same day): an account's first-ever
+        // occupation takes this long instead of the
+        // 120/troops rule, so Tour 1's closing beat — which
+        // now ends the tour on dispatch — pays its harvest
+        // almost at once, with the report landing in the
+        // Inbox like every other background result.
+        public const float FirstFarmMinutes = 5f / 60f;
         // Camp respawn (camp field, 2026-11-10, Patrick): a defeated
         // camp's slot refills after this many real-time minutes, with
         // a fresh tier rolled by Nexus level (RollCampTier). With 15
@@ -1452,6 +1455,10 @@ namespace LunarDominion.Expeditions
 
         private static string FormatMinutes(float minutes)
         {
+            // Sub-minute durations (the 5-second first farm)
+            // read as seconds, not a rounded-up "1 min".
+            if (minutes < 1f)
+                return $"{Math.Max(1, (int)Math.Round(minutes * 60f))} sec";
             int m = (int)Math.Round(minutes);
             if (m >= 60) return $"{m / 60}h {m % 60}m";
             return $"{Math.Max(1, m)} min";

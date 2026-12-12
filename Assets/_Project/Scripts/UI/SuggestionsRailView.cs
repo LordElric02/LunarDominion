@@ -254,7 +254,14 @@ namespace LunarDominion.UI
 
             var all = new List<Suggestion>();
             AddInjured(all, state);
-            AddIdleArmy(all, state);
+            // The rail's handoff (Patrick 2026-12-11): an
+            // idle army plus a resource worth harvesting
+            // earns the specific farming card, which stands
+            // in for the generic idle card; with no farm
+            // worth naming, the idle card speaks as before.
+            int idleSlot = FirstIdleArmySlot(state);
+            bool farmShown = AddFarmPrompt(all, state, idleSlot);
+            if (!farmShown) AddIdleArmy(all, state, idleSlot);
             AddEnergy(all, state);
             AddLair(all, state);
             AddLab(all, state);
@@ -264,7 +271,7 @@ namespace LunarDominion.UI
             AddNexus(all, state);
             AddFirstBuild(all, state);
             AddRecruitHeadroom(all, state);
-            AddLowestStock(all, state, all.Exists(s => s.RuleId == "idle"));
+            AddLowestStock(all, state, all.Exists(s => s.RuleId == "idle" || s.RuleId == "farm"));
 
             var live = new List<Suggestion>();
             foreach (var s in all)
@@ -333,34 +340,86 @@ namespace LunarDominion.UI
             });
         }
 
-        private void AddIdleArmy(List<Suggestion> all, GameState state)
+        // The first unlocked army standing at home with
+        // troops assigned, or -1 when there is none.
+        private int FirstIdleArmySlot(GameState state)
         {
-            if (IsArmyOut == null) return;
+            if (IsArmyOut == null) return -1;
             for (int slot = 0; slot < GameState.MaxArmies; slot++)
             {
                 if (!state.ArmyUnlocked(slot) || IsArmyOut(slot)) continue;
                 var roster = state.GetRoster(slot);
                 if (roster == null || roster.Count == 0) continue;
-                int s = slot;
-                all.Add(new Suggestion
-                {
-                    RuleId = "idle",
-                    Score = 58f,
-                    Plate = "A" + (s + 1),
-                    Title = $"Army {s + 1} is idle",
-                    Detail = "Send it to a camp or a node — idle troops earn nothing.",
-                    FactsKey = "idle" + s,
-                    // Opens the camp menu, not just the Map
-                    // (Patrick 2026-12-10): the camp list is
-                    // where an idle army gets spent.
-                    OnTap = () =>
-                    {
-                        if (OpenCampFind != null) OpenCampFind();
-                        else if (GoToTab != null) GoToTab(NavTab.Map);
-                    }
-                });
-                return;
+                return slot;
             }
+            return -1;
+        }
+
+        private void AddIdleArmy(List<Suggestion> all, GameState state, int slot)
+        {
+            if (slot < 0) return;
+            int s = slot;
+            all.Add(new Suggestion
+            {
+                RuleId = "idle",
+                Score = 58f,
+                Plate = "A" + (s + 1),
+                Title = $"Army {s + 1} is idle",
+                Detail = "Send it to a camp or a node — idle troops earn nothing.",
+                FactsKey = "idle" + s,
+                // Opens the camp menu, not just the Map
+                // (Patrick 2026-12-10): the camp list is
+                // where an idle army gets spent.
+                OnTap = () =>
+                {
+                    if (OpenCampFind != null) OpenCampFind();
+                    else if (GoToTab != null) GoToTab(NavTab.Map);
+                }
+            });
+        }
+
+        // The farming handoff (Patrick 2026-12-11): when an
+        // army stands idle and a resource is low, name the
+        // farm instead of speaking generally — the card the
+        // player meets right after Tour 1 hands them over.
+        // It stands down while any march is running (out or
+        // homeward) so it never nags mid-farm, and when an
+        // army is already harvesting that resource. Returns
+        // true when the card was added, so the generic idle
+        // card can stand aside for the same army.
+        private bool AddFarmPrompt(List<Suggestion> all, GameState state, int idleSlot)
+        {
+            if (idleSlot < 0 || _controller.Economy == null) return false;
+            if (state.MarchPhase != null)
+            {
+                for (int i = 0; i < state.MarchPhase.Length; i++)
+                    if (state.MarchPhase[i] != 0) return false;
+            }
+            int cap = _controller.Economy.StorageCap;
+            if (cap <= 0) return false;
+            string[] names = { "Biomass", "Alloy", "Helium-3" };
+            int[] stocks = { state.Biomass, state.Alloy, state.Helium3 };
+            int worst = -1;
+            float worstRatio = 0.15f;
+            for (int i = 0; i < 3; i++)
+            {
+                float ratio = stocks[i] / (float)cap;
+                if (ratio < worstRatio) { worstRatio = ratio; worst = i; }
+            }
+            if (worst < 0) return false;
+            var kinds = new[] { MapPointKind.Biomass, MapPointKind.Alloy, MapPointKind.Helium3 };
+            if (IsFarmingResource != null && IsFarmingResource(kinds[worst])) return false;
+            all.Add(new Suggestion
+            {
+                RuleId = "farm",
+                Score = 62f,
+                Plate = "FM",
+                Title = $"{names[worst]} is running low",
+                Detail = $"{stocks[worst]:N0} of {cap:N0} stored. Send Army {idleSlot + 1} to farm a {names[worst]} node.",
+                FactsKey = "fm" + worst + ":" + (int)(worstRatio * 50f) + ":" + idleSlot,
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
+            });
+            return true;
         }
 
         private void AddEnergy(List<Suggestion> all, GameState state)

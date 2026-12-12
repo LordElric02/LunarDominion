@@ -48,7 +48,14 @@ namespace LunarDominion.UI
         }
 
         private const int PickStep = 4;
-        private const int LastBuiltStep = 11;
+        // Tour 1's last built step is 10 (2026-12-11,
+        // Patrick): the tour ends on the first farm's
+        // DISPATCH, with the closing words riding as step
+        // 10's AfterLines. Step 11's old sign-off def is
+        // kept below for saves that still sit on it; the
+        // per-frame heal stamps them done like any other
+        // out-of-range step.
+        private const int LastBuiltStep = 10;
         private const int StepDone = 99;
         // Tour 2 (Research, Nexus 5) runs on the same step
         // machine with its own step range and its own
@@ -713,6 +720,23 @@ namespace LunarDominion.UI
                         Kind = StepKind.Action,
                         Top = true,
                         Lines = farmLines.ToArray(),
+                        // The sign-off (2026-12-11, Patrick):
+                        // the tour ends on the dispatch, so
+                        // the closing words ride here — the
+                        // background-completion and Inbox
+                        // lesson, then the old step 11
+                        // forward look (Lab at 5, rumours at
+                        // 10), folded in. When these lines run
+                        // out, NextStep stamps the tour done
+                        // and every lock lets go.
+                        AfterLines = new[]
+                        {
+                            "And off they go. Don't wait on them, commander — that march finishes on its own, whether you're watching or not.",
+                            "When the harvest's in, the report lands in your INBOX — the button up top, open to you from now on. Every march, every fight, every harvest: it all lands there.",
+                            "That's the tour. Base, army, map, gear — you have the shape of it, and from here every screen is yours.",
+                            "Grow the Nexus and the rest of Vesper opens up: the Research Lab at Nexus 5, more armies, bigger game. I'll check in when the Lab's ready for you.",
+                            "And when your Nexus reaches level 10, come back to me — we'll talk about the rumours under the lava tubes. Questions will keep. The moon won't. Good hunting.",
+                        },
                     };
                 case 11:
                     return new StepDef
@@ -912,7 +936,7 @@ namespace LunarDominion.UI
         private bool MapOpen() => IsMapOpen != null && IsMapOpen();
 
         // A step value the dialogue box shows for: Tour 1's
-        // 0-11 or Tour 2's 20-22. Everything else (armed,
+        // 0-10 or Tour 2's 20-22. Everything else (armed,
         // done, not-applicable) keeps the box hidden and the
         // tour locks released.
         private static bool IsVisibleStep(int step)
@@ -976,13 +1000,20 @@ namespace LunarDominion.UI
                     }
                     return false;
                 case 10:
-                    // Arrival only (Patrick 2026-11-30): the
-                    // guide rides with the army to the node
-                    // and ends when the occupation starts. It
-                    // does not end at the send — and it never
-                    // waits out the farming.
-                    return state.OccupiedNodeIndex != null && state.OccupiedNodeIndex.Length > 0
-                        && state.OccupiedNodeIndex[0] >= 0;
+                    // Dispatch (Patrick 2026-12-11): the tour
+                    // ends when the first farm is SENT — the
+                    // march record stands with a resource-node
+                    // target. It no longer rides along to the
+                    // arrival (the 2026-11-30 rule): Mbenga's
+                    // AfterLines explain that the march
+                    // finishes in the background with its
+                    // report in the Inbox, and the tour lets
+                    // go — full navigation and the suggestions
+                    // rail unlock the moment he finishes
+                    // talking. (The first farm itself runs 5
+                    // seconds, so the lesson lands at once.)
+                    int mk10 = MarchKind(0);
+                    return mk10 >= 0 && mk10 <= 2;
                 case 33:
                     // Tour 3, L4: the lair enter screen is
                     // open with at least one hero picked.
@@ -1457,7 +1488,10 @@ namespace LunarDominion.UI
                 return;
             }
             // While the tour runs the INBOX stays shut; the
-            // sign-off step (11) frees it, like the nav tabs.
+            // sign-off frees it, like the nav tabs. (The tour
+            // now ends at step 10 — the StepDone branch above
+            // does the freeing; step == 11 remains for legacy
+            // saves that still sit on the old sign-off step.)
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
             if (SetShopEnabled != null) SetShopEnabled(step == 11);
             if (SetNameEditorLocked != null) SetNameEditorLocked(step != 11);
@@ -1471,10 +1505,9 @@ namespace LunarDominion.UI
             // until the player leaves it (the Army pattern).
             DriveHeroesGuidance();
             // Map guidance modes: 1 = step 8's camp chain,
-            // 2 = step 10's farming chain (which now runs
-            // until the army reaches the node — the step
-            // completes on arrival, so the tracker-row
-            // auto-navigate cue lives inside step 10).
+            // 2 = step 10's farming chain (which runs until
+            // the dispatch — the tour ends there now, so no
+            // ride-along cue lives in step 10 anymore).
             if (SetMapGuidance != null)
                 SetMapGuidance(step == 8 ? 1 : step == 10 ? 2 : step == 33 ? 3 : 0);
             if (SetLairGuidance != null) SetLairGuidance(step == 34 ? 1 : 0);
