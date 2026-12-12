@@ -176,8 +176,8 @@ namespace LunarDominion.UI
                 var badgeImg = _questsBadge.GetComponent<Image>();
                 if (badgeImg != null) badgeImg.raycastTarget = false;
                 _questsBadgeText = UIHelpers.LabelInRect(_questsBadge, "QuestsBadgeText", "", 20,
-                    Color.white, 0f, 0f, 1f, 1f);
-                _questsBadgeText.alignment = TextAnchor.MiddleCenter;
+                    Color.white, new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                _questsBadgeText.raycastTarget = false;
                 _questsBadge.SetActive(false);
             }
 
