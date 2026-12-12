@@ -53,6 +53,8 @@ namespace LunarDominion.UI
             new Dictionary<string, string>();
         private bool _expanded = true;
         private bool _evaluated;
+        private bool _wasShowing;
+        private GameState _evaluatedState;
         private float _timer;
         private int _liveCount;
         private string _signature = "";
@@ -222,16 +224,27 @@ namespace LunarDominion.UI
             bool show = CanShow != null && CanShow();
             if (!show)
             {
+                _wasShowing = false;
                 if (_root.activeSelf) _root.SetActive(false);
                 if (_tabRoot.activeSelf) _tabRoot.SetActive(false);
                 return;
             }
             _timer += Time.deltaTime;
-            if (!_evaluated || _timer >= 1f)
+            // The first frame back (and the first frame on a
+            // new account's state) evaluates BEFORE anything
+            // paints: without this, ApplyVisibility below
+            // could light the roots on the previous
+            // evaluation's cards for up to a second — the
+            // stale flash Patrick caught on video at Tour
+            // 1's end (2026-12-11), where a fresh account
+            // briefly wore the last session's suggestions.
+            var st = _controller != null ? _controller.State : null;
+            if (!_wasShowing || !_evaluated || _timer >= 1f || st != _evaluatedState)
             {
                 _timer = 0f;
                 Evaluate();
             }
+            _wasShowing = true;
             ApplyVisibility();
         }
 
@@ -250,6 +263,7 @@ namespace LunarDominion.UI
             for (int i = 0; i < 3; i++) _shown[i] = null;
             _liveCount = 0;
             var state = _controller != null ? _controller.State : null;
+            _evaluatedState = state;
             if (state == null) { _signature = ""; return; }
 
             var all = new List<Suggestion>();
