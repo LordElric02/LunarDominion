@@ -227,6 +227,15 @@ namespace LunarDominion.Save
                 // Energy economy (2026-11-28): a new game starts
                 // with a full Nexus-1 bar (550), reserve empty.
                 Energy = _balance.MaxEnergyFor(1),
+                // Speedup chips (2026-12-12, Patrick): a new
+                // account starts with three 5-minute chips, so
+                // the first timers it meets (the 2-minute first
+                // research, the early upgrades) can be cut on
+                // sight — the mechanic teaches itself before
+                // the directives and the Shop supply more.
+                // New games only; existing saves keep what
+                // they have earned.
+                SpeedupChips5 = 3,
                 LastEnergyDate = DateTime.Now.ToString("yyyy-MM-dd"),
                 TutorialStep = 0,
                 ResearchTourStep = 0,
