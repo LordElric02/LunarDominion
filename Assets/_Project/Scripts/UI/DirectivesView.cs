@@ -44,7 +44,7 @@ namespace LunarDominion.UI
                 new Vector2(0.14f, 0.05f), new Vector2(0.86f, 0.95f),
                 Vector2.zero, Vector2.zero);
 
-            var title = UIHelpers.LabelInRect(card, "Title", "DAILY DIRECTIVES", 34,
+            var title = UIHelpers.LabelInRect(card, "Title", "DAILY QUESTS", 34,
                 Color.white, new Rect(0.04f, 0.90f, 0.70f, 0.97f),
                 TextAnchor.MiddleLeft);
             title.verticalOverflow = VerticalWrapMode.Overflow;

@@ -22,6 +22,19 @@ namespace LunarDominion.UI
     {
         public event Action<NavTab> OnTabSelected;
 
+        // Quests (Patrick 2026-12-12): the Daily Directives
+        // panel moved from the TopBar into this bar as a
+        // seventh button named Quests — a button, not a tab:
+        // it opens the panel and switches nothing. It carries
+        // the claimable-reward badge the TopBar button had.
+        public event Action OnQuestsClicked;
+        public Func<int> ClaimableCountProvider;
+        private Button _questsButton;
+        private GameObject _questsBadge;
+        private Text _questsBadgeText;
+        private bool _questsEnabled = true;
+        private float _badgeTimer;
+
         private GameObject _bar;
         private GameObject _toggleRoot;
         private RectTransform _toggleRt;
@@ -90,15 +103,15 @@ namespace LunarDominion.UI
                 new Vector2(0f, -4f), Vector2.zero);
             var rimImg = rim.GetComponent<Image>();
             if (rimImg != null) rimImg.raycastTarget = false;
-            // Five tabs since the Army tab returned (2026-11-12,
-            // standing armies): Base / Heroes / Army / Research /
-            // Map. Each tab takes an equal share of the bar.
-            string[] labels = { "Base", "Heroes", "Army", "Research", "Map", "Leaderboards" };
+            // Seven slots since Quests joined the bar
+            // (2026-12-12): six tabs plus the Quests button.
+            // Each takes an equal share of the bar.
+            string[] labels = { "Base", "Heroes", "Army", "Research", "Map", "Leaderboards", "Quests" };
             NavTab[] tabs = { NavTab.Base, NavTab.Heroes, NavTab.Army, NavTab.Research, NavTab.Map, NavTab.Leaderboards };
             float step = 1f / labels.Length;
             for (int i = 0; i < labels.Length; i++)
             {
-                var tab = tabs[i];
+                bool isQuests = i >= tabs.Length;
                 var btn = UIHelpers.Button(_bar, labels[i] + "Tab", labels[i], 28,
                     UIHelpers.Hex("#1A2436"), Color.white);
                 var rt = btn.GetComponent<RectTransform>();
@@ -106,8 +119,17 @@ namespace LunarDominion.UI
                 rt.anchorMax = new Vector2((i + 1) * step - 0.01f, 0.85f);
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
-                btn.onClick.AddListener(() => OnTabSelected?.Invoke(tab));
-                _tabButtons[(int)tab] = btn;
+                if (isQuests)
+                {
+                    _questsButton = btn;
+                    btn.onClick.AddListener(() => OnQuestsClicked?.Invoke());
+                }
+                else
+                {
+                    var tab = tabs[i];
+                    btn.onClick.AddListener(() => OnTabSelected?.Invoke(tab));
+                    _tabButtons[(int)tab] = btn;
+                }
                 // Icon over label (2026-12-04 HUD pass,
                 // Patrick's mockup): the glyph sits in the
                 // button's upper half, the name underneath
@@ -141,6 +163,24 @@ namespace LunarDominion.UI
                 }
             }
 
+            // Claimable-reward badge on the Quests button:
+            // the red disc rides its top-right corner, the
+            // count centred on it. Painted by
+            // RefreshQuestsBadge on a half-second poll.
+            if (_questsButton != null)
+            {
+                _questsBadge = UIHelpers.Panel(_questsButton.gameObject, "QuestsBadge",
+                    UIHelpers.Hex("#C0392B"),
+                    new Vector2(1f, 1f), new Vector2(1f, 1f),
+                    new Vector2(-52f, -8f), new Vector2(-8f, 36f));
+                var badgeImg = _questsBadge.GetComponent<Image>();
+                if (badgeImg != null) badgeImg.raycastTarget = false;
+                _questsBadgeText = UIHelpers.LabelInRect(_questsBadge, "QuestsBadgeText", "", 20,
+                    Color.white, 0f, 0f, 1f, 1f);
+                _questsBadgeText.alignment = TextAnchor.MiddleCenter;
+                _questsBadge.SetActive(false);
+            }
+
             // The summon button: same panel/button styling as the
             // Map's BASE/FIND corner cluster, parked at the bottom-
             // LEFT edge (Patrick 2026-11-18, moved from bottom-
@@ -165,6 +205,46 @@ namespace LunarDominion.UI
             toggleBtn.onClick.AddListener(Toggle);
 
             Refresh();
+        }
+
+        /// <summary>Enable or grey out the Quests button —
+        /// the onboarding tour locks it like a tab (the
+        /// SetTabEnabled treatment, kept separate because
+        /// Quests is not a NavTab).</summary>
+        public void SetQuestsEnabled(bool enabled)
+        {
+            _questsEnabled = enabled;
+            if (_questsButton == null) return;
+            _questsButton.interactable = enabled;
+            var img = _questsButton.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#1A2436") : UIHelpers.Hex("#12161D");
+            var label = _questsButton.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            var raw = _questsButton.GetComponentInChildren<RawImage>();
+            if (raw != null) raw.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            RefreshQuestsBadge();
+        }
+
+        private void Update()
+        {
+            _badgeTimer += Time.deltaTime;
+            if (_badgeTimer < 0.5f) return;
+            _badgeTimer = 0f;
+            RefreshQuestsBadge();
+        }
+
+        private void RefreshQuestsBadge()
+        {
+            if (_questsButton == null) return;
+            int count = ClaimableCountProvider != null ? ClaimableCountProvider() : 0;
+            if (_questsBadge != null) _questsBadge.SetActive(count > 0);
+            if (_questsBadgeText != null) _questsBadgeText.text = count.ToString();
+            if (_questsEnabled)
+            {
+                var img = _questsButton.GetComponent<Image>();
+                if (img != null)
+                    img.color = count > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#1A2436");
+            }
         }
 
         /// <summary>External suppression: the Map (ExteriorView)

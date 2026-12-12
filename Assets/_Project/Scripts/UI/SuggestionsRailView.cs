@@ -66,6 +66,8 @@ namespace LunarDominion.UI
         public Action<BuildingId> OpenBuilding;
         public Action OpenCampFind;
         public Action OpenLair;
+        public Func<int> QuestsClaimable;
+        public Action OpenQuests;
 
         public void Build(Canvas canvas, GameController controller)
         {
@@ -268,6 +270,7 @@ namespace LunarDominion.UI
 
             var all = new List<Suggestion>();
             AddInjured(all, state);
+            AddQuests(all, state);
             // The rail's handoff (Patrick 2026-12-11): an
             // idle army plus a resource worth harvesting
             // earns the specific farming card, which stands
@@ -434,6 +437,28 @@ namespace LunarDominion.UI
                 OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Map); }
             });
             return true;
+        }
+
+        // Quests reminder (Patrick 2026-12-12): when a daily
+        // quest's reward sits unclaimed, the rail says so and
+        // a tap opens the Quests panel. The FactsKey carries
+        // the claimable count, so dismissing the card re-arms
+        // it when another quest completes.
+        private void AddQuests(List<Suggestion> all, GameState state)
+        {
+            if (QuestsClaimable == null || OpenQuests == null) return;
+            int n = QuestsClaimable();
+            if (n <= 0) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "quests",
+                Score = 84f,
+                Plate = "Q",
+                Title = n == 1 ? "Quest reward waiting" : n + " quest rewards waiting",
+                Detail = "Open Quests to claim.",
+                FactsKey = "claimable=" + n,
+                OnTap = () => OpenQuests()
+            });
         }
 
         private void AddEnergy(List<Suggestion> all, GameState state)

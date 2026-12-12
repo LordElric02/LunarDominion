@@ -167,16 +167,14 @@ namespace LunarDominion.Bootstrap
             _shopView.Build(canvas, _controller);
             _topBar.OnShopClicked += () => _shopView?.Show();
 
-            // Daily Directives (2026-12-12): the panel reads
-            // the controller's service, which reads the live
+            // Daily Quests (2026-12-12): the panel reads the
+            // controller's service, which reads the live
             // state — nothing here can go stale on a reset.
-            // The badge count is pulled by the TopBar at
-            // Refresh, like the Inbox unread count.
+            // The panel opens from the bottom bar's Quests
+            // button (wired after the bar is built, below);
+            // the bar pulls the badge count itself.
             _directivesView = new GameObject("DirectivesView").AddComponent<DirectivesView>();
             _directivesView.Build(canvas, _controller);
-            _topBar.ClaimableCountProvider = () => _controller.Directives != null
-                ? _controller.Directives.ClaimableCount : 0;
-            _topBar.OnDirectivesClicked += () => _directivesView?.Show();
 
             _buildingPanel = new GameObject("BuildingPanelView").AddComponent<BuildingPanelView>();
             _buildingPanel.Build(canvas, _controller);
@@ -198,6 +196,9 @@ namespace LunarDominion.Bootstrap
             _bottomNav = new GameObject("BottomNavView").AddComponent<BottomNavView>();
             _bottomNav.Build(canvas);
             _bottomNav.OnTabSelected += OnTabSelected;
+            _bottomNav.ClaimableCountProvider = () => _controller.Directives != null
+                ? _controller.Directives.ClaimableCount : 0;
+            _bottomNav.OnQuestsClicked += () => _directivesView?.Show();
 
             // Suggestions rail (2026-12-09, Patrick): scored
             // action cards on the left edge of the Base and Map
@@ -226,6 +227,9 @@ namespace LunarDominion.Bootstrap
                 _exteriorView.OpenCampFind();
             };
             _suggestionsRail.OpenLair = () => OpenLairView();
+            _suggestionsRail.QuestsClaimable = () => _controller.Directives != null
+                ? _controller.Directives.ClaimableCount : 0;
+            _suggestionsRail.OpenQuests = () => _directivesView?.Show();
             _suggestionsRail.CanShow = () =>
             {
                 var st = _controller.State;
@@ -257,7 +261,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _tutorialView.SetInboxEnabled = enabled => _topBar.SetInboxEnabled(enabled);
             _tutorialView.SetShopEnabled = enabled => _topBar.SetShopEnabled(enabled);
-            _tutorialView.SetDirectivesEnabled = enabled => _topBar.SetDirectivesEnabled(enabled);
+            _tutorialView.SetDirectivesEnabled = enabled => _bottomNav.SetQuestsEnabled(enabled);
             _tutorialView.SetNameEditorLocked = locked => _topBar.SetNameEditorLocked(locked);
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = mode => { if (_heroesView != null) _heroesView.TourGuideMode = mode; };
@@ -378,7 +382,6 @@ namespace LunarDominion.Bootstrap
             _exteriorView.SetVisible(false);
             _topBar.SetInboxVisible(false);
             _topBar.SetShopVisible(false);
-            _topBar.SetDirectivesVisible(false);
             _lairOpen = true;
             _lairView.Show();
             _music?.PlayLair();
@@ -682,7 +685,6 @@ namespace LunarDominion.Bootstrap
             // where it stays hidden until the Base tab is picked.
             _topBar.SetInboxVisible(tab == NavTab.Base);
             _topBar.SetShopVisible(tab == NavTab.Base);
-            _topBar.SetDirectivesVisible(tab == NavTab.Base);
             // Music follows the area: the Map gets the Exterior theme;
             // every management tab keeps the Base theme. (Entering the
             // lair overrides this via OpenLairView.)
