@@ -67,6 +67,8 @@ namespace LunarDominion.UI
         public Action OpenCampFind;
         public Action OpenLair;
         public Func<int> QuestsClaimable;
+        public Func<bool> QuestsAnyClaimed;
+        public Func<string> QuestsDayStamp;
         public Action OpenQuests;
 
         public void Build(Canvas canvas, GameController controller)
@@ -439,24 +441,42 @@ namespace LunarDominion.UI
             return true;
         }
 
-        // Quests reminder (Patrick 2026-12-12): when a daily
-        // quest's reward sits unclaimed, the rail says so and
-        // a tap opens the Quests panel. The FactsKey carries
-        // the claimable count, so dismissing the card re-arms
-        // it when another quest completes.
+        // Quests reminder (Patrick 2026-12-12): two states.
+        // A reward sitting unclaimed tops the rail and opens
+        // the Quests panel on tap; before anything is
+        // claimed today, a starter card announces the fresh
+        // set instead — with none done, as on a fresh
+        // morning, that card is the only signal quests
+        // exist. FactsKeys carry the claimable count / the
+        // day stamp, so dismissals re-arm when the facts
+        // change.
         private void AddQuests(List<Suggestion> all, GameState state)
         {
             if (QuestsClaimable == null || OpenQuests == null) return;
             int n = QuestsClaimable();
-            if (n <= 0) return;
+            if (n > 0)
+            {
+                all.Add(new Suggestion
+                {
+                    RuleId = "quests",
+                    Score = 84f,
+                    Plate = "Q",
+                    Title = n == 1 ? "Quest reward waiting" : n + " quest rewards waiting",
+                    Detail = "Open Quests to claim.",
+                    FactsKey = "claimable=" + n,
+                    OnTap = () => OpenQuests()
+                });
+                return;
+            }
+            if (QuestsAnyClaimed == null || QuestsAnyClaimed()) return;
             all.Add(new Suggestion
             {
                 RuleId = "quests",
-                Score = 84f,
+                Score = 56f,
                 Plate = "Q",
-                Title = n == 1 ? "Quest reward waiting" : n + " quest rewards waiting",
-                Detail = "Open Quests to claim.",
-                FactsKey = "claimable=" + n,
+                Title = "Today's quests are up",
+                Detail = "Fresh quests for today — tap to view.",
+                FactsKey = "starter=" + (QuestsDayStamp != null ? QuestsDayStamp() : ""),
                 OnTap = () => OpenQuests()
             });
         }

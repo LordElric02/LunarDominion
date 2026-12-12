@@ -198,6 +198,8 @@ namespace LunarDominion.Bootstrap
             _bottomNav.OnTabSelected += OnTabSelected;
             _bottomNav.ClaimableCountProvider = () => _controller.Directives != null
                 ? _controller.Directives.ClaimableCount : 0;
+            _bottomNav.QuestsRemainingProvider = () => _controller.Directives != null
+                ? _controller.Directives.RemainingCount : 0;
             _bottomNav.OnQuestsClicked += () => _directivesView?.Show();
 
             // Suggestions rail (2026-12-09, Patrick): scored
@@ -229,6 +231,10 @@ namespace LunarDominion.Bootstrap
             _suggestionsRail.OpenLair = () => OpenLairView();
             _suggestionsRail.QuestsClaimable = () => _controller.Directives != null
                 ? _controller.Directives.ClaimableCount : 0;
+            _suggestionsRail.QuestsAnyClaimed = () => _controller.Directives != null
+                && _controller.Directives.AnyClaimed();
+            _suggestionsRail.QuestsDayStamp = () => _controller.Directives != null
+                ? _controller.Directives.DayStamp : "";
             _suggestionsRail.OpenQuests = () => _directivesView?.Show();
             _suggestionsRail.CanShow = () =>
             {

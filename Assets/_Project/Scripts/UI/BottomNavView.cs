@@ -29,6 +29,7 @@ namespace LunarDominion.UI
         // the claimable-reward badge the TopBar button had.
         public event Action OnQuestsClicked;
         public Func<int> ClaimableCountProvider;
+        public Func<int> QuestsRemainingProvider;
         private Button _questsButton;
         private GameObject _questsBadge;
         private Text _questsBadgeText;
@@ -163,9 +164,9 @@ namespace LunarDominion.UI
                 }
             }
 
-            // Claimable-reward badge on the Quests button:
-            // the red disc rides its top-right corner, the
-            // count centred on it. Painted by
+            // Badge on the Quests button: the red disc rides
+            // its top-right corner, its number the quests
+            // still to do today. Painted by
             // RefreshQuestsBadge on a half-second poll.
             if (_questsButton != null)
             {
@@ -236,14 +237,20 @@ namespace LunarDominion.UI
         private void RefreshQuestsBadge()
         {
             if (_questsButton == null) return;
-            int count = ClaimableCountProvider != null ? ClaimableCountProvider() : 0;
-            if (_questsBadge != null) _questsBadge.SetActive(count > 0);
-            if (_questsBadgeText != null) _questsBadgeText.text = count.ToString();
+            int claimable = ClaimableCountProvider != null ? ClaimableCountProvider() : 0;
+            // The number counts quests still to do today
+            // (Patrick 2026-12-12) — it is up all day and
+            // counts down as quests complete. The gold tint
+            // keeps its separate meaning: a reward is
+            // waiting to be claimed.
+            int remaining = QuestsRemainingProvider != null ? QuestsRemainingProvider() : claimable;
+            if (_questsBadge != null) _questsBadge.SetActive(remaining > 0);
+            if (_questsBadgeText != null) _questsBadgeText.text = remaining.ToString();
             if (_questsEnabled)
             {
                 var img = _questsButton.GetComponent<Image>();
                 if (img != null)
-                    img.color = count > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#1A2436");
+                    img.color = claimable > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#1A2436");
             }
         }
 

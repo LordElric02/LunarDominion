@@ -136,7 +136,7 @@ namespace LunarDominion.Directives
         }
 
         /// <summary>Completed-but-unclaimed count — the
-        /// TopBar badge number.</summary>
+        /// claimable signal (gold tint on the Quests button).</summary>
         public int ClaimableCount
         {
             get
@@ -145,6 +145,45 @@ namespace LunarDominion.Directives
                 int n = 0;
                 for (int i = 0; i < Defs.Length; i++)
                     if (CanClaim(Defs[i].Id)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>True once any of today's quests has been
+        /// claimed — the rail's starter card retires then:
+        /// the player demonstrably knows quests exist.</summary>
+        public bool AnyClaimed()
+        {
+            EnsureToday();
+            if (_state.DirectiveClaimed == null) return false;
+            for (int i = 0; i < _state.DirectiveClaimed.Length; i++)
+                if (_state.DirectiveClaimed[i]) return true;
+            return false;
+        }
+
+        /// <summary>Today's stamp (yyyy-MM-dd), for keys
+        /// that must re-arm at the midnight reset.</summary>
+        public string DayStamp
+        {
+            get { EnsureToday(); return _state.DirectivesDate ?? ""; }
+        }
+
+        /// <summary>Quests still to do today, counting only
+        /// the ones this player can actually attempt — Lair
+        /// Probe joins at Nexus 10, its unlock. The Quests
+        /// button's badge number (Patrick 2026-12-12).</summary>
+        public int RemainingCount
+        {
+            get
+            {
+                EnsureToday();
+                int n = 0;
+                for (int i = 0; i < Defs.Length; i++)
+                {
+                    var id = Defs[i].Id;
+                    if (id == DirectiveId.LairProbe && _state.NexusLevel < 10) continue;
+                    if (!IsComplete(id)) n++;
+                }
                 return n;
             }
         }
