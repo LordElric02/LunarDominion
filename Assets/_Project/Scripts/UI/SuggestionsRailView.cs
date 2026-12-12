@@ -447,9 +447,12 @@ namespace LunarDominion.UI
         // claimed today, a starter card announces the fresh
         // set instead — with none done, as on a fresh
         // morning, that card is the only signal quests
-        // exist. FactsKeys carry the claimable count / the
-        // day stamp, so dismissals re-arm when the facts
-        // change.
+        // exist. The starter scores 64: above the Lab card's
+        // 62/50 in both its branches (Patrick's call after
+        // the first Play video ranked it fourth, unseen),
+        // below the hero and lair-first cards. FactsKeys
+        // carry the claimable count / the day stamp, so
+        // dismissals re-arm when the facts change.
         private void AddQuests(List<Suggestion> all, GameState state)
         {
             if (QuestsClaimable == null || OpenQuests == null) return;
@@ -472,7 +475,7 @@ namespace LunarDominion.UI
             all.Add(new Suggestion
             {
                 RuleId = "quests",
-                Score = 56f,
+                Score = 64f,
                 Plate = "Q",
                 Title = "Today's quests are up",
                 Detail = "Fresh quests for today — tap to view.",
