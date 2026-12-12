@@ -19,6 +19,7 @@ namespace LunarDominion.UI
         private class Row
         {
             public DirectiveDef Def;
+            public GameObject Root;
             public Text Progress;
             public Button Claim;
             public Text ClaimLabel;
@@ -108,6 +109,7 @@ namespace LunarDominion.UI
             _rows.Add(new Row
             {
                 Def = def,
+                Root = rowPanel,
                 Progress = task,
                 Claim = claim,
                 ClaimLabel = claim.GetComponentInChildren<Text>()
@@ -128,10 +130,34 @@ namespace LunarDominion.UI
             var svc = _controller.Directives;
             if (svc == null) return;
             svc.EnsureToday();
+            // Visibility (Patrick 2026-12-12): a quest shows
+            // only when the player can actually do it — Lair
+            // Probe waits for the lair's own unlock, Nexus 10
+            // (the gate the map node itself states). Hidden
+            // rows collapse: visible rows reflow into the
+            // freed slots so no gap is left.
+            int nexus = _controller.State != null ? _controller.State.NexusLevel : 0;
+            int slot = 0;
             for (int i = 0; i < _rows.Count; i++)
             {
                 var row = _rows[i];
                 var def = row.Def;
+                bool visible = def.Id != DirectiveId.LairProbe || nexus >= 10;
+                if (row.Root != null)
+                {
+                    row.Root.SetActive(visible);
+                    if (visible)
+                    {
+                        var rrt = row.Root.GetComponent<RectTransform>();
+                        float y1 = 0.815f - slot * 0.165f;
+                        rrt.anchorMin = new Vector2(0.04f, y1 - 0.150f);
+                        rrt.anchorMax = new Vector2(0.96f, y1);
+                        rrt.offsetMin = Vector2.zero;
+                        rrt.offsetMax = Vector2.zero;
+                    }
+                }
+                if (!visible) continue;
+                slot++;
                 int progress = svc.ProgressOf(def.Id);
                 bool claimed = svc.IsClaimed(def.Id);
                 bool claimable = svc.CanClaim(def.Id);
