@@ -71,10 +71,12 @@ namespace LunarDominion.UI
 
             // Banner (mockup A): a painted strip under the
             // header. The art is 16:9 and the strip is far
-            // wider than it is tall, so the image fills by
-            // envelope and the strip's Mask clips the crop —
-            // the BossLairView backdrop pattern. Missing art
-            // simply leaves the band empty.
+            // wider than it is tall; instead of an envelope
+            // fit (which centres on the gas giant and crops
+            // the base out — Patrick's first Play shot), the
+            // RawImage fills the strip and its uvRect selects
+            // the band the base and the landed ship sit in:
+            // 20%–45% up from the art's bottom edge.
             var bannerTex = Resources.Load<Texture2D>("Textures/Quests/banner");
             if (bannerTex != null)
             {
@@ -82,22 +84,19 @@ namespace LunarDominion.UI
                     Color.white,
                     new Vector2(0.04f, 0.672f), new Vector2(0.96f, 0.838f),
                     Vector2.zero, Vector2.zero);
-                strip.AddComponent<Mask>();
                 var stripImg = strip.GetComponent<Image>();
                 if (stripImg != null) stripImg.raycastTarget = false;
                 var bannerGo = new GameObject("BannerArt");
                 bannerGo.transform.SetParent(strip.transform, false);
                 var brt = bannerGo.AddComponent<RectTransform>();
-                brt.anchorMin = new Vector2(0.5f, 0.5f);
-                brt.anchorMax = new Vector2(0.5f, 0.5f);
-                brt.sizeDelta = new Vector2(1200f, 675f);
-                brt.anchoredPosition = Vector2.zero;
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = Vector2.one;
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
                 var bImg = bannerGo.AddComponent<RawImage>();
                 bImg.texture = bannerTex;
+                bImg.uvRect = new Rect(0f, 0.20f, 1f, 0.25f);
                 bImg.raycastTarget = false;
-                var fitter = bannerGo.AddComponent<AspectRatioFitter>();
-                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                fitter.aspectRatio = (float)bannerTex.width / bannerTex.height;
             }
 
             for (int i = 0; i < DirectivesService.Defs.Length; i++)
