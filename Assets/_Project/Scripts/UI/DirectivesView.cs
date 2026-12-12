@@ -44,6 +44,10 @@ namespace LunarDominion.UI
                 UIHelpers.Hex("#050D20"),
                 new Vector2(0.14f, 0.05f), new Vector2(0.86f, 0.95f),
                 Vector2.zero, Vector2.zero);
+            // Graphics pass (Patrick 2026-12-12, mockup A):
+            // the Research screen's circuit texture under the
+            // whole card, at low alpha.
+            ResearchView.AddCircuitLayer(card, 0.30f);
 
             var title = UIHelpers.LabelInRect(card, "Title", "DAILY QUESTS", 34,
                 Color.white, new Rect(0.04f, 0.90f, 0.70f, 0.97f),
@@ -65,10 +69,41 @@ namespace LunarDominion.UI
             closeRt.offsetMax = Vector2.zero;
             close.onClick.AddListener(Hide);
 
+            // Banner (mockup A): a painted strip under the
+            // header. The art is 16:9 and the strip is far
+            // wider than it is tall, so the image fills by
+            // envelope and the strip's Mask clips the crop —
+            // the BossLairView backdrop pattern. Missing art
+            // simply leaves the band empty.
+            var bannerTex = Resources.Load<Texture2D>("Textures/Quests/banner");
+            if (bannerTex != null)
+            {
+                var strip = UIHelpers.Panel(card, "BannerStrip",
+                    Color.white,
+                    new Vector2(0.04f, 0.672f), new Vector2(0.96f, 0.838f),
+                    Vector2.zero, Vector2.zero);
+                strip.AddComponent<Mask>();
+                var stripImg = strip.GetComponent<Image>();
+                if (stripImg != null) stripImg.raycastTarget = false;
+                var bannerGo = new GameObject("BannerArt");
+                bannerGo.transform.SetParent(strip.transform, false);
+                var brt = bannerGo.AddComponent<RectTransform>();
+                brt.anchorMin = new Vector2(0.5f, 0.5f);
+                brt.anchorMax = new Vector2(0.5f, 0.5f);
+                brt.sizeDelta = new Vector2(1200f, 675f);
+                brt.anchoredPosition = Vector2.zero;
+                var bImg = bannerGo.AddComponent<RawImage>();
+                bImg.texture = bannerTex;
+                bImg.raycastTarget = false;
+                var fitter = bannerGo.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fitter.aspectRatio = (float)bannerTex.width / bannerTex.height;
+            }
+
             for (int i = 0; i < DirectivesService.Defs.Length; i++)
             {
-                float y1 = 0.815f - i * 0.165f;
-                float y0 = y1 - 0.150f;
+                float y0, y1;
+                RowSlot(i, out y0, out y1);
                 BuildRow(card, DirectivesService.Defs[i], y0, y1);
             }
 
@@ -80,6 +115,28 @@ namespace LunarDominion.UI
             _root.SetActive(false);
         }
 
+        // Row slot geometry, shared by Build and by the
+        // Refresh reflow so a hidden row's slot is computed
+        // the same way in both places. Slots run below the
+        // banner band.
+        private static void RowSlot(int slot, out float y0, out float y1)
+        {
+            y1 = 0.652f - slot * 0.130f;
+            y0 = y1 - 0.120f;
+        }
+
+        private static string IconKey(DirectiveId id)
+        {
+            switch (id)
+            {
+                case DirectiveId.SupplyRun: return "supply";
+                case DirectiveId.FieldSweep: return "sweep";
+                case DirectiveId.LairProbe: return "lair";
+                case DirectiveId.ForwardMotion: return "motion";
+                default: return "";
+            }
+        }
+
         private void BuildRow(GameObject card, DirectiveDef def, float y0, float y1)
         {
             var rowPanel = UIHelpers.Panel(card, "Row" + def.Id,
@@ -87,13 +144,34 @@ namespace LunarDominion.UI
                 new Vector2(0.04f, y0), new Vector2(0.96f, y1),
                 Vector2.zero, Vector2.zero);
 
+            // Medallion (mockup A): a painted quest icon at
+            // the row's left; the labels shift right to make
+            // room. Missing art keeps the original layout, so
+            // a code-only pull is always safe.
+            var iconTex = Resources.Load<Texture2D>("Textures/Quests/icon_" + IconKey(def.Id));
+            float textX = 0.02f;
+            if (iconTex != null)
+            {
+                var iconGo = new GameObject("Medallion");
+                iconGo.transform.SetParent(rowPanel.transform, false);
+                var irt = iconGo.AddComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0.008f, 0.06f);
+                irt.anchorMax = new Vector2(0.090f, 0.94f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+                var raw = iconGo.AddComponent<RawImage>();
+                raw.texture = iconTex;
+                raw.raycastTarget = false;
+                textX = 0.105f;
+            }
+
             var name = UIHelpers.LabelInRect(rowPanel, "Name", def.Title, 26,
-                Color.white, new Rect(0.02f, 0.52f, 0.74f, 0.96f),
+                Color.white, new Rect(textX, 0.52f, 0.74f, 0.96f),
                 TextAnchor.MiddleLeft);
             name.verticalOverflow = VerticalWrapMode.Overflow;
             var task = UIHelpers.LabelInRect(rowPanel, "Task", def.Task, 20,
                 new Color(0.75f, 0.82f, 0.92f),
-                new Rect(0.02f, 0.06f, 0.74f, 0.50f), TextAnchor.MiddleLeft);
+                new Rect(textX, 0.06f, 0.74f, 0.50f), TextAnchor.MiddleLeft);
             task.verticalOverflow = VerticalWrapMode.Overflow;
 
             var claim = UIHelpers.Button(rowPanel, "Claim" + def.Id, "", 22,
@@ -148,9 +226,10 @@ namespace LunarDominion.UI
                     row.Root.SetActive(visible);
                     if (visible)
                     {
+                        float y0, y1;
+                        RowSlot(slot, out y0, out y1);
                         var rrt = row.Root.GetComponent<RectTransform>();
-                        float y1 = 0.815f - slot * 0.165f;
-                        rrt.anchorMin = new Vector2(0.04f, y1 - 0.150f);
+                        rrt.anchorMin = new Vector2(0.04f, y0);
                         rrt.anchorMax = new Vector2(0.96f, y1);
                         rrt.offsetMin = Vector2.zero;
                         rrt.offsetMax = Vector2.zero;

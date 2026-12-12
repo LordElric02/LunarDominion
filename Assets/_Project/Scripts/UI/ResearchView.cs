@@ -278,7 +278,9 @@ namespace LunarDominion.UI
         // 2026-12-10, after the mockups' circuit backdrops): a
         // generated trace pattern stretched over the surface at
         // low alpha, always the bottom child, never raycast.
-        private static void AddCircuitLayer(GameObject parent, float alpha)
+        // Public since 2026-12-12: the Quests panel layers the
+        // same texture under its card.
+        public static void AddCircuitLayer(GameObject parent, float alpha)
         {
             var go = new GameObject("CircuitBg");
             go.transform.SetParent(parent.transform, false);
