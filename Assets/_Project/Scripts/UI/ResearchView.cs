@@ -59,6 +59,12 @@ namespace LunarDominion.UI
         private Text _detailNext;
         private Text _detailCost;
         private Button _detailButton;
+        // Speedup chip buttons (2026-12-12): they take the
+        // detail button's row while a research is running —
+        // in that state the RESEARCH button only ever shows
+        // a disabled RESEARCHING, so the row is free.
+        private Button _chip5Button;
+        private Button _chip15Button;
         private Image[] _detailPips;
         private Image _detailArt;
         private Text _detailArtGlyph;
@@ -194,6 +200,39 @@ namespace LunarDominion.UI
             brt.offsetMax = Vector2.zero;
             _detailButton.onClick.AddListener(OnDetailResearchClicked);
             AddSheen(_detailButton.gameObject, 0.45f);
+
+            // Speedup chips (2026-12-12): two buttons sharing
+            // the detail button's row, shown only while a
+            // research is running (RefreshDetail swaps them).
+            _chip5Button = UIHelpers.Button(_detailPanel, "Chip5", "-5 MIN", 22,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var c5Rt = _chip5Button.GetComponent<RectTransform>();
+            c5Rt.anchorMin = new Vector2(0.05f, 0.03f);
+            c5Rt.anchorMax = new Vector2(0.49f, 0.135f);
+            c5Rt.offsetMin = Vector2.zero;
+            c5Rt.offsetMax = Vector2.zero;
+            _chip5Button.onClick.AddListener(() => OnChipClicked(5));
+            _chip15Button = UIHelpers.Button(_detailPanel, "Chip15", "-15 MIN", 22,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var c15Rt = _chip15Button.GetComponent<RectTransform>();
+            c15Rt.anchorMin = new Vector2(0.51f, 0.03f);
+            c15Rt.anchorMax = new Vector2(0.95f, 0.135f);
+            c15Rt.offsetMin = Vector2.zero;
+            c15Rt.offsetMax = Vector2.zero;
+            _chip15Button.onClick.AddListener(() => OnChipClicked(15));
+            _chip5Button.gameObject.SetActive(false);
+            _chip15Button.gameObject.SetActive(false);
+        }
+
+        private void OnChipClicked(int minutes)
+        {
+            if (_controller.Speedup == null) return;
+            if (_controller.Speedup.UseOnResearch(minutes))
+            {
+                _controller.SaveGame();
+            }
+            _controller.NotifyChanged();
+            Refresh();
         }
 
         // A soft white gradient sheen over the top of a surface
@@ -530,6 +569,31 @@ namespace LunarDominion.UI
                 _detailCost.text = $"{reason}  Cost: {CostText(cost)}";
                 UIHelpers.SetButtonEnabled(_detailButton, false);
                 if (btnText != null) btnText.text = maxed ? "MAX" : "RESEARCH";
+            }
+
+            // Speedup chips (2026-12-12): while ANY research
+            // runs, the chip buttons take the button row (the
+            // RESEARCH button is disabled in every branch
+            // then); the chips apply to the active research,
+            // whichever node is selected.
+            bool researching = _controller.Research.IsResearching;
+            if (_chip5Button != null && _chip15Button != null)
+            {
+                _chip5Button.gameObject.SetActive(researching);
+                _chip15Button.gameObject.SetActive(researching);
+                _detailButton.gameObject.SetActive(!researching);
+                if (researching)
+                {
+                    var speedup = _controller.Speedup;
+                    int chips5 = speedup != null ? speedup.Chips5 : 0;
+                    int chips15 = speedup != null ? speedup.Chips15 : 0;
+                    var l5 = _chip5Button.GetComponentInChildren<Text>();
+                    if (l5 != null) l5.text = $"-5 MIN (x{chips5})";
+                    UIHelpers.SetButtonEnabled(_chip5Button, chips5 > 0);
+                    var l15 = _chip15Button.GetComponentInChildren<Text>();
+                    if (l15 != null) l15.text = $"-15 MIN (x{chips15})";
+                    UIHelpers.SetButtonEnabled(_chip15Button, chips15 > 0);
+                }
             }
         }
 

@@ -68,6 +68,7 @@ namespace LunarDominion.Shop
             if (!CanBuy(product)) return false;
             if (product.Energy > 0 && _energy != null) _energy.AddReserve(product.Energy);
             if (product.Salvage > 0) _state.Salvage += product.Salvage;
+            if (product.Chips15 > 0) _state.SpeedupChips15 += product.Chips15;
             switch (product.Limit)
             {
                 case ShopLimit.OncePerAccount:

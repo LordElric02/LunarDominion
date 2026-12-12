@@ -25,6 +25,11 @@ namespace LunarDominion.Shop
         public string Blurb;
         public int Energy;
         public int Salvage;
+        // Speedup chips (2026-12-12): 15-minute chips granted
+        // by the Speedup Pack. Chips cut construction and
+        // research timers — time, not power, so they sit
+        // inside the same fight-axis rule as Energy/Salvage.
+        public int Chips15;
         public string Price;
         public ShopLimit Limit;
 
@@ -32,6 +37,7 @@ namespace LunarDominion.Shop
         {
             get
             {
+                if (Chips15 > 0) return Chips15 + " × 15m Speedup Chips";
                 if (Energy > 0 && Salvage > 0)
                     return Energy.ToString("N0") + " Energy + " + Salvage + " Salvage";
                 if (Salvage > 0) return Salvage + " Salvage";
@@ -87,6 +93,12 @@ namespace LunarDominion.Shop
                 Id = "war_chest", Name = "War Chest",
                 Blurb = "The big one — a week of hard campaigning in a single crate.",
                 Energy = 6500, Salvage = 0, Price = "$9.99", Limit = ShopLimit.Weekly
+            },
+            new ShopProduct
+            {
+                Id = "speedup_pack", Name = "Speedup Pack",
+                Blurb = "Three 15-minute chips — cut a construction or research timer.",
+                Energy = 0, Salvage = 0, Chips15 = 3, Price = "$1.99", Limit = ShopLimit.None
             }
         };
 

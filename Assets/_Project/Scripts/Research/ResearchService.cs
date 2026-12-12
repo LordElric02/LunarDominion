@@ -221,6 +221,18 @@ namespace LunarDominion.Research
             return true;
         }
 
+        /// <summary>Cut minutes off the running research
+        /// (speedup chips, 2026-12-12). Overshooting is fine —
+        /// the next TryComplete grants the level. Returns
+        /// false when nothing is researching.</summary>
+        public bool ApplySpeedup(int minutes)
+        {
+            if (!IsResearching || minutes <= 0) return false;
+            if (!TryParseFinishUtc(_state.ActiveResearchFinishUtc, out var finish)) return false;
+            _state.ActiveResearchFinishUtc = finish.AddMinutes(-minutes).ToString("o");
+            return true;
+        }
+
         /// <summary>DEV/test helper (2026-11-27, Patrick's request):
         /// finish the active research immediately. The cost was
         /// already paid in full by StartResearch — this only moves

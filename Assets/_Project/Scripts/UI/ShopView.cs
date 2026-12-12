@@ -60,13 +60,13 @@ namespace LunarDominion.UI
                 new[] { "energy_small", "energy_medium", "energy_large" },
                 0.700f);
             BuildSection(card, "BUNDLES", 0.402f,
-                new[] { "starter_pack", "expedition_bundle", "war_chest" },
+                new[] { "starter_pack", "expedition_bundle", "war_chest", "speedup_pack" },
                 0.397f);
 
             var footer = UIHelpers.LabelInRect(card, "Footer",
                 "Test build — purchases grant instantly while store checkout is being built. Energy lands in your reserve.",
                 16, new Color(0.62f, 0.70f, 0.80f),
-                new Rect(0.04f, 0.045f, 0.96f, 0.115f), TextAnchor.MiddleCenter);
+                new Rect(0.04f, 0.002f, 0.96f, 0.040f), TextAnchor.MiddleCenter);
             footer.verticalOverflow = VerticalWrapMode.Overflow;
 
             _root.SetActive(false);

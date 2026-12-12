@@ -52,6 +52,32 @@ namespace LunarDominion.UI
         // the click and drives both setters.
         public event Action OnShopClicked;
 
+        // Daily Directives (2026-12-12): the DIRECTIVES button
+        // sits right of the INBOX button and follows the same
+        // rules — Base tab only, locked while the tour runs.
+        // The badge counts completed-but-unclaimed directives,
+        // pulled at Refresh time like the Inbox unread count.
+        public event Action OnDirectivesClicked;
+        public Func<int> ClaimableCountProvider;
+        private Button _directivesButton;
+        private GameObject _directivesBadge;
+        private Text _directivesBadgeText;
+
+        public void SetDirectivesVisible(bool visible)
+        {
+            if (_directivesButton != null) _directivesButton.gameObject.SetActive(visible);
+        }
+
+        public void SetDirectivesEnabled(bool enabled)
+        {
+            if (_directivesButton == null) return;
+            _directivesButton.interactable = enabled;
+            var img = _directivesButton.GetComponent<Image>();
+            if (img != null) img.color = enabled ? UIHelpers.Hex("#2A3B52") : UIHelpers.Hex("#12161D");
+            var label = _directivesButton.GetComponentInChildren<Text>();
+            if (label != null) label.color = enabled ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+        }
+
         public void SetShopVisible(bool visible)
         {
             if (_shopButton != null) _shopButton.gameObject.SetActive(visible);
@@ -279,6 +305,41 @@ namespace LunarDominion.UI
                 _inboxBadgeText.raycastTarget = false;
                 _inboxBadge.SetActive(false);
             }
+            // Directives button, right of the inbox button
+            // (2026-12-12). Wider than the square icon buttons
+            // — it carries the word DIRECTIVES until icon art
+            // exists. The claimable count rides a red disc
+            // badge on its top-right corner, the inbox badge's
+            // pattern, built unconditionally (no icon mode).
+            _directivesButton = UIHelpers.Button(bar, "Directives", "DIRECTIVES", 20,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var dirRt = _directivesButton.GetComponent<RectTransform>();
+            dirRt.anchorMin = new Vector2(0.8875f, 0.14f);
+            dirRt.anchorMax = new Vector2(0.995f, 0.86f);
+            dirRt.offsetMin = Vector2.zero;
+            dirRt.offsetMax = Vector2.zero;
+            _directivesButton.onClick.AddListener(() => OnDirectivesClicked?.Invoke());
+            var dirFwd = _directivesButton.gameObject.AddComponent<HoverForwarder>();
+            dirFwd.OnEnter = () => ShowTip("Daily Directives", dirRt);
+            dirFwd.OnExit = HideTip;
+            _directivesBadge = new GameObject("DirectivesBadge");
+            _directivesBadge.transform.SetParent(_directivesButton.transform, false);
+            var dirBadgeRt = _directivesBadge.AddComponent<RectTransform>();
+            // Centred on the button's top-right corner. The
+            // button is wide (about 206 x 100 units), so the
+            // fractions differ per axis to keep the disc round.
+            dirBadgeRt.anchorMin = new Vector2(0.917f, 0.83f);
+            dirBadgeRt.anchorMax = new Vector2(1.083f, 1.17f);
+            dirBadgeRt.offsetMin = Vector2.zero;
+            dirBadgeRt.offsetMax = Vector2.zero;
+            var dirBadgeImg = _directivesBadge.AddComponent<Image>();
+            dirBadgeImg.sprite = DiscSprite();
+            dirBadgeImg.color = UIHelpers.Hex("#D32F2F");
+            dirBadgeImg.raycastTarget = false;
+            _directivesBadgeText = UIHelpers.LabelInRect(_directivesBadge, "Count", "", 20, Color.white,
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            _directivesBadgeText.raycastTarget = false;
+            _directivesBadge.SetActive(false);
             // Hover name tag (Patrick 2026-12-04): built
             // last so it draws over the bar; Update moves
             // and shows it. Hidden until the first hover.
@@ -747,6 +808,18 @@ namespace LunarDominion.UI
                 }
                 var img = _inboxButton.GetComponent<Image>();
                 if (img != null) img.color = unread > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#2A3B52");
+            }
+            if (_directivesButton != null)
+            {
+                int claimable = ClaimableCountProvider != null ? ClaimableCountProvider() : 0;
+                if (_directivesBadge != null)
+                {
+                    _directivesBadge.SetActive(claimable > 0);
+                    if (_directivesBadgeText != null)
+                        _directivesBadgeText.text = claimable > 0 ? claimable.ToString() : "";
+                }
+                var img = _directivesButton.GetComponent<Image>();
+                if (img != null) img.color = claimable > 0 ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#2A3B52");
             }
         }
     }

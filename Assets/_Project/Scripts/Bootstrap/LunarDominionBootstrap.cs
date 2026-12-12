@@ -38,6 +38,7 @@ namespace LunarDominion.Bootstrap
         private InboxService _inbox;
         private InboxView _inboxView;
         private ShopView _shopView;
+        private DirectivesView _directivesView;
         private MapPointData _selectedPoint;
         private BuildingPanelView _buildingPanel;
         private HeroesView _heroesView;
@@ -136,6 +137,7 @@ namespace LunarDominion.Bootstrap
             _lairView = new GameObject("BossLairView").AddComponent<BossLairView>();
             _lairView.Build(canvas, _controller);
             _lairView.OnFightComplete += OnLairFightComplete;
+            _lairView.OnFightStarted += () => _controller.Directives?.NoteLairAttempt();
             _lairView.OnCloseClicked += OnLairCloseClicked;
 
             // Map excursions (2026-11-09): the rules for sending the
@@ -164,6 +166,17 @@ namespace LunarDominion.Bootstrap
             _shopView = new GameObject("ShopView").AddComponent<ShopView>();
             _shopView.Build(canvas, _controller);
             _topBar.OnShopClicked += () => _shopView?.Show();
+
+            // Daily Directives (2026-12-12): the panel reads
+            // the controller's service, which reads the live
+            // state — nothing here can go stale on a reset.
+            // The badge count is pulled by the TopBar at
+            // Refresh, like the Inbox unread count.
+            _directivesView = new GameObject("DirectivesView").AddComponent<DirectivesView>();
+            _directivesView.Build(canvas, _controller);
+            _topBar.ClaimableCountProvider = () => _controller.Directives != null
+                ? _controller.Directives.ClaimableCount : 0;
+            _topBar.OnDirectivesClicked += () => _directivesView?.Show();
 
             _buildingPanel = new GameObject("BuildingPanelView").AddComponent<BuildingPanelView>();
             _buildingPanel.Build(canvas, _controller);
@@ -244,6 +257,7 @@ namespace LunarDominion.Bootstrap
             _tutorialView.CloseBuildingPanel = () => { if (_buildingPanel != null) _buildingPanel.Hide(); };
             _tutorialView.SetInboxEnabled = enabled => _topBar.SetInboxEnabled(enabled);
             _tutorialView.SetShopEnabled = enabled => _topBar.SetShopEnabled(enabled);
+            _tutorialView.SetDirectivesEnabled = enabled => _topBar.SetDirectivesEnabled(enabled);
             _tutorialView.SetNameEditorLocked = locked => _topBar.SetNameEditorLocked(locked);
             _tutorialView.SetArmyGuidance = active => { if (_armyView != null) _armyView.TourGuidanceActive = active; };
             _tutorialView.SetHeroesGuidance = mode => { if (_heroesView != null) _heroesView.TourGuideMode = mode; };
@@ -364,6 +378,7 @@ namespace LunarDominion.Bootstrap
             _exteriorView.SetVisible(false);
             _topBar.SetInboxVisible(false);
             _topBar.SetShopVisible(false);
+            _topBar.SetDirectivesVisible(false);
             _lairOpen = true;
             _lairView.Show();
             _music?.PlayLair();
@@ -531,6 +546,11 @@ namespace LunarDominion.Bootstrap
             _inbox?.Add(title, body,
                 result != null ? result.PlayerHealthByRound : null,
                 result != null ? result.EnemyHealthByRound : null);
+            // Field Sweep (2026-12-12): camp victories feed
+            // the Daily Directives. This event is camp-only —
+            // lair fights report through OnLairFightComplete.
+            if (result != null && result.Victory)
+                _controller.Directives?.NoteCampWin();
             RefreshMapNodeStates();
         }
 
@@ -609,6 +629,7 @@ namespace LunarDominion.Bootstrap
             _leaderboardsView.Hide();
             _inboxView?.Hide();
             _shopView?.Hide();
+            _directivesView?.Hide();
             switch (tab)
             {
                 case NavTab.Base:
@@ -661,6 +682,7 @@ namespace LunarDominion.Bootstrap
             // where it stays hidden until the Base tab is picked.
             _topBar.SetInboxVisible(tab == NavTab.Base);
             _topBar.SetShopVisible(tab == NavTab.Base);
+            _topBar.SetDirectivesVisible(tab == NavTab.Base);
             // Music follows the area: the Map gets the Exterior theme;
             // every management tab keeps the Base theme. (Entering the
             // lair overrides this via OpenLairView.)
@@ -686,6 +708,7 @@ namespace LunarDominion.Bootstrap
                 _exteriorView, () => _controller.SaveGame(), () => _controller.NotifyChanged());
             _excursions.OnExcursionResult += OnExcursionResult;
             _excursions.OnBattleResult += OnExcursionBattle;
+            _excursions.OnHarvestComplete += () => _controller.Directives?.NoteHarvest();
             _excursions.OnExcursionStateChanged += OnExcursionStateChanged;
         }
 

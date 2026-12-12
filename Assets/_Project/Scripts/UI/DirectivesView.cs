@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+using LunarDominion.Directives;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LunarDominion.UI
+{
+    /// <summary>Daily Directives (2026-12-12, Patrick): the
+    /// day's four structured goals as a checklist with
+    /// claimable rewards — the structured counterpart to
+    /// the Suggestions Rail's real-time nudges. Rows are
+    /// fixed (the set is fixed in DirectivesService.Defs);
+    /// Refresh re-reads progress/claimed from the service,
+    /// which reads the live state, so a DEV reset or account
+    /// switch can never strand the panel. Claiming pays
+    /// through the service and saves.</summary>
+    public class DirectivesView : MonoBehaviour
+    {
+        private class Row
+        {
+            public DirectiveDef Def;
+            public Text Progress;
+            public Button Claim;
+            public Text ClaimLabel;
+        }
+
+        private GameController _controller;
+        private GameObject _root;
+        private Text _chipsText;
+        private readonly List<Row> _rows = new List<Row>();
+
+        public bool IsShowing => _root != null && _root.activeSelf;
+
+        public void Build(Canvas canvas, GameController controller)
+        {
+            _controller = controller;
+
+            _root = UIHelpers.Panel(canvas.gameObject, "DirectivesRoot",
+                new Color(0f, 0f, 0f, 0.6f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            var card = UIHelpers.Panel(_root, "DirectivesCard",
+                UIHelpers.Hex("#050D20"),
+                new Vector2(0.14f, 0.05f), new Vector2(0.86f, 0.95f),
+                Vector2.zero, Vector2.zero);
+
+            var title = UIHelpers.LabelInRect(card, "Title", "DAILY DIRECTIVES", 34,
+                Color.white, new Rect(0.04f, 0.90f, 0.70f, 0.97f),
+                TextAnchor.MiddleLeft);
+            title.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var sub = UIHelpers.LabelInRect(card, "Subtitle",
+                "A fresh set lands at midnight. Unclaimed rewards expire at the reset.",
+                18, new Color(0.62f, 0.70f, 0.80f),
+                new Rect(0.04f, 0.845f, 0.80f, 0.895f), TextAnchor.MiddleLeft);
+            sub.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var close = UIHelpers.Button(card, "Close", "CLOSE", 20,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var closeRt = close.GetComponent<RectTransform>();
+            closeRt.anchorMin = new Vector2(0.86f, 0.905f);
+            closeRt.anchorMax = new Vector2(0.97f, 0.965f);
+            closeRt.offsetMin = Vector2.zero;
+            closeRt.offsetMax = Vector2.zero;
+            close.onClick.AddListener(Hide);
+
+            for (int i = 0; i < DirectivesService.Defs.Length; i++)
+            {
+                float y1 = 0.815f - i * 0.165f;
+                float y0 = y1 - 0.150f;
+                BuildRow(card, DirectivesService.Defs[i], y0, y1);
+            }
+
+            _chipsText = UIHelpers.LabelInRect(card, "Chips",
+                "", 19, new Color(0.75f, 0.82f, 0.92f),
+                new Rect(0.04f, 0.045f, 0.96f, 0.115f), TextAnchor.MiddleCenter);
+            _chipsText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            _root.SetActive(false);
+        }
+
+        private void BuildRow(GameObject card, DirectiveDef def, float y0, float y1)
+        {
+            var rowPanel = UIHelpers.Panel(card, "Row" + def.Id,
+                UIHelpers.Hex("#0A1A30"),
+                new Vector2(0.04f, y0), new Vector2(0.96f, y1),
+                Vector2.zero, Vector2.zero);
+
+            var name = UIHelpers.LabelInRect(rowPanel, "Name", def.Title, 26,
+                Color.white, new Rect(0.02f, 0.52f, 0.74f, 0.96f),
+                TextAnchor.MiddleLeft);
+            name.verticalOverflow = VerticalWrapMode.Overflow;
+            var task = UIHelpers.LabelInRect(rowPanel, "Task", def.Task, 20,
+                new Color(0.75f, 0.82f, 0.92f),
+                new Rect(0.02f, 0.06f, 0.74f, 0.50f), TextAnchor.MiddleLeft);
+            task.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var claim = UIHelpers.Button(rowPanel, "Claim" + def.Id, "", 22,
+                UIHelpers.Hex("#1F6F43"), Color.white);
+            var rt = claim.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.78f, 0.16f);
+            rt.anchorMax = new Vector2(0.98f, 0.84f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var captured = def;
+            claim.onClick.AddListener(() => OnClaim(captured));
+
+            _rows.Add(new Row
+            {
+                Def = def,
+                Progress = task,
+                Claim = claim,
+                ClaimLabel = claim.GetComponentInChildren<Text>()
+            });
+        }
+
+        private void OnClaim(DirectiveDef def)
+        {
+            if (_controller.Directives == null) return;
+            if (!_controller.Directives.Claim(def.Id)) return;
+            _controller.SaveGame();
+            _controller.NotifyChanged();
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            var svc = _controller.Directives;
+            if (svc == null) return;
+            svc.EnsureToday();
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var def = row.Def;
+                int progress = svc.ProgressOf(def.Id);
+                bool claimed = svc.IsClaimed(def.Id);
+                bool claimable = svc.CanClaim(def.Id);
+                // The task line carries the reward and the
+                // progress count, so a row reads completely
+                // without a second label.
+                row.Progress.text = $"{def.Task}  •  {def.RewardText}  •  {progress}/{def.Target}";
+                row.Claim.interactable = claimable;
+                row.ClaimLabel.text = claimed ? "CLAIMED" : claimable ? "CLAIM" : $"{progress}/{def.Target}";
+                var img = row.Claim.GetComponent<Image>();
+                if (img != null)
+                    img.color = claimable ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#12161D");
+                row.ClaimLabel.color = claimable || claimed
+                    ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+            }
+            if (_chipsText != null)
+                _chipsText.text = $"Speedup chips:  5m × {_controller.State.SpeedupChips5}   •   15m × {_controller.State.SpeedupChips15}   —   spend them on a construction or research timer.";
+        }
+
+        public void Show()
+        {
+            _root.SetActive(true);
+            _root.transform.SetAsLastSibling();
+            Refresh();
+        }
+
+        public void Hide()
+        {
+            if (_root != null) _root.SetActive(false);
+        }
+    }
+}

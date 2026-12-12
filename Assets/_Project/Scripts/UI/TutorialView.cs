@@ -143,6 +143,11 @@ namespace LunarDominion.UI
         // sign-off step.
         public System.Action<bool> SetShopEnabled { get; set; }
 
+        // The DIRECTIVES button follows the same lock
+        // (2026-12-12): the daily checklist is post-tour
+        // content, like the Shop.
+        public System.Action<bool> SetDirectivesEnabled { get; set; }
+
         // The name editor follows the same tour lock
         // (2026-12-05, Patrick): while the tour runs it
         // offers SAVE only — ACCOUNT and CANCEL disabled —
@@ -1466,6 +1471,7 @@ namespace LunarDominion.UI
                 if (BaseView != null) BaseView.ClearFocus();
                 if (SetInboxEnabled != null) SetInboxEnabled(true);
                 if (SetShopEnabled != null) SetShopEnabled(true);
+                if (SetDirectivesEnabled != null) SetDirectivesEnabled(true);
                 if (SetNameEditorLocked != null) SetNameEditorLocked(false);
                 if (SetArmyGuidance != null) SetArmyGuidance(false);
                 if (SetHeroesGuidance != null) SetHeroesGuidance(0);
@@ -1494,6 +1500,7 @@ namespace LunarDominion.UI
             // saves that still sit on the old sign-off step.)
             if (SetInboxEnabled != null) SetInboxEnabled(step == 11);
             if (SetShopEnabled != null) SetShopEnabled(step == 11);
+            if (SetDirectivesEnabled != null) SetDirectivesEnabled(step == 11);
             if (SetNameEditorLocked != null) SetNameEditorLocked(step != 11);
             // Step 8 keeps the guidance too: the chevron's
             // last job is pointing at BACK until the player

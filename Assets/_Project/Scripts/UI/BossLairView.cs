@@ -31,6 +31,11 @@ namespace LunarDominion.UI
         // with the battle result. The Bootstrap marks the boss defeated
         // on victory (and saves), then returns to the Map.
         public event Action<BattleResult> OnFightComplete;
+        // Raised when a LIVE turn-based fight begins
+        // (2026-12-12): the Daily Directives' Lair Probe
+        // counts attempts. The replay path does NOT raise
+        // it — a replay is a re-watch, not an attempt.
+        public event Action OnFightStarted;
         // Raised when the player taps Back to Map.
         public event Action OnCloseClicked;
 
@@ -4747,6 +4752,7 @@ namespace LunarDominion.UI
             _turnFight.OnHeroHeavyHit += OnHeroHeavyHit;
             _turnFight.OnEnded += OnTurnFightEnded;
             _turnActive = true;
+            OnFightStarted?.Invoke();
             // Turn-fight framing: the realtime camera leaves the
             // heroes at the very bottom of the frame — pull the
             // camera up and back a little and aim it down the

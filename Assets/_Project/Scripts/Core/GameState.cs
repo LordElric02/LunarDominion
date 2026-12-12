@@ -56,6 +56,36 @@ namespace LunarDominion.Core
         public int ActiveResearchTargetLevel;
         public string ActiveResearchFinishUtc = "";
 
+        // Construction (2026-12-12, Patrick): building UPGRADES
+        // run on a real-time timer, one at a time, mirroring
+        // research — pay at start, the level applies when the
+        // finish time passes (ConstructionService). First builds
+        // (level 0 -> 1) stay instant: Tour 2's Lab beat waits
+        // on the Lab reaching level 1, and a timer there would
+        // stall the tour. -1 = nothing under construction.
+        public int ConstructionBuildingId = -1;
+        public int ConstructionTargetLevel;
+        public string ConstructionFinishUtc = "";
+
+        // Speedup chips (2026-12-12, Patrick): consumable
+        // time cuts for the two timer systems (construction
+        // and research), in 5- and 15-minute denominations.
+        // Earned from Daily Directives and bought in the Shop;
+        // spent from the building panel / research screen.
+        // Old saves load at 0.
+        public int SpeedupChips5;
+        public int SpeedupChips15;
+
+        // Daily Directives (2026-12-12, Patrick): the day's
+        // four structured goals (DirectivesService). The date
+        // stamp follows the LastEnergyDate convention (local
+        // "yyyy-MM-dd"); a new day zeroes progress and claims.
+        // Indexed by (int)DirectiveId. Old saves load with an
+        // empty stamp = a fresh set on first play.
+        public string DirectivesDate = "";
+        public int[] DirectiveProgress = new int[4];
+        public bool[] DirectiveClaimed = new bool[4];
+
         // One entry per recruited unit instance (Phase 3). Units are
         // tracked individually so Phase 4 XP/levels can differ per unit.
         public List<OwnedUnit> Army = new List<OwnedUnit>();

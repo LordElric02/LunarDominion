@@ -107,6 +107,12 @@ namespace LunarDominion.Expeditions
         // BattleResult itself so the Inbox message can keep the
         // fight-graph series alongside the report text.
         public event Action<string, string, BattleResult> OnBattleResult;
+        // A node harvest completed (2026-12-12): the Daily
+        // Directives' Supply Run counts these. Fires only on
+        // a real harvest completion, never on failures or
+        // recalls (a recall abandons the occupation with no
+        // payout and never reaches the completion path).
+        public event Action OnHarvestComplete;
         // Raised when marching starts, finishes, or is cancelled, so the
         // panel can refresh its Send button.
         public event Action OnExcursionStateChanged;
@@ -798,6 +804,7 @@ namespace LunarDominion.Expeditions
                 : $"Storage full — no {resourceName} collected.");
             body.Append("Node depleted — it vanished and regenerates in 8h.");
             OnExcursionResult?.Invoke($"Harvest complete — Army {slotIndex + 1}", body.ToString());
+            OnHarvestComplete?.Invoke();
             // The farming army is home: release its units, then the
             // return march (if the Map is open) is purely cosmetic.
             slot.Occupying = false;

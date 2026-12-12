@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using LunarDominion.Core;
+using LunarDominion.Directives;
 using LunarDominion.Economy;
 using LunarDominion.Progression;
 using LunarDominion.Research;
@@ -36,6 +37,9 @@ namespace LunarDominion
         public ExpeditionService Expeditions { get; private set; }
         public HospitalService Hospital { get; private set; }
         public ResearchService Research { get; private set; }
+        public ConstructionService Construction { get; private set; }
+        public SpeedupService Speedup { get; private set; }
+        public DirectivesService Directives { get; private set; }
         public GearService Gear { get; private set; }
         public SaveService Save { get; private set; }
 
@@ -80,6 +84,9 @@ namespace LunarDominion
             Production = new ProductionService(State, Economy, Balance, Research);
             Energy = new EnergyService(State, Balance);
             Progression = new ProgressionService(State, Economy, Balance);
+            Construction = new ConstructionService(State, Economy, Progression);
+            Speedup = new SpeedupService(State, Construction, Research);
+            Directives = new DirectivesService(State, Economy, Energy);
             Power = new PowerService(State, UnitDefinitions);
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
@@ -88,7 +95,14 @@ namespace LunarDominion
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
 
             // A research timer may have finished while the game was closed.
-            Research.TryComplete(DateTime.UtcNow, out _);
+            bool researchDone = Research.TryComplete(DateTime.UtcNow, out _);
+            // A construction timer may have finished, too
+            // (2026-12-12) — the level lands on load, like
+            // research, and either completion feeds the Forward
+            // Motion directive.
+            bool constructionDone = Construction.TryComplete(DateTime.UtcNow, out _);
+            Directives.EnsureToday();
+            if (researchDone || constructionDone) Directives.NoteTimerFinished();
 
             // Apply offline production now that Economy exists.
             // RoundtripKind, same UTC pitfall as ResearchService:
@@ -116,8 +130,23 @@ namespace LunarDominion
                 _tickTimer = 0f;
                 // Research timers complete in real time, checked here
                 // once a second, and are saved when they complete.
+                // Construction timers ride the same tick (2026-12-12),
+                // and either completion feeds the Forward Motion
+                // directive. The directives day also rolls here, so a
+                // session crossing midnight starts the new set.
+                bool changed = false;
                 if (Research != null && Research.TryComplete(DateTime.UtcNow, out _))
-                    SaveGame();
+                {
+                    Directives?.NoteTimerFinished();
+                    changed = true;
+                }
+                if (Construction != null && Construction.TryComplete(DateTime.UtcNow, out _))
+                {
+                    Directives?.NoteTimerFinished();
+                    changed = true;
+                }
+                if (Directives != null && Directives.EnsureToday()) changed = true;
+                if (changed) SaveGame();
                 OnStateChanged?.Invoke();
             }
         }
@@ -192,6 +221,9 @@ namespace LunarDominion
             Production = new ProductionService(State, Economy, Balance, Research);
             Energy = new EnergyService(State, Balance);
             Progression = new ProgressionService(State, Economy, Balance);
+            Construction = new ConstructionService(State, Economy, Progression);
+            Speedup = new SpeedupService(State, Construction, Research);
+            Directives = new DirectivesService(State, Economy, Energy);
             Power = new PowerService(State, UnitDefinitions);
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);

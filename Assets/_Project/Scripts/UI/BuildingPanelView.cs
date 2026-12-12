@@ -67,6 +67,15 @@ namespace LunarDominion.UI
         private GameObject _recruitContent;
         private readonly List<RecruitRow> _recruitRows = new List<RecruitRow>();
 
+        // Construction section (2026-12-12): shown when the
+        // SELECTED building is the one under construction —
+        // the remaining time and the speedup chip buttons.
+        // Occupies the info/status area like the two lists.
+        private GameObject _constructionRoot;
+        private Text _constructionText;
+        private Button _chip5Button;
+        private Button _chip15Button;
+
         public void Build(Canvas canvas, GameController controller)
         {
             _controller = controller;
@@ -100,7 +109,56 @@ namespace LunarDominion.UI
 
             BuildInjuredSection();
             BuildRecruitSection();
+            BuildConstructionSection();
             _root.SetActive(false);
+        }
+
+        // Construction section: a status line plus the two
+        // speedup chip buttons, in the info/status area.
+        private void BuildConstructionSection()
+        {
+            _constructionRoot = new GameObject("ConstructionSection");
+            _constructionRoot.transform.SetParent(_root.transform, false);
+            var rootRt = _constructionRoot.AddComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.04f, 0.08f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            _constructionText = UIHelpers.LabelInRect(_constructionRoot, "ConstructionText",
+                "", 26, UIHelpers.Hex("#FFD166"),
+                new Rect(0f, 0.55f, 1f, 1f), TextAnchor.MiddleLeft);
+
+            _chip5Button = UIHelpers.Button(_constructionRoot, "Chip5Btn", "-5 MIN", 24,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var c5Rt = _chip5Button.GetComponent<RectTransform>();
+            c5Rt.anchorMin = new Vector2(0f, 0.08f);
+            c5Rt.anchorMax = new Vector2(0.48f, 0.48f);
+            c5Rt.offsetMin = Vector2.zero;
+            c5Rt.offsetMax = Vector2.zero;
+            _chip5Button.onClick.AddListener(() => OnChipClicked(5));
+
+            _chip15Button = UIHelpers.Button(_constructionRoot, "Chip15Btn", "-15 MIN", 24,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var c15Rt = _chip15Button.GetComponent<RectTransform>();
+            c15Rt.anchorMin = new Vector2(0.52f, 0.08f);
+            c15Rt.anchorMax = new Vector2(1f, 0.48f);
+            c15Rt.offsetMin = Vector2.zero;
+            c15Rt.offsetMax = Vector2.zero;
+            _chip15Button.onClick.AddListener(() => OnChipClicked(15));
+
+            _constructionRoot.SetActive(false);
+        }
+
+        private void OnChipClicked(int minutes)
+        {
+            if (_controller.Speedup == null) return;
+            if (_controller.Speedup.UseOnConstruction(minutes))
+            {
+                _controller.SaveGame();
+            }
+            _controller.NotifyChanged();
+            Refresh();
         }
 
         // Hospital injured list: a title + a vertical ScrollRect (same
@@ -263,6 +321,14 @@ namespace LunarDominion.UI
             _infoText.text = _current.Description;
 
             var status = _controller.Progression.CheckUpgrade(_current, out var cost, out var reason);
+            // Construction (2026-12-12): an upgrade on a timer
+            // changes what this panel says — the level line
+            // carries the countdown for the building being
+            // built, and the Upgrade button stays shut while
+            // ANY build runs (one at a time).
+            var construction = _controller.Construction;
+            bool busy = construction != null && construction.IsConstructing;
+            bool thisBuilding = busy && construction.ActiveBuilding == _current.Id;
             // Upgrade cost on the level line (2026-11-16, Patrick):
             // the status text below also carries the cost, but it
             // is hidden whenever the recruit or injured list is
@@ -275,6 +341,10 @@ namespace LunarDominion.UI
             if (locked)
             {
                 _levelText.text = "Locked";
+            }
+            else if (thisBuilding)
+            {
+                _levelText.text = $"Level {level} — upgrading to {construction.ActiveTargetLevel}\n{construction.RemainingText(System.DateTime.UtcNow)} remaining";
             }
             else if (status == UpgradeStatus.MaxLevel)
             {
@@ -302,19 +372,62 @@ namespace LunarDominion.UI
                     _statusText.text += $"  Produces {rate:0} / hour at current level.";
                 }
             }
-            bool canUpgrade = status == UpgradeStatus.CanUpgrade;
+            if (busy && !locked)
+            {
+                if (thisBuilding)
+                {
+                    _statusText.text = $"Under construction — {construction.RemainingText(System.DateTime.UtcNow)} left. The building keeps working at level {level}.";
+                }
+                else
+                {
+                    var other = _controller.BuildingDefinitions.Find(d => d.Id == construction.ActiveBuilding);
+                    string otherName = other != null ? other.DisplayName : "Another building";
+                    _statusText.text = $"Construction in progress: {otherName} to level {construction.ActiveTargetLevel} ({construction.RemainingText(System.DateTime.UtcNow)} left). One build at a time.";
+                }
+            }
+            bool canUpgrade = status == UpgradeStatus.CanUpgrade && !busy;
             UIHelpers.SetButtonEnabled(_upgradeButton, canUpgrade);
             var label = _upgradeButton.GetComponentInChildren<Text>();
             if (label != null) label.text = locked ? "Build" : "Upgrade";
 
             RefreshInjuredSection();
             RefreshRecruitSection();
+            RefreshConstructionSection(thisBuilding);
             // The info/status texts show only when neither the injured
             // list nor the recruit list occupies their area.
             bool listShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
-                || (_recruitRoot != null && _recruitRoot.activeSelf);
+                || (_recruitRoot != null && _recruitRoot.activeSelf)
+                || (_constructionRoot != null && _constructionRoot.activeSelf);
             _infoText.gameObject.SetActive(!listShowing);
             _statusText.gameObject.SetActive(!listShowing);
+        }
+
+        // Construction section (2026-12-12): visible only
+        // when the selected building is the one on the
+        // timer. The chip buttons carry their counts and
+        // grey out at zero.
+        private void RefreshConstructionSection(bool thisBuilding)
+        {
+            if (_constructionRoot == null) return;
+            _constructionRoot.SetActive(thisBuilding);
+            if (!thisBuilding) return;
+            // The timer takes the info area over the recruit
+            // and injured lists: while this building is being
+            // built, its countdown and chips are what the
+            // player came for.
+            if (_recruitRoot != null) _recruitRoot.SetActive(false);
+            if (_injuredRoot != null) _injuredRoot.SetActive(false);
+            var construction = _controller.Construction;
+            _constructionText.text = $"UPGRADING TO LEVEL {construction.ActiveTargetLevel} — {construction.RemainingText(System.DateTime.UtcNow)} LEFT\nSpeedup chips cut the remaining time:";
+            var speedup = _controller.Speedup;
+            int chips5 = speedup != null ? speedup.Chips5 : 0;
+            int chips15 = speedup != null ? speedup.Chips15 : 0;
+            var l5 = _chip5Button.GetComponentInChildren<Text>();
+            if (l5 != null) l5.text = $"-5 MIN (x{chips5})";
+            UIHelpers.SetButtonEnabled(_chip5Button, chips5 > 0);
+            var l15 = _chip15Button.GetComponentInChildren<Text>();
+            if (l15 != null) l15.text = $"-15 MIN (x{chips15})";
+            UIHelpers.SetButtonEnabled(_chip15Button, chips15 > 0);
         }
 
         // Barracks only: show the recruitment list (one row per regular
@@ -630,7 +743,22 @@ namespace LunarDominion.UI
         private void OnUpgradeClicked()
         {
             if (_current == null) return;
-            if (_controller.Progression.TryUpgrade(_current, out var reason))
+            // First builds stay instant (2026-12-12): Tour 2's
+            // Lab beat completes on the Lab reaching level 1,
+            // and a timer there would stall the tour. Upgrades
+            // start a construction timer instead — paid now,
+            // the level lands when the timer finishes.
+            bool ok;
+            string reason;
+            if (_controller.State.GetLevel(_current.Id) <= 0)
+            {
+                ok = _controller.Progression.TryUpgrade(_current, out reason);
+            }
+            else
+            {
+                ok = _controller.Construction.StartConstruction(_current, out reason);
+            }
+            if (ok)
             {
                 _controller.SaveGame();
             }

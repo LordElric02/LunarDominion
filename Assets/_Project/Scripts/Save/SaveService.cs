@@ -37,6 +37,18 @@ namespace LunarDominion.Save
         public int ActiveResearchId = -1;
         public int ActiveResearchTargetLevel;
         public string ActiveResearchFinishUtc = "";
+        // Construction, speedup chips and Daily Directives
+        // (2026-12-12). Old saves without these fields load as
+        // nothing under construction, no chips, and an unstamped
+        // directive day (a fresh set on first play) — all correct.
+        public int ConstructionBuildingId = -1;
+        public int ConstructionTargetLevel;
+        public string ConstructionFinishUtc = "";
+        public int SpeedupChips5;
+        public int SpeedupChips15;
+        public string DirectivesDate = "";
+        public int[] DirectiveProgress = new int[4];
+        public bool[] DirectiveClaimed = new bool[4];
         public List<OwnedUnit> Army = new List<OwnedUnit>();
         // Hospital (2026-11-09): injured units waiting to be healed.
         // Old saves without this field load with an empty list.
@@ -250,6 +262,14 @@ namespace LunarDominion.Save
                 ActiveResearchId = state.ActiveResearchId,
                 ActiveResearchTargetLevel = state.ActiveResearchTargetLevel,
                 ActiveResearchFinishUtc = state.ActiveResearchFinishUtc ?? "",
+                ConstructionBuildingId = state.ConstructionBuildingId,
+                ConstructionTargetLevel = state.ConstructionTargetLevel,
+                ConstructionFinishUtc = state.ConstructionFinishUtc ?? "",
+                SpeedupChips5 = Math.Max(0, state.SpeedupChips5),
+                SpeedupChips15 = Math.Max(0, state.SpeedupChips15),
+                DirectivesDate = state.DirectivesDate ?? "",
+                DirectiveProgress = ValidateDirectiveProgress(state.DirectiveProgress),
+                DirectiveClaimed = ValidateDirectiveClaimed(state.DirectiveClaimed),
                 Army = ValidateArmy(state.Army),
                 Injured = ValidateArmy(state.Injured),
                 Heroes = ValidateArmy(state.Heroes),
@@ -334,6 +354,14 @@ namespace LunarDominion.Save
                     ActiveResearchId = ValidateActiveResearch(data),
                     ActiveResearchTargetLevel = data.ActiveResearchTargetLevel,
                     ActiveResearchFinishUtc = data.ActiveResearchFinishUtc ?? "",
+                    ConstructionBuildingId = ValidateConstruction(data),
+                    ConstructionTargetLevel = data.ConstructionTargetLevel,
+                    ConstructionFinishUtc = data.ConstructionFinishUtc ?? "",
+                    SpeedupChips5 = Math.Max(0, data.SpeedupChips5),
+                    SpeedupChips15 = Math.Max(0, data.SpeedupChips15),
+                    DirectivesDate = data.DirectivesDate ?? "",
+                    DirectiveProgress = ValidateDirectiveProgress(data.DirectiveProgress),
+                    DirectiveClaimed = ValidateDirectiveClaimed(data.DirectiveClaimed),
                     Army = ValidateArmy(data.Army),
                     Injured = ValidateArmy(data.Injured),
                     Heroes = ValidateArmy(data.Heroes),
@@ -384,6 +412,11 @@ namespace LunarDominion.Save
                 {
                     state.ActiveResearchTargetLevel = 0;
                     state.ActiveResearchFinishUtc = "";
+                }
+                if (state.ConstructionBuildingId < 0)
+                {
+                    state.ConstructionTargetLevel = 0;
+                    state.ConstructionFinishUtc = "";
                 }
                 // Heroes recover instantly after a fight and are never
                 // injured (Patrick 2026-11-10): a hero left in the
@@ -732,6 +765,39 @@ namespace LunarDominion.Save
             // TryParse would shift the finish to local time.
             if (!DateTime.TryParse(data.ActiveResearchFinishUtc, null, DateTimeStyles.RoundtripKind, out _)) return -1;
             return data.ActiveResearchId;
+        }
+
+        // Construction validation (2026-12-12), mirroring
+        // ValidateActiveResearch: a corrupt in-progress build
+        // drops to "nothing under construction" rather than
+        // blocking upgrades forever.
+        private int ValidateConstruction(SaveData data)
+        {
+            if (data.ConstructionBuildingId < 0 || data.ConstructionBuildingId > 8) return -1;
+            if (data.ConstructionTargetLevel < 2 || data.ConstructionTargetLevel > 30) return -1;
+            if (string.IsNullOrEmpty(data.ConstructionFinishUtc)) return -1;
+            if (!DateTime.TryParse(data.ConstructionFinishUtc, null, DateTimeStyles.RoundtripKind, out _)) return -1;
+            return data.ConstructionBuildingId;
+        }
+
+        // Daily Directives (2026-12-12): fixed four slots;
+        // missing or short arrays load zeroed, values clamp.
+        private int[] ValidateDirectiveProgress(int[] progress)
+        {
+            var result = new int[4];
+            if (progress == null) return result;
+            for (int i = 0; i < result.Length && i < progress.Length; i++)
+                result[i] = Math.Max(0, Math.Min(progress[i], 99));
+            return result;
+        }
+
+        private bool[] ValidateDirectiveClaimed(bool[] claimed)
+        {
+            var result = new bool[4];
+            if (claimed == null) return result;
+            for (int i = 0; i < result.Length && i < claimed.Length; i++)
+                result[i] = claimed[i];
+            return result;
         }
 
         // Phase 2 saves have no Army field (null after JSON load), which
