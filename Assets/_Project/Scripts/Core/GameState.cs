@@ -85,6 +85,7 @@ namespace LunarDominion.Core
         public string DirectivesDate = "";
         public int[] DirectiveProgress = new int[4];
         public bool[] DirectiveClaimed = new bool[4];
+        public bool DirectiveBonusClaimed;
 
         // Hero skill ranks (2026-12-12, Patrick): one entry
         // per HeroSkillId (12), the hero's rank in that

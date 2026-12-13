@@ -106,6 +106,7 @@ namespace LunarDominion.Directives
                 _state.DirectiveProgress[i] = 0;
                 _state.DirectiveClaimed[i] = false;
             }
+            _state.DirectiveBonusClaimed = false;
             return true;
         }
 
@@ -136,7 +137,9 @@ namespace LunarDominion.Directives
         }
 
         /// <summary>Completed-but-unclaimed count — the
-        /// claimable signal (gold tint on the Quests button).</summary>
+        /// claimable signal (gold tint on the Quests button).
+        /// Includes the full-clear bonus when it is waiting,
+        /// so the button and the rail card speak for it too.</summary>
         public int ClaimableCount
         {
             get
@@ -145,8 +148,57 @@ namespace LunarDominion.Directives
                 int n = 0;
                 for (int i = 0; i < Defs.Length; i++)
                     if (CanClaim(Defs[i].Id)) n++;
+                if (BonusClaimable) n++;
                 return n;
             }
+        }
+
+        // Full-clear bonus (Patrick 2026-12-13, reversing
+        // his "no bonus" call of the night before): claim
+        // every quest available to you today — Lair Probe
+        // counts only from Nexus 10, its unlock — and the
+        // bonus pays a 15m chip plus Salvage (options A+B).
+        public const int BonusSalvage = 25;
+        public const int BonusChips15 = 1;
+        public const string BonusRewardText = "+25 Salvage, +1 Speedup Chip (15m)";
+
+        /// <summary>Every quest this player can attempt
+        /// today has been claimed — the bonus's unlock.</summary>
+        public bool AllAvailableClaimed
+        {
+            get
+            {
+                EnsureToday();
+                for (int i = 0; i < Defs.Length; i++)
+                {
+                    var id = Defs[i].Id;
+                    if (id == DirectiveId.LairProbe && _state.NexusLevel < 10) continue;
+                    if (!IsClaimed(id)) return false;
+                }
+                return true;
+            }
+        }
+
+        public bool BonusClaimed
+        {
+            get { EnsureToday(); return _state.DirectiveBonusClaimed; }
+        }
+
+        public bool BonusClaimable
+        {
+            get { return AllAvailableClaimed && !_state.DirectiveBonusClaimed; }
+        }
+
+        /// <summary>Pay the full-clear bonus. False until
+        /// every available quest is claimed, and only once
+        /// per day.</summary>
+        public bool ClaimBonus()
+        {
+            if (!BonusClaimable) return false;
+            _state.Salvage += BonusSalvage;
+            _state.SpeedupChips15 += BonusChips15;
+            _state.DirectiveBonusClaimed = true;
+            return true;
         }
 
         /// <summary>True once any of today's quests has been

@@ -30,6 +30,13 @@ namespace LunarDominion.UI
         private Text _chipsText;
         private readonly List<Row> _rows = new List<Row>();
 
+        // Full-clear bonus row (Patrick 2026-12-13): sits
+        // in the slot after the last visible quest row.
+        private GameObject _bonusRoot;
+        private Text _bonusTask;
+        private Button _bonusClaim;
+        private Text _bonusLabel;
+
         public bool IsShowing => _root != null && _root.activeSelf;
 
         public void Build(Canvas canvas, GameController controller)
@@ -105,6 +112,7 @@ namespace LunarDominion.UI
                 RowSlot(i, out y0, out y1);
                 BuildRow(card, DirectivesService.Defs[i], y0, y1);
             }
+            BuildBonusRow(card);
 
             _chipsText = UIHelpers.LabelInRect(card, "Chips",
                 "", 19, new Color(0.75f, 0.82f, 0.92f),
@@ -117,11 +125,20 @@ namespace LunarDominion.UI
         // Row slot geometry, shared by Build and by the
         // Refresh reflow so a hidden row's slot is computed
         // the same way in both places. Slots run below the
-        // banner band.
+        // banner band. Compact slots (five rows showing —
+        // four quests plus the bonus) squeeze the step so
+        // the last row still clears the chips footer.
         private static void RowSlot(int slot, out float y0, out float y1)
         {
-            y1 = 0.652f - slot * 0.130f;
-            y0 = y1 - 0.120f;
+            RowSlot(slot, false, out y0, out y1);
+        }
+
+        private static void RowSlot(int slot, bool compact, out float y0, out float y1)
+        {
+            float step = compact ? 0.106f : 0.130f;
+            float height = compact ? 0.098f : 0.120f;
+            y1 = 0.652f - slot * step;
+            y0 = y1 - height;
         }
 
         private static string IconKey(DirectiveId id)
@@ -193,6 +210,45 @@ namespace LunarDominion.UI
             });
         }
 
+        private void BuildBonusRow(GameObject card)
+        {
+            float y0, y1;
+            RowSlot(DirectivesService.Defs.Length, out y0, out y1);
+            _bonusRoot = UIHelpers.Panel(card, "RowBonus",
+                UIHelpers.Hex("#141D33"),
+                new Vector2(0.04f, y0), new Vector2(0.96f, y1),
+                Vector2.zero, Vector2.zero);
+
+            var name = UIHelpers.LabelInRect(_bonusRoot, "Name", "DAILY BONUS", 26,
+                UIHelpers.Hex("#FFD166"), new Rect(0.02f, 0.52f, 0.74f, 0.96f),
+                TextAnchor.MiddleLeft);
+            name.fontStyle = FontStyle.Bold;
+            name.verticalOverflow = VerticalWrapMode.Overflow;
+            _bonusTask = UIHelpers.LabelInRect(_bonusRoot, "Task", "", 20,
+                new Color(0.75f, 0.82f, 0.92f),
+                new Rect(0.02f, 0.06f, 0.74f, 0.50f), TextAnchor.MiddleLeft);
+            _bonusTask.verticalOverflow = VerticalWrapMode.Overflow;
+
+            _bonusClaim = UIHelpers.Button(_bonusRoot, "ClaimBonus", "", 22,
+                UIHelpers.Hex("#1F6F43"), Color.white);
+            var rt = _bonusClaim.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.78f, 0.16f);
+            rt.anchorMax = new Vector2(0.98f, 0.84f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _bonusClaim.onClick.AddListener(OnClaimBonus);
+            _bonusLabel = _bonusClaim.GetComponentInChildren<Text>();
+        }
+
+        private void OnClaimBonus()
+        {
+            if (_controller.Directives == null) return;
+            if (!_controller.Directives.ClaimBonus()) return;
+            _controller.SaveGame();
+            _controller.NotifyChanged();
+            Refresh();
+        }
+
         private void OnClaim(DirectiveDef def)
         {
             if (_controller.Directives == null) return;
@@ -214,6 +270,7 @@ namespace LunarDominion.UI
             // rows collapse: visible rows reflow into the
             // freed slots so no gap is left.
             int nexus = _controller.State != null ? _controller.State.NexusLevel : 0;
+            bool compact = nexus >= 10;
             int slot = 0;
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -226,7 +283,7 @@ namespace LunarDominion.UI
                     if (visible)
                     {
                         float y0, y1;
-                        RowSlot(slot, out y0, out y1);
+                        RowSlot(slot, compact, out y0, out y1);
                         var rrt = row.Root.GetComponent<RectTransform>();
                         rrt.anchorMin = new Vector2(0.04f, y0);
                         rrt.anchorMax = new Vector2(0.96f, y1);
@@ -249,6 +306,30 @@ namespace LunarDominion.UI
                 if (img != null)
                     img.color = claimable ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#12161D");
                 row.ClaimLabel.color = claimable || claimed
+                    ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+            }
+            // Bonus row: the slot after the last visible
+            // quest. Locked until every available quest is
+            // claimed, then gold like the others.
+            if (_bonusRoot != null)
+            {
+                float by0, by1;
+                RowSlot(slot, compact, out by0, out by1);
+                var brt = _bonusRoot.GetComponent<RectTransform>();
+                brt.anchorMin = new Vector2(0.04f, by0);
+                brt.anchorMax = new Vector2(0.96f, by1);
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
+                bool bonusClaimed = svc.BonusClaimed;
+                bool bonusClaimable = svc.BonusClaimable;
+                _bonusTask.text = "Claim every quest today.  •  "
+                    + DirectivesService.BonusRewardText;
+                _bonusClaim.interactable = bonusClaimable;
+                _bonusLabel.text = bonusClaimed ? "CLAIMED" : bonusClaimable ? "CLAIM" : "LOCKED";
+                var bimg = _bonusClaim.GetComponent<Image>();
+                if (bimg != null)
+                    bimg.color = bonusClaimable ? UIHelpers.Hex("#8A6D1F") : UIHelpers.Hex("#12161D");
+                _bonusLabel.color = bonusClaimable || bonusClaimed
                     ? Color.white : new Color(1f, 1f, 1f, 0.45f);
             }
             if (_chipsText != null)

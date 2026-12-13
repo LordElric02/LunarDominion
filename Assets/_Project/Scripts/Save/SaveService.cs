@@ -49,6 +49,7 @@ namespace LunarDominion.Save
         public string DirectivesDate = "";
         public int[] DirectiveProgress = new int[4];
         public bool[] DirectiveClaimed = new bool[4];
+        public bool DirectiveBonusClaimed;
         public int[] SkillRanks = new int[12];
         public List<OwnedUnit> Army = new List<OwnedUnit>();
         // Hospital (2026-11-09): injured units waiting to be healed.
@@ -280,6 +281,7 @@ namespace LunarDominion.Save
                 DirectivesDate = state.DirectivesDate ?? "",
                 DirectiveProgress = ValidateDirectiveProgress(state.DirectiveProgress),
                 DirectiveClaimed = ValidateDirectiveClaimed(state.DirectiveClaimed),
+                DirectiveBonusClaimed = state.DirectiveBonusClaimed,
                 SkillRanks = ValidateSkillRanks(state.SkillRanks),
                 Army = ValidateArmy(state.Army),
                 Injured = ValidateArmy(state.Injured),
@@ -373,6 +375,7 @@ namespace LunarDominion.Save
                     DirectivesDate = data.DirectivesDate ?? "",
                     DirectiveProgress = ValidateDirectiveProgress(data.DirectiveProgress),
                     DirectiveClaimed = ValidateDirectiveClaimed(data.DirectiveClaimed),
+                    DirectiveBonusClaimed = data.DirectiveBonusClaimed,
                     SkillRanks = ValidateSkillRanks(data.SkillRanks),
                     Army = ValidateArmy(data.Army),
                     Injured = ValidateArmy(data.Injured),
