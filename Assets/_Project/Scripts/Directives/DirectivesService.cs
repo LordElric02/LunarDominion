@@ -53,8 +53,8 @@ namespace LunarDominion.Directives
             new DirectiveDef
             {
                 Id = DirectiveId.FieldSweep, Title = "Field Sweep",
-                Task = "Win a camp battle on the map.",
-                RewardText = "+10 Salvage", Target = 1
+                Task = "Win 5 camp battles on the map.",
+                RewardText = "+10 Salvage", Target = 5
             },
             new DirectiveDef
             {
