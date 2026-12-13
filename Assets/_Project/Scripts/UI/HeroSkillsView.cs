@@ -29,7 +29,6 @@ namespace LunarDominion.UI
         private readonly List<Text> _blurbs = new List<Text>();
         private Text _guideChevron;
         private RectTransform _closeRect;
-        private Text _foot;
 
         // Skill ranks (2026-12-12): the open hero's context
         // for the UPGRADE buttons — the recruited unit (null
@@ -41,7 +40,16 @@ namespace LunarDominion.UI
         private SkillProgressService _progress;
         private readonly Button[] _upgradeBtns = new Button[4];
         private readonly Text[] _upgradeLabels = new Text[4];
+        private readonly RawImage[] _upgradeIcons = new RawImage[4];
         public Action OnUpgraded;
+
+        // Command frame (Panel B, Patrick 2026-12-12): the
+        // balance lives in a pill inside the frame's header
+        // band, drawn with the Salvage icon texture
+        // (Resources/Textures/Salvage); without the texture
+        // the pill and buttons fall back to plain text.
+        private Text _balanceText;
+        private Texture2D _salvageTex;
 
         // Tour guidance (step 9): set by HeroesView while
         // the tour's skills moment runs; the chevron then
@@ -57,12 +65,86 @@ namespace LunarDominion.UI
                 new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
             _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.125f, 0.98f);
 
+            _salvageTex = Resources.Load<Texture2D>("Textures/Salvage");
+
+            // Command frame (Panel B): a filled board with a
+            // cyan border and brighter corner brackets, drawn
+            // first so every element below renders inside it.
+            // The header band across its top carries SKILLS
+            // (left) and the Salvage balance pill (right).
+            UIHelpers.Panel(_root, "SkillsFrame", UIHelpers.Hex("#0A1728"),
+                new Vector2(0.115f, 0.04f), new Vector2(0.885f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            var edge = UIHelpers.Hex("#37C8F0");
+            UIHelpers.Panel(_root, "FrameTop", edge,
+                new Vector2(0.115f, 0.9665f), new Vector2(0.885f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "FrameBottom", edge,
+                new Vector2(0.115f, 0.04f), new Vector2(0.885f, 0.0435f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "FrameLeft", edge,
+                new Vector2(0.115f, 0.04f), new Vector2(0.1172f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "FrameRight", edge,
+                new Vector2(0.8828f, 0.04f), new Vector2(0.885f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            var corner = UIHelpers.Hex("#9FE8FF");
+            UIHelpers.Panel(_root, "CornerTLh", corner,
+                new Vector2(0.115f, 0.964f), new Vector2(0.16f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerTLv", corner,
+                new Vector2(0.115f, 0.915f), new Vector2(0.1182f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerTRh", corner,
+                new Vector2(0.84f, 0.964f), new Vector2(0.885f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerTRv", corner,
+                new Vector2(0.8818f, 0.915f), new Vector2(0.885f, 0.97f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerBLh", corner,
+                new Vector2(0.115f, 0.04f), new Vector2(0.16f, 0.046f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerBLv", corner,
+                new Vector2(0.115f, 0.04f), new Vector2(0.1182f, 0.095f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerBRh", corner,
+                new Vector2(0.84f, 0.04f), new Vector2(0.885f, 0.046f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "CornerBRv", corner,
+                new Vector2(0.8818f, 0.04f), new Vector2(0.885f, 0.095f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.Panel(_root, "SkillsBand", UIHelpers.Hex("#12263F"),
+                new Vector2(0.132f, 0.878f), new Vector2(0.868f, 0.953f),
+                Vector2.zero, Vector2.zero);
+
             var title = UIHelpers.LabelInRect(_root, "SkillsTitle", "SKILLS", 32,
-                UIHelpers.Hex("#E8F4FF"), new Rect(0.30f, 0.875f, 0.70f, 0.96f),
-                TextAnchor.MiddleCenter);
+                UIHelpers.Hex("#E8F4FF"), new Rect(0.148f, 0.878f, 0.50f, 0.953f),
+                TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
             title.verticalOverflow = VerticalWrapMode.Overflow;
             title.raycastTarget = false;
+
+            // Balance pill inside the band: icon + amount.
+            var pill = UIHelpers.Panel(_root, "SalvagePill", UIHelpers.Hex("#050D20"),
+                new Vector2(0.685f, 0.888f), new Vector2(0.855f, 0.943f),
+                Vector2.zero, Vector2.zero);
+            var pillIconGo = new GameObject("SalvageIcon");
+            pillIconGo.transform.SetParent(pill.transform, false);
+            var pirt = pillIconGo.AddComponent<RectTransform>();
+            pirt.anchorMin = new Vector2(0.04f, 0.10f);
+            pirt.anchorMax = new Vector2(0.26f, 0.90f);
+            pirt.offsetMin = Vector2.zero;
+            pirt.offsetMax = Vector2.zero;
+            var pillIcon = pillIconGo.AddComponent<RawImage>();
+            pillIcon.texture = _salvageTex;
+            pillIcon.enabled = _salvageTex != null;
+            pillIcon.raycastTarget = false;
+            _balanceText = UIHelpers.LabelInRect(pill, "SalvageAmount", "", 22,
+                UIHelpers.Hex("#FFD166"), new Rect(0.30f, 0.05f, 0.96f, 0.95f),
+                TextAnchor.MiddleLeft);
+            _balanceText.fontStyle = FontStyle.Bold;
+            _balanceText.verticalOverflow = VerticalWrapMode.Overflow;
+            _balanceText.raycastTarget = false;
 
             _heroLine = UIHelpers.LabelInRect(_root, "SkillsHero", "", 24,
                 UIHelpers.Hex("#9CC4E8"), new Rect(0.20f, 0.805f, 0.80f, 0.87f),
@@ -143,6 +225,29 @@ namespace LunarDominion.UI
                     upBtn.onClick.AddListener(() => OnUpgradeClicked(rowIdx));
                     _upgradeBtns[i] = upBtn;
                     _upgradeLabels[i] = upBtn.GetComponentInChildren<Text>();
+
+                    // Salvage icon at the button's left end;
+                    // the label shifts right to make room.
+                    var upIconGo = new GameObject("SalvageIcon");
+                    upIconGo.transform.SetParent(upBtn.transform, false);
+                    var uirt = upIconGo.AddComponent<RectTransform>();
+                    uirt.anchorMin = new Vector2(0.03f, 0.12f);
+                    uirt.anchorMax = new Vector2(0.185f, 0.88f);
+                    uirt.offsetMin = Vector2.zero;
+                    uirt.offsetMax = Vector2.zero;
+                    var upIcon = upIconGo.AddComponent<RawImage>();
+                    upIcon.texture = _salvageTex;
+                    upIcon.enabled = _salvageTex != null;
+                    upIcon.raycastTarget = false;
+                    _upgradeIcons[i] = upIcon;
+                    if (_salvageTex != null && _upgradeLabels[i] != null)
+                    {
+                        var lrt = _upgradeLabels[i].rectTransform;
+                        lrt.anchorMin = new Vector2(0.20f, 0f);
+                        lrt.anchorMax = new Vector2(1f, 1f);
+                        lrt.offsetMin = Vector2.zero;
+                        lrt.offsetMax = Vector2.zero;
+                    }
                 }
             }
 
@@ -156,13 +261,6 @@ namespace LunarDominion.UI
             grt.anchorMax = new Vector2(0.5f, 0.5f);
             grt.sizeDelta = new Vector2(70f, 50f);
             _guideChevron.gameObject.SetActive(false);
-
-            _foot = UIHelpers.LabelInRect(_root, "SkillsFoot",
-                "Skills are used in the Robot Lair's turn-based fights.",
-                17, UIHelpers.Hex("#8FA3B8"), new Rect(0.20f, 0.055f, 0.80f, 0.12f),
-                TextAnchor.MiddleCenter);
-            _foot.verticalOverflow = VerticalWrapMode.Overflow;
-            _foot.raycastTarget = false;
 
             _root.SetActive(false);
         }
@@ -206,10 +304,12 @@ namespace LunarDominion.UI
             }
             for (; row < _rows.Count; row++)
                 _rows[row].SetActive(false);
-            if (_foot != null)
-                _foot.text = _progress != null
-                    ? "Skills are used in the Robot Lair's turn-based fights.   Salvage: " + _progress.Salvage
-                    : "Skills are used in the Robot Lair's turn-based fights.";
+            // The balance now lives in the header band's
+            // pill (Panel B); the old footer line is gone.
+            if (_balanceText != null)
+                _balanceText.text = _progress != null
+                    ? _progress.Salvage.ToString()
+                    : "—";
         }
 
         // The button tells the whole story without a second
