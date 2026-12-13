@@ -136,22 +136,30 @@ namespace LunarDominion.UI
 
             // Balance pill inside the band: icon + amount.
             var pill = UIHelpers.Panel(_root, "SalvagePill", UIHelpers.Hex("#050D20"),
-                new Vector2(0.655f, 0.888f), new Vector2(0.785f, 0.943f),
+                new Vector2(0.615f, 0.888f), new Vector2(0.785f, 0.943f),
                 Vector2.zero, Vector2.zero);
             var pillIconGo = new GameObject("SalvageIcon");
             pillIconGo.transform.SetParent(pill.transform, false);
             var pirt = pillIconGo.AddComponent<RectTransform>();
-            pirt.anchorMin = new Vector2(0.04f, 0.10f);
-            pirt.anchorMax = new Vector2(0.26f, 0.90f);
+            pirt.anchorMin = new Vector2(0.03f, 0.12f);
+            pirt.anchorMax = new Vector2(0.19f, 0.88f);
             pirt.offsetMin = Vector2.zero;
             pirt.offsetMax = Vector2.zero;
             var pillIcon = pillIconGo.AddComponent<RawImage>();
             pillIcon.texture = _salvageTex;
             pillIcon.enabled = _salvageTex != null;
             pillIcon.raycastTarget = false;
-            _balanceText = UIHelpers.LabelInRect(pill, "SalvageAmount", "", 22,
-                UIHelpers.Hex("#FFD166"), new Rect(0.30f, 0.05f, 0.96f, 0.95f),
+            // Alt text beside the icon: the word SALVAGE, so
+            // the pill reads as a labelled balance, not a
+            // bare number (Patrick 2026-12-13).
+            var pillWord = UIHelpers.LabelInRect(pill, "SalvageWord", "SALVAGE", 13,
+                UIHelpers.Hex("#C8A24A"), new Rect(0.21f, 0.05f, 0.62f, 0.95f),
                 TextAnchor.MiddleLeft);
+            pillWord.verticalOverflow = VerticalWrapMode.Overflow;
+            pillWord.raycastTarget = false;
+            _balanceText = UIHelpers.LabelInRect(pill, "SalvageAmount", "", 22,
+                UIHelpers.Hex("#FFD166"), new Rect(0.60f, 0.05f, 0.96f, 0.95f),
+                TextAnchor.MiddleRight);
             _balanceText.fontStyle = FontStyle.Bold;
             _balanceText.verticalOverflow = VerticalWrapMode.Overflow;
             _balanceText.raycastTarget = false;
@@ -204,7 +212,7 @@ namespace LunarDominion.UI
                 _names.Add(name);
 
                 var cd = UIHelpers.LabelInRect(row, "Cd", "", 20, UIHelpers.Hex("#8FA3B8"),
-                    new Rect(0.80f, 0.58f, 0.975f, 0.95f), TextAnchor.MiddleRight);
+                    new Rect(0.80f, 0.58f, 0.92f, 0.95f), TextAnchor.MiddleRight);
                 cd.verticalOverflow = VerticalWrapMode.Overflow;
                 cd.raycastTarget = false;
                 _cds.Add(cd);
@@ -232,10 +240,10 @@ namespace LunarDominion.UI
                     var chip = UIHelpers.Button(row, "RankUpChip", "", 17,
                         UIHelpers.Hex("#1B3A5C"), Color.white);
                     var chipRt = chip.GetComponent<RectTransform>();
-                    chipRt.anchorMin = new Vector2(1f, 0.19f);
-                    chipRt.anchorMax = new Vector2(1f, 0.19f);
+                    chipRt.anchorMin = new Vector2(1f, 0.42f);
+                    chipRt.anchorMax = new Vector2(1f, 0.42f);
                     chipRt.pivot = new Vector2(1f, 0.5f);
-                    chipRt.sizeDelta = new Vector2(54f, 54f);
+                    chipRt.sizeDelta = new Vector2(76f, 76f);
                     chipRt.anchoredPosition = new Vector2(-12f, 0f);
                     int rowIdx = i;
                     chip.onClick.AddListener(() => OnUpgradeClicked(rowIdx));
@@ -246,8 +254,8 @@ namespace LunarDominion.UI
                     if (btnLabel != null) btnLabel.gameObject.SetActive(false);
 
                     var arrow = UIHelpers.LabelInRect(chip.gameObject, "ChipArrow",
-                        "▲", 19, UIHelpers.Hex("#37C8F0"),
-                        new Rect(0.08f, 0.50f, 0.92f, 0.96f), TextAnchor.MiddleCenter);
+                        "▲", 27, UIHelpers.Hex("#37C8F0"),
+                        new Rect(0.06f, 0.50f, 0.94f, 0.97f), TextAnchor.MiddleCenter);
                     arrow.fontStyle = FontStyle.Bold;
                     arrow.raycastTarget = false;
                     _chipArrows[i] = arrow;
@@ -255,8 +263,8 @@ namespace LunarDominion.UI
                     var chipIconGo = new GameObject("ChipSalvageIcon");
                     chipIconGo.transform.SetParent(chip.transform, false);
                     var cirt = chipIconGo.AddComponent<RectTransform>();
-                    cirt.anchorMin = new Vector2(0.29f, 0.07f);
-                    cirt.anchorMax = new Vector2(0.71f, 0.45f);
+                    cirt.anchorMin = new Vector2(0.27f, 0.06f);
+                    cirt.anchorMax = new Vector2(0.73f, 0.46f);
                     cirt.offsetMin = Vector2.zero;
                     cirt.offsetMax = Vector2.zero;
                     var chipIcon = chipIconGo.AddComponent<RawImage>();
@@ -266,7 +274,7 @@ namespace LunarDominion.UI
                     _chipIcons[i] = chipIcon;
 
                     var maxLabel = UIHelpers.LabelInRect(chip.gameObject, "ChipMax",
-                        "MAX", 15, UIHelpers.Hex("#FFD166"),
+                        "MAX", 18, UIHelpers.Hex("#FFD166"),
                         new Rect(0.04f, 0.30f, 0.96f, 0.70f), TextAnchor.MiddleCenter);
                     maxLabel.fontStyle = FontStyle.Bold;
                     maxLabel.raycastTarget = false;
