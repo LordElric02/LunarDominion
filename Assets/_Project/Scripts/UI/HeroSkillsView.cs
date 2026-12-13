@@ -4,6 +4,7 @@ using LunarDominion.Boss;
 using LunarDominion.Core;
 using LunarDominion.Units;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace LunarDominion.UI
@@ -39,9 +40,18 @@ namespace LunarDominion.UI
         private OwnedUnit _unit;
         private SkillProgressService _progress;
         private readonly Button[] _upgradeBtns = new Button[4];
-        private readonly Text[] _upgradeLabels = new Text[4];
-        private readonly RawImage[] _upgradeIcons = new RawImage[4];
+        private readonly Text[] _chipArrows = new Text[4];
+        private readonly RawImage[] _chipIcons = new RawImage[4];
+        private readonly Text[] _chipMax = new Text[4];
+        private readonly string[] _tooltipTexts = new string[4];
         public Action OnUpgraded;
+
+        // Hover tooltip (arrow chip, Patrick 2026-12-12): one
+        // shared bubble on the root; a chip's PointerEnter /
+        // PointerDown shows it with that row's text,
+        // PointerExit / PointerUp hides it.
+        private GameObject _tooltip;
+        private Text _tooltipText;
 
         // Command frame (Panel B, Patrick 2026-12-12): the
         // balance lives in a pill inside the frame's header
@@ -126,7 +136,7 @@ namespace LunarDominion.UI
 
             // Balance pill inside the band: icon + amount.
             var pill = UIHelpers.Panel(_root, "SalvagePill", UIHelpers.Hex("#050D20"),
-                new Vector2(0.685f, 0.888f), new Vector2(0.855f, 0.943f),
+                new Vector2(0.655f, 0.888f), new Vector2(0.785f, 0.943f),
                 Vector2.zero, Vector2.zero);
             var pillIconGo = new GameObject("SalvageIcon");
             pillIconGo.transform.SetParent(pill.transform, false);
@@ -152,12 +162,14 @@ namespace LunarDominion.UI
             _heroLine.verticalOverflow = VerticalWrapMode.Overflow;
             _heroLine.raycastTarget = false;
 
-            var closeBtn = UIHelpers.Button(_root, "SkillsClose", "CLOSE", 24,
+            // CLOSE: small, inside the frame at the header
+            // band's right end (Patrick 2026-12-12).
+            var closeBtn = UIHelpers.Button(_root, "SkillsClose", "CLOSE", 16,
                 UIHelpers.Hex("#1D4E79"), Color.white);
             var closeRt = closeBtn.GetComponent<RectTransform>();
             _closeRect = closeRt;
-            closeRt.anchorMin = new Vector2(0.865f, 0.885f);
-            closeRt.anchorMax = new Vector2(0.975f, 0.955f);
+            closeRt.anchorMin = new Vector2(0.792f, 0.89f);
+            closeRt.anchorMax = new Vector2(0.862f, 0.941f);
             closeRt.offsetMin = Vector2.zero;
             closeRt.offsetMax = Vector2.zero;
             closeBtn.onClick.AddListener(Close);
@@ -204,50 +216,76 @@ namespace LunarDominion.UI
                 _tags.Add(tag);
 
                 var blurb = UIHelpers.LabelInRect(row, "Blurb", "", 20, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(0.095f, 0.04f, i == 0 ? 0.97f : 0.77f, 0.35f), TextAnchor.UpperLeft);
+                    new Rect(0.095f, 0.04f, i == 0 ? 0.97f : 0.885f, 0.35f), TextAnchor.UpperLeft);
                 blurb.verticalOverflow = VerticalWrapMode.Overflow;
                 blurb.raycastTarget = false;
                 _blurbs.Add(blurb);
 
-                // Skill rows (1-3) carry the rank UPGRADE
-                // button in the blurb band's right end; the
+                // Skill rows (1-3) carry the rank-up arrow
+                // chip (Button B, Patrick 2026-12-12): a
+                // compact square at the row's right end —
+                // cyan up-arrow over the Salvage icon — whose
+                // hover tooltip carries the cost text. The
                 // Attack row (0) has nothing to rank.
                 if (i > 0)
                 {
-                    var upBtn = UIHelpers.Button(row, "Upgrade", "", 17,
-                        UIHelpers.Hex("#8A6D1F"), Color.white);
-                    var upRt = upBtn.GetComponent<RectTransform>();
-                    upRt.anchorMin = new Vector2(0.79f, 0.06f);
-                    upRt.anchorMax = new Vector2(0.975f, 0.34f);
-                    upRt.offsetMin = Vector2.zero;
-                    upRt.offsetMax = Vector2.zero;
+                    var chip = UIHelpers.Button(row, "RankUpChip", "", 17,
+                        UIHelpers.Hex("#1B3A5C"), Color.white);
+                    var chipRt = chip.GetComponent<RectTransform>();
+                    chipRt.anchorMin = new Vector2(1f, 0.19f);
+                    chipRt.anchorMax = new Vector2(1f, 0.19f);
+                    chipRt.pivot = new Vector2(1f, 0.5f);
+                    chipRt.sizeDelta = new Vector2(54f, 54f);
+                    chipRt.anchoredPosition = new Vector2(-12f, 0f);
                     int rowIdx = i;
-                    upBtn.onClick.AddListener(() => OnUpgradeClicked(rowIdx));
-                    _upgradeBtns[i] = upBtn;
-                    _upgradeLabels[i] = upBtn.GetComponentInChildren<Text>();
+                    chip.onClick.AddListener(() => OnUpgradeClicked(rowIdx));
+                    _upgradeBtns[i] = chip;
+                    // UIHelpers.Button adds its own centred
+                    // Text child; the chip uses glyphs instead.
+                    var btnLabel = chip.GetComponentInChildren<Text>();
+                    if (btnLabel != null) btnLabel.gameObject.SetActive(false);
 
-                    // Salvage icon at the button's left end;
-                    // the label shifts right to make room.
-                    var upIconGo = new GameObject("SalvageIcon");
-                    upIconGo.transform.SetParent(upBtn.transform, false);
-                    var uirt = upIconGo.AddComponent<RectTransform>();
-                    uirt.anchorMin = new Vector2(0.03f, 0.12f);
-                    uirt.anchorMax = new Vector2(0.185f, 0.88f);
-                    uirt.offsetMin = Vector2.zero;
-                    uirt.offsetMax = Vector2.zero;
-                    var upIcon = upIconGo.AddComponent<RawImage>();
-                    upIcon.texture = _salvageTex;
-                    upIcon.enabled = _salvageTex != null;
-                    upIcon.raycastTarget = false;
-                    _upgradeIcons[i] = upIcon;
-                    if (_salvageTex != null && _upgradeLabels[i] != null)
-                    {
-                        var lrt = _upgradeLabels[i].rectTransform;
-                        lrt.anchorMin = new Vector2(0.20f, 0f);
-                        lrt.anchorMax = new Vector2(1f, 1f);
-                        lrt.offsetMin = Vector2.zero;
-                        lrt.offsetMax = Vector2.zero;
-                    }
+                    var arrow = UIHelpers.LabelInRect(chip.gameObject, "ChipArrow",
+                        "▲", 19, UIHelpers.Hex("#37C8F0"),
+                        new Rect(0.08f, 0.50f, 0.92f, 0.96f), TextAnchor.MiddleCenter);
+                    arrow.fontStyle = FontStyle.Bold;
+                    arrow.raycastTarget = false;
+                    _chipArrows[i] = arrow;
+
+                    var chipIconGo = new GameObject("ChipSalvageIcon");
+                    chipIconGo.transform.SetParent(chip.transform, false);
+                    var cirt = chipIconGo.AddComponent<RectTransform>();
+                    cirt.anchorMin = new Vector2(0.29f, 0.07f);
+                    cirt.anchorMax = new Vector2(0.71f, 0.45f);
+                    cirt.offsetMin = Vector2.zero;
+                    cirt.offsetMax = Vector2.zero;
+                    var chipIcon = chipIconGo.AddComponent<RawImage>();
+                    chipIcon.texture = _salvageTex;
+                    chipIcon.enabled = _salvageTex != null;
+                    chipIcon.raycastTarget = false;
+                    _chipIcons[i] = chipIcon;
+
+                    var maxLabel = UIHelpers.LabelInRect(chip.gameObject, "ChipMax",
+                        "MAX", 15, UIHelpers.Hex("#FFD166"),
+                        new Rect(0.04f, 0.30f, 0.96f, 0.70f), TextAnchor.MiddleCenter);
+                    maxLabel.fontStyle = FontStyle.Bold;
+                    maxLabel.raycastTarget = false;
+                    maxLabel.gameObject.SetActive(false);
+                    _chipMax[i] = maxLabel;
+
+                    var trigger = chip.gameObject.AddComponent<EventTrigger>();
+                    var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                    enter.callback.AddListener(_ => ShowTooltip(rowIdx));
+                    trigger.triggers.Add(enter);
+                    var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+                    down.callback.AddListener(_ => ShowTooltip(rowIdx));
+                    trigger.triggers.Add(down);
+                    var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                    exit.callback.AddListener(_ => HideTooltip());
+                    trigger.triggers.Add(exit);
+                    var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+                    up.callback.AddListener(_ => HideTooltip());
+                    trigger.triggers.Add(up);
                 }
             }
 
@@ -261,6 +299,23 @@ namespace LunarDominion.UI
             grt.anchorMax = new Vector2(0.5f, 0.5f);
             grt.sizeDelta = new Vector2(70f, 50f);
             _guideChevron.gameObject.SetActive(false);
+
+            // Shared hover tooltip bubble: a dark panel with
+            // a gold top edge, sized once, moved per chip.
+            _tooltip = UIHelpers.Panel(_root, "SkillTooltip", UIHelpers.Hex("#0A1728"),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero);
+            var tipRt = _tooltip.GetComponent<RectTransform>();
+            tipRt.pivot = new Vector2(1f, 0f);
+            tipRt.sizeDelta = new Vector2(320f, 46f);
+            UIHelpers.Panel(_tooltip, "TipEdge", UIHelpers.Hex("#FFD166"),
+                new Vector2(0f, 0.93f), new Vector2(1f, 1f),
+                Vector2.zero, Vector2.zero);
+            _tooltipText = UIHelpers.LabelInRect(_tooltip, "TipText", "", 16,
+                Color.white, new Rect(0.04f, 0.06f, 0.96f, 0.90f),
+                TextAnchor.MiddleRight);
+            _tooltipText.raycastTarget = false;
+            _tooltip.SetActive(false);
 
             _root.SetActive(false);
         }
@@ -312,51 +367,93 @@ namespace LunarDominion.UI
                     : "—";
         }
 
-        // The button tells the whole story without a second
-        // label: what the next rank costs when it can be
-        // bought (gold), the hero level it waits on, or MAX.
-        // Unrecruited heroes can be studied, not ranked.
+        // The chip shows its state graphically — bright
+        // cyan arrow when the rank can be bought, greyed
+        // when it waits on hero level or Salvage, MAX at
+        // Rank 3 — and its tooltip text carries the words:
+        // the cost, the gate, or MAX RANK. Unrecruited
+        // heroes can be studied, not ranked.
         private void RefreshUpgradeButton(int row, SkillDefinition skill)
         {
             var btn = _upgradeBtns[row];
             if (btn == null) return;
-            var label = _upgradeLabels[row];
             if (_progress == null || _unit == null)
             {
                 btn.gameObject.SetActive(false);
+                _tooltipTexts[row] = null;
                 return;
             }
             btn.gameObject.SetActive(true);
-            int rank = _progress.RankOf(skill.Id);
+            var arrow = _chipArrows[row];
+            var icon = _chipIcons[row];
+            var maxLabel = _chipMax[row];
             var img = btn.GetComponent<Image>();
+            int rank = _progress.RankOf(skill.Id);
             if (rank >= SkillProgressService.MaxRank)
             {
-                if (label != null) label.text = "MAX RANK";
+                if (arrow != null) arrow.gameObject.SetActive(false);
+                if (icon != null) icon.gameObject.SetActive(false);
+                if (maxLabel != null) maxLabel.gameObject.SetActive(true);
                 btn.interactable = false;
                 if (img != null) img.color = UIHelpers.Hex("#2A3648");
+                _tooltipTexts[row] = "MAX RANK";
                 return;
             }
+            if (arrow != null) arrow.gameObject.SetActive(true);
+            if (icon != null) icon.gameObject.SetActive(true);
+            if (maxLabel != null) maxLabel.gameObject.SetActive(false);
             int next = rank + 1;
             int gate = SkillProgressService.GateFor(next);
             int cost = SkillProgressService.CostToReach(next);
             if (_unit.Level < gate)
             {
-                if (label != null) label.text = "RANK " + next + " — HERO LV " + gate;
                 btn.interactable = false;
-                if (img != null) img.color = UIHelpers.Hex("#2A3648");
+                if (img != null) img.color = UIHelpers.Hex("#232E3D");
+                if (arrow != null) arrow.color = UIHelpers.Hex("#5A6B7D");
+                _tooltipTexts[row] = "RANK " + next + " — NEEDS HERO LV " + gate;
             }
             else if (_progress.Salvage < cost)
             {
-                if (label != null) label.text = "UPGRADE — " + cost + " SALVAGE";
                 btn.interactable = false;
-                if (img != null) img.color = UIHelpers.Hex("#2A3648");
+                if (img != null) img.color = UIHelpers.Hex("#232E3D");
+                if (arrow != null) arrow.color = UIHelpers.Hex("#5A6B7D");
+                _tooltipTexts[row] = "UPGRADE — " + cost + " SALVAGE";
             }
             else
             {
-                if (label != null) label.text = "UPGRADE — " + cost + " SALVAGE";
                 btn.interactable = true;
-                if (img != null) img.color = UIHelpers.Hex("#8A6D1F");
+                if (img != null) img.color = UIHelpers.Hex("#1B3A5C");
+                if (arrow != null) arrow.color = UIHelpers.Hex("#37C8F0");
+                _tooltipTexts[row] = "UPGRADE — " + cost + " SALVAGE";
             }
+        }
+
+        private void ShowTooltip(int row)
+        {
+            if (_tooltip == null || _tooltipText == null) return;
+            var text = row >= 0 && row < _tooltipTexts.Length ? _tooltipTexts[row] : null;
+            var btn = row >= 0 && row < _upgradeBtns.Length ? _upgradeBtns[row] : null;
+            if (string.IsNullOrEmpty(text) || btn == null) return;
+            _tooltipText.text = text;
+            var parent = _tooltip.transform.parent as RectTransform;
+            if (parent == null) return;
+            _tooltip.transform.SetAsLastSibling();
+            var rt = btn.GetComponent<RectTransform>();
+            var lp = parent.InverseTransformPoint(rt.position);
+            float halfW = rt.rect.width * 0.5f
+                * (rt.lossyScale.x / Mathf.Max(0.0001f, parent.lossyScale.x));
+            float halfH = rt.rect.height * 0.5f
+                * (rt.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            var tipRt = _tooltip.GetComponent<RectTransform>();
+            // Pivot is (1, 0): the bubble's bottom-right
+            // corner sits just above the chip.
+            tipRt.anchoredPosition = new Vector2(lp.x + halfW, lp.y + halfH + 8f);
+            _tooltip.SetActive(true);
+        }
+
+        private void HideTooltip()
+        {
+            if (_tooltip != null) _tooltip.SetActive(false);
         }
 
         private void OnUpgradeClicked(int row)
@@ -395,6 +492,7 @@ namespace LunarDominion.UI
 
         public void Close()
         {
+            HideTooltip();
             if (_root != null) _root.SetActive(false);
         }
 
