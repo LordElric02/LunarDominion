@@ -70,6 +70,7 @@ namespace LunarDominion.UI
         public Func<bool> QuestsAnyClaimed;
         public Func<string> QuestsDayStamp;
         public Action OpenQuests;
+        public Func<bool> SkillUpAvailable;
 
         public void Build(Canvas canvas, GameController controller)
         {
@@ -287,6 +288,7 @@ namespace LunarDominion.UI
             AddHero(all, state);
             AddMilestoneUpgrade(all, state);
             AddGear(all, state);
+            AddSkillUp(all, state);
             AddNexus(all, state);
             AddFirstBuild(all, state);
             AddRecruitHeadroom(all, state);
@@ -763,6 +765,28 @@ namespace LunarDominion.UI
                 Title = $"Level {hero}'s {slot}",
                 Detail = $"From +{best.Level} to +{best.Level + 1} costs {cost} Salvage — {state.Salvage:N0} banked.",
                 FactsKey = "gear" + best.Id + ":" + best.Level,
+                OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Heroes); }
+            });
+        }
+
+        // Skill ranks (2026-12-12): the service decides
+        // whether a rank can actually be bought right now
+        // (hero level gate + Salvage + the gear-basics
+        // guard); the card just points at the Heroes tab,
+        // where the SKILLS screen takes the purchase. The
+        // FactsKey buckets Salvage by 50 so the dismissal
+        // re-arms as the bank meaningfully grows.
+        private void AddSkillUp(List<Suggestion> all, GameState state)
+        {
+            if (SkillUpAvailable == null || !SkillUpAvailable()) return;
+            all.Add(new Suggestion
+            {
+                RuleId = "skillup",
+                Score = 59f,
+                Plate = "SK",
+                Title = "A hero skill can rank up",
+                Detail = "Salvage is ready — open a hero's Skills to spend it.",
+                FactsKey = "salvage=" + (state.Salvage / 50),
                 OnTap = () => { if (GoToTab != null) GoToTab(NavTab.Heroes); }
             });
         }

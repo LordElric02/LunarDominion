@@ -4878,9 +4878,26 @@ namespace LunarDominion.UI
                     Speed = UnitStats.ScaledSpeed(member.Definition, level) + gearBonuses.Speed,
                     Accuracy = gearBonuses.Accuracy,
                     Resistance = gearBonuses.Resistance,
+                    SkillRanks = BuildSkillRanks(member.Definition.Id),
                 });
             }
             return heroes;
+        }
+
+        // Skill ranks (2026-12-12): the hero's rank per
+        // skill slot, in SkillCatalog.ForHero order, read
+        // live at combatant creation — a replay therefore
+        // re-runs with the ranks the account holds NOW, the
+        // same live-state property gear already had.
+        private int[] BuildSkillRanks(UnitId heroId)
+        {
+            var ranks = new[] { 1, 1, 1 };
+            if (_controller == null || _controller.SkillProgress == null) return ranks;
+            var skills = SkillCatalog.ForHero(heroId);
+            if (skills == null) return ranks;
+            for (int i = 0; i < skills.Length && i < ranks.Length; i++)
+                if (skills[i] != null) ranks[i] = _controller.SkillProgress.RankOf(skills[i].Id);
+            return ranks;
         }
 
         // Floating health bar above a turn hero (Patrick,

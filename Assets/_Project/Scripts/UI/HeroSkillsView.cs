@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using LunarDominion.Boss;
 using LunarDominion.Core;
@@ -28,6 +29,19 @@ namespace LunarDominion.UI
         private readonly List<Text> _blurbs = new List<Text>();
         private Text _guideChevron;
         private RectTransform _closeRect;
+        private Text _foot;
+
+        // Skill ranks (2026-12-12): the open hero's context
+        // for the UPGRADE buttons — the recruited unit (null
+        // while the hero is only being studied) and the
+        // progression service. OnUpgraded fires after a
+        // purchase so HeroesView can save and refresh.
+        private UnitDefinition _def;
+        private OwnedUnit _unit;
+        private SkillProgressService _progress;
+        private readonly Button[] _upgradeBtns = new Button[4];
+        private readonly Text[] _upgradeLabels = new Text[4];
+        public Action OnUpgraded;
 
         // Tour guidance (step 9): set by HeroesView while
         // the tour's skills moment runs; the chevron then
@@ -108,10 +122,28 @@ namespace LunarDominion.UI
                 _tags.Add(tag);
 
                 var blurb = UIHelpers.LabelInRect(row, "Blurb", "", 20, UIHelpers.Hex("#C0C8D0"),
-                    new Rect(0.095f, 0.04f, 0.97f, 0.35f), TextAnchor.UpperLeft);
+                    new Rect(0.095f, 0.04f, i == 0 ? 0.97f : 0.77f, 0.35f), TextAnchor.UpperLeft);
                 blurb.verticalOverflow = VerticalWrapMode.Overflow;
                 blurb.raycastTarget = false;
                 _blurbs.Add(blurb);
+
+                // Skill rows (1-3) carry the rank UPGRADE
+                // button in the blurb band's right end; the
+                // Attack row (0) has nothing to rank.
+                if (i > 0)
+                {
+                    var upBtn = UIHelpers.Button(row, "Upgrade", "", 17,
+                        UIHelpers.Hex("#8A6D1F"), Color.white);
+                    var upRt = upBtn.GetComponent<RectTransform>();
+                    upRt.anchorMin = new Vector2(0.79f, 0.06f);
+                    upRt.anchorMax = new Vector2(0.975f, 0.34f);
+                    upRt.offsetMin = Vector2.zero;
+                    upRt.offsetMax = Vector2.zero;
+                    int rowIdx = i;
+                    upBtn.onClick.AddListener(() => OnUpgradeClicked(rowIdx));
+                    _upgradeBtns[i] = upBtn;
+                    _upgradeLabels[i] = upBtn.GetComponentInChildren<Text>();
+                }
             }
 
             _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "\u25b2", 44,
@@ -125,19 +157,35 @@ namespace LunarDominion.UI
             grt.sizeDelta = new Vector2(70f, 50f);
             _guideChevron.gameObject.SetActive(false);
 
-            var foot = UIHelpers.LabelInRect(_root, "SkillsFoot",
+            _foot = UIHelpers.LabelInRect(_root, "SkillsFoot",
                 "Skills are used in the Robot Lair's turn-based fights.",
                 17, UIHelpers.Hex("#8FA3B8"), new Rect(0.20f, 0.055f, 0.80f, 0.12f),
                 TextAnchor.MiddleCenter);
-            foot.verticalOverflow = VerticalWrapMode.Overflow;
-            foot.raycastTarget = false;
+            _foot.verticalOverflow = VerticalWrapMode.Overflow;
+            _foot.raycastTarget = false;
 
             _root.SetActive(false);
         }
 
         public void Open(UnitDefinition def)
         {
+            Open(def, null, null);
+        }
+
+        public void Open(UnitDefinition def, OwnedUnit unit, SkillProgressService progress)
+        {
             if (_root == null || def == null) return;
+            _def = def;
+            _unit = unit;
+            _progress = progress;
+            RefreshRows();
+            _root.SetActive(true);
+        }
+
+        private void RefreshRows()
+        {
+            var def = _def;
+            if (def == null) return;
             _heroLine.text = def.DisplayName + " — "
                 + def.Class.ToString().ToUpperInvariant() + " ★ HERO";
             int row = 0;
@@ -147,12 +195,79 @@ namespace LunarDominion.UI
             if (skills != null)
             {
                 foreach (var s in skills)
-                    FillRow(row++, s.Id.ToString(), s.Name, s.Cooldown,
-                        s.IsAttack, s.Blurb);
+                {
+                    int rank = _progress != null ? _progress.RankOf(s.Id) : 1;
+                    FillRow(row, s.Id.ToString(),
+                        s.Name + " — RANK " + rank, s.Cooldown,
+                        s.IsAttack, SkillCatalog.BlurbFor(s.Id, rank));
+                    RefreshUpgradeButton(row, s);
+                    row++;
+                }
             }
             for (; row < _rows.Count; row++)
                 _rows[row].SetActive(false);
-            _root.SetActive(true);
+            if (_foot != null)
+                _foot.text = _progress != null
+                    ? "Skills are used in the Robot Lair's turn-based fights.   Salvage: " + _progress.Salvage
+                    : "Skills are used in the Robot Lair's turn-based fights.";
+        }
+
+        // The button tells the whole story without a second
+        // label: what the next rank costs when it can be
+        // bought (gold), the hero level it waits on, or MAX.
+        // Unrecruited heroes can be studied, not ranked.
+        private void RefreshUpgradeButton(int row, SkillDefinition skill)
+        {
+            var btn = _upgradeBtns[row];
+            if (btn == null) return;
+            var label = _upgradeLabels[row];
+            if (_progress == null || _unit == null)
+            {
+                btn.gameObject.SetActive(false);
+                return;
+            }
+            btn.gameObject.SetActive(true);
+            int rank = _progress.RankOf(skill.Id);
+            var img = btn.GetComponent<Image>();
+            if (rank >= SkillProgressService.MaxRank)
+            {
+                if (label != null) label.text = "MAX RANK";
+                btn.interactable = false;
+                if (img != null) img.color = UIHelpers.Hex("#2A3648");
+                return;
+            }
+            int next = rank + 1;
+            int gate = SkillProgressService.GateFor(next);
+            int cost = SkillProgressService.CostToReach(next);
+            if (_unit.Level < gate)
+            {
+                if (label != null) label.text = "RANK " + next + " — HERO LV " + gate;
+                btn.interactable = false;
+                if (img != null) img.color = UIHelpers.Hex("#2A3648");
+            }
+            else if (_progress.Salvage < cost)
+            {
+                if (label != null) label.text = "UPGRADE — " + cost + " SALVAGE";
+                btn.interactable = false;
+                if (img != null) img.color = UIHelpers.Hex("#2A3648");
+            }
+            else
+            {
+                if (label != null) label.text = "UPGRADE — " + cost + " SALVAGE";
+                btn.interactable = true;
+                if (img != null) img.color = UIHelpers.Hex("#8A6D1F");
+            }
+        }
+
+        private void OnUpgradeClicked(int row)
+        {
+            if (_progress == null || _def == null || _unit == null) return;
+            var skills = SkillCatalog.ForHero(_def.Id);
+            int idx = row - 1;
+            if (skills == null || idx < 0 || idx >= skills.Length || skills[idx] == null) return;
+            if (!_progress.TryUpgrade(_def.Id, skills[idx].Id)) return;
+            if (OnUpgraded != null) OnUpgraded();
+            RefreshRows();
         }
 
         // Not a MonoBehaviour: HeroesView calls TickGuide

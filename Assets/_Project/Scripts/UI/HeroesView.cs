@@ -323,6 +323,11 @@ namespace LunarDominion.UI
             _gearPanel.Build(canvas.gameObject, _controller, Refresh);
             _skillsPanel = new HeroSkillsView();
             _skillsPanel.Build(canvas.gameObject);
+            _skillsPanel.OnUpgraded = () =>
+            {
+                _controller.SaveGame();
+                Refresh();
+            };
 
             _guideChevron = UIHelpers.LabelInRect(_root, "TourGuideChevron", "▼", 44,
                 UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
@@ -496,7 +501,16 @@ namespace LunarDominion.UI
             _skillsButton.onClick.AddListener(() =>
             {
                 if (_selectedDef != null && _skillsPanel != null)
-                    _skillsPanel.Open(_selectedDef);
+                {
+                    OwnedUnit unit = null;
+                    var heroes = _controller != null && _controller.State != null
+                        ? _controller.State.Heroes : null;
+                    if (heroes != null)
+                        foreach (var h in heroes)
+                            if (h != null && h.Id == _selectedDef.Id) { unit = h; break; }
+                    _skillsPanel.Open(_selectedDef, unit,
+                        _controller != null ? _controller.SkillProgress : null);
+                }
             });
         }
 

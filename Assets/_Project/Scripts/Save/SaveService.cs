@@ -49,6 +49,7 @@ namespace LunarDominion.Save
         public string DirectivesDate = "";
         public int[] DirectiveProgress = new int[4];
         public bool[] DirectiveClaimed = new bool[4];
+        public int[] SkillRanks = new int[12];
         public List<OwnedUnit> Army = new List<OwnedUnit>();
         // Hospital (2026-11-09): injured units waiting to be healed.
         // Old saves without this field load with an empty list.
@@ -279,6 +280,7 @@ namespace LunarDominion.Save
                 DirectivesDate = state.DirectivesDate ?? "",
                 DirectiveProgress = ValidateDirectiveProgress(state.DirectiveProgress),
                 DirectiveClaimed = ValidateDirectiveClaimed(state.DirectiveClaimed),
+                SkillRanks = ValidateSkillRanks(state.SkillRanks),
                 Army = ValidateArmy(state.Army),
                 Injured = ValidateArmy(state.Injured),
                 Heroes = ValidateArmy(state.Heroes),
@@ -371,6 +373,7 @@ namespace LunarDominion.Save
                     DirectivesDate = data.DirectivesDate ?? "",
                     DirectiveProgress = ValidateDirectiveProgress(data.DirectiveProgress),
                     DirectiveClaimed = ValidateDirectiveClaimed(data.DirectiveClaimed),
+                    SkillRanks = ValidateSkillRanks(data.SkillRanks),
                     Army = ValidateArmy(data.Army),
                     Injured = ValidateArmy(data.Injured),
                     Heroes = ValidateArmy(data.Heroes),
@@ -806,6 +809,19 @@ namespace LunarDominion.Save
             if (claimed == null) return result;
             for (int i = 0; i < result.Length && i < claimed.Length; i++)
                 result[i] = claimed[i];
+            return result;
+        }
+
+        // Hero skill ranks (2026-12-12): fixed twelve slots
+        // by HeroSkillId; missing or short arrays load
+        // zeroed (all Rank 1), values clamp to 0..3 where
+        // 0 itself means Rank 1 (see GameState.SkillRanks).
+        private int[] ValidateSkillRanks(int[] ranks)
+        {
+            var result = new int[12];
+            if (ranks == null) return result;
+            for (int i = 0; i < result.Length && i < ranks.Length; i++)
+                result[i] = Math.Max(0, Math.Min(ranks[i], 3));
             return result;
         }
 

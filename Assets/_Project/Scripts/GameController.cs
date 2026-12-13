@@ -8,6 +8,7 @@ using LunarDominion.Progression;
 using LunarDominion.Research;
 using LunarDominion.Expeditions;
 using LunarDominion.Gear;
+using LunarDominion.Boss;
 using LunarDominion.Save;
 using LunarDominion.Units;
 using UnityEngine;
@@ -41,6 +42,7 @@ namespace LunarDominion
         public SpeedupService Speedup { get; private set; }
         public DirectivesService Directives { get; private set; }
         public GearService Gear { get; private set; }
+        public SkillProgressService SkillProgress { get; private set; }
         public SaveService Save { get; private set; }
 
         public event Action OnStateChanged;
@@ -91,6 +93,7 @@ namespace LunarDominion
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
             Gear = new GearService(State);
+            SkillProgress = new SkillProgressService(State, Gear);
             Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
 
@@ -228,6 +231,7 @@ namespace LunarDominion
             PlayerLevel = new PlayerLevelService(State);
             Recruitment = new RecruitmentService(State, Economy, BuildingDefinitions);
             Gear = new GearService(State);
+            SkillProgress = new SkillProgressService(State, Gear);
             Expeditions = new ExpeditionService(State, Economy, Energy, Balance, UnitDefinitions, Research, Gear);
             Hospital = new HospitalService(State, Economy, UnitDefinitions);
             NotifyChanged();

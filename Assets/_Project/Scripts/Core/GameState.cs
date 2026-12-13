@@ -86,6 +86,14 @@ namespace LunarDominion.Core
         public int[] DirectiveProgress = new int[4];
         public bool[] DirectiveClaimed = new bool[4];
 
+        // Hero skill ranks (2026-12-12, Patrick): one entry
+        // per HeroSkillId (12), the hero's rank in that
+        // skill. 0 means Rank 1 — the value every save
+        // written before this feature carries — and
+        // SkillProgressService.RankOf is the only reader, so
+        // the 0-is-1 convention lives in exactly one place.
+        public int[] SkillRanks = new int[12];
+
         // One entry per recruited unit instance (Phase 3). Units are
         // tracked individually so Phase 4 XP/levels can differ per unit.
         public List<OwnedUnit> Army = new List<OwnedUnit>();

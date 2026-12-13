@@ -236,6 +236,8 @@ namespace LunarDominion.Bootstrap
             _suggestionsRail.QuestsDayStamp = () => _controller.Directives != null
                 ? _controller.Directives.DayStamp : "";
             _suggestionsRail.OpenQuests = () => _directivesView?.Show();
+            _suggestionsRail.SkillUpAvailable = () => _controller.SkillProgress != null
+                && _controller.SkillProgress.AnyUpgradeAvailable();
             _suggestionsRail.CanShow = () =>
             {
                 var st = _controller.State;

@@ -61,6 +61,19 @@ namespace LunarDominion.Boss
         public int SerumStacks;
         public readonly int[] Cooldowns = new int[3];
 
+        // Skill ranks (2026-12-12): this hero's rank in each
+        // skill slot (SkillCatalog.ForHero order), set at
+        // combatant creation from SkillProgressService, and
+        // the buff magnitudes the casts actually applied —
+        // EffDef / HeroAtk / ConsumeDeadeye read the stored
+        // magnitude, so a buff keeps the strength it was
+        // cast with. Defaults are the Rank 1 numbers.
+        public int[] SkillRanks = { 1, 1, 1 };
+        public float AtkBuffMult = 1f;
+        public float DefBuffMult = 1f;
+        public float WardDefBuffMult = 1f;
+        public float DeadeyeMultActive = 1.50f;
+
         public string Name => Member != null ? Member.Definition.DisplayName : "Hero";
         public UnitClass Class => Member.Definition.Class;
         public int Level => Member.Unit.Level;
@@ -70,8 +83,8 @@ namespace LunarDominion.Boss
         /// Bulwark and Ward's Nano-Weave are separate counters
         /// and stack multiplicatively while both run.</summary>
         public int EffDef => Mathf.RoundToInt(Def
-            * (DefBuffRounds > 0 ? TurnBasedBossFight.BulwarkDefMult : 1f)
-            * (WardDefBuffRounds > 0 ? TurnBasedBossFight.NanoWeaveDefMult : 1f)
+            * (DefBuffRounds > 0 ? DefBuffMult : 1f)
+            * (WardDefBuffRounds > 0 ? WardDefBuffMult : 1f)
             * (DefDownRounds > 0 ? 1f - DefDownMag : 1f));
     }
 
@@ -175,34 +188,15 @@ namespace LunarDominion.Boss
     public class TurnBasedBossFight : MonoBehaviour
     {
         // ---- Tuning (the spec's numbers) ----
+        // Skill magnitudes live in SkillCatalog's rank
+        // tables since the rank feature (2026-12-12); the
+        // durations that never scale stay as consts here.
         public const int MaxRounds = 20;
-        public const float RallyAtkMult = 1.15f;
         public const int RallyRounds = 3;
-        public const float BulwarkDefMult = 1.30f;
-        public const int BulwarkRounds = 2;
-        public const float PrecisionMult = 1.80f;
-        public const float DeadeyeMult = 1.50f;
-        public const int DeadeyeChargesGranted = 2;
-        public const float PiercingMult = 1.50f;
-        public const float SuppressAtkMult = 0.80f;
         public const int SuppressRounds = 2;
-        public const float AegisShieldFrac = 0.20f;
         public const int AegisRounds = 3;
-        public const int TauntRounds = 2;
-        public const float ArmorBreakMult = 1.30f;
-        public const float ArmorBreakDefMult = 0.80f;
         public const int ArmorBreakRounds = 2;
-        // The Medic (2026-11-15): Ward's kit. The heal is a
-        // fraction of the TARGET's max HP, so it scales with the
-        // team instead of a flat number going stale; Nano-Weave
-        // is its own DEF buff (weaker than Bulwark, longer) and
-        // stacks multiplicatively with it; Vitality Serum grows
-        // the target's max HP for the rest of the fight only
-        // (TurnHeroState is never saved).
-        public const float HealFrac = 0.20f;
-        public const float NanoWeaveDefMult = 1.20f;
         public const int NanoWeaveRounds = 3;
-        public const float VitalityFrac = 0.15f;
 
         private const float SweepAtkMult = 0.60f;
         private const float SlamAtkMult = 1.20f;
@@ -1124,7 +1118,7 @@ namespace LunarDominion.Boss
 
         private int HeroAtk(TurnHeroState hero)
         {
-            float mult = hero.AtkBuffRounds > 0 ? RallyAtkMult : 1f;
+            float mult = hero.AtkBuffRounds > 0 ? hero.AtkBuffMult : 1f;
             if (hero.AtkDownRounds > 0) mult *= 1f - hero.AtkDownMag;
             return Mathf.RoundToInt(hero.Atk * mult);
         }
@@ -1223,7 +1217,7 @@ namespace LunarDominion.Boss
                 hero.Class, UnitClass.Mechanized, hero.Level, BossLevel);
             if (hero.DeadeyeCharges > 0)
             {
-                dmg = Mathf.RoundToInt(dmg * DeadeyeMult);
+                dmg = Mathf.RoundToInt(dmg * hero.DeadeyeMultActive);
                 hero.DeadeyeCharges--;
             }
             if (drone != null)
@@ -1246,6 +1240,8 @@ namespace LunarDominion.Boss
             Busy = true;
             OnChanged?.Invoke();
             var skill = SkillCatalog.ForHero(hero.Member.Definition.Id)[slot];
+            int rankIdx = Mathf.Clamp(hero.SkillRanks != null && slot >= 0 && slot < hero.SkillRanks.Length
+                ? hero.SkillRanks[slot] : 1, 1, 3) - 1;
             hero.Cooldowns[slot] = skill.Cooldown;
             if (Director != null)
                 Director.PlayShot(skill.IsAttack ? BossShot.HeroStrike : BossShot.SkillWide, hero.Figure.transform);
@@ -1255,7 +1251,9 @@ namespace LunarDominion.Boss
                 case HeroSkillId.Rally:
                     foreach (var ally in Heroes)
                     {
-                        if (ally.Alive) ally.AtkBuffRounds = RallyRounds;
+                        if (!ally.Alive) continue;
+                        ally.AtkBuffRounds = RallyRounds;
+                        ally.AtkBuffMult = SkillCatalog.RallyAtkMultByRank[rankIdx];
                     }
                     SfxDirector.Play(SfxClip.Buff);
                     AddLog($"{hero.Name} uses RALLY — team ATK up for {RallyRounds} rounds!");
@@ -1263,19 +1261,25 @@ namespace LunarDominion.Boss
                     break;
 
                 case HeroSkillId.Bulwark:
+                {
+                    int bulwarkRounds = SkillCatalog.BulwarkRoundsByRank[rankIdx];
                     foreach (var ally in Heroes)
                     {
-                        if (ally.Alive) ally.DefBuffRounds = BulwarkRounds;
+                        if (!ally.Alive) continue;
+                        ally.DefBuffRounds = bulwarkRounds;
+                        ally.DefBuffMult = SkillCatalog.BulwarkDefMultByRank[rankIdx];
                     }
                     SfxDirector.Play(SfxClip.Buff);
-                    AddLog($"{hero.Name} uses BULWARK — team DEF up for {BulwarkRounds} rounds!");
+                    AddLog($"{hero.Name} uses BULWARK — team DEF up for {bulwarkRounds} rounds!");
                     yield return PulseAllHeroes();
                     break;
+                }
 
                 case HeroSkillId.Deadeye:
-                    hero.DeadeyeCharges = DeadeyeChargesGranted;
+                    hero.DeadeyeCharges = SkillCatalog.DeadeyeChargesByRank[rankIdx];
+                    hero.DeadeyeMultActive = SkillCatalog.DeadeyeMultByRank[rankIdx];
                     SfxDirector.Play(SfxClip.Buff);
-                    AddLog($"{hero.Name} uses DEADEYE — next {DeadeyeChargesGranted} attacks at x{DeadeyeMult} damage.");
+                    AddLog($"{hero.Name} uses DEADEYE — next {hero.DeadeyeCharges} attacks at x{hero.DeadeyeMultActive} damage.");
                     yield return FlashRoutine(hero.Figure.transform, 1.10f);
                     break;
 
@@ -1296,7 +1300,7 @@ namespace LunarDominion.Boss
                         SpawnSparks(SurfacePoint(hero, bossPos + Vector3.up * 8.5f),
                             new Color(1f, 0.72f, 0.2f), 50, 9f);
                     int dmg = CombatService.Damage(
-                        Mathf.RoundToInt(HeroAtk(hero) * PrecisionMult),
+                        Mathf.RoundToInt(HeroAtk(hero) * SkillCatalog.PrecisionMultByRank[rankIdx]),
                         drone != null ? 0 : BossEffDef / 2,
                         hero.Class, UnitClass.Mechanized, hero.Level, BossLevel);
                     dmg = ConsumeDeadeye(hero, dmg);
@@ -1322,7 +1326,7 @@ namespace LunarDominion.Boss
                         SpawnSparks(SurfacePoint(hero, bossPos + Vector3.up * 8.5f),
                             new Color(0.65f, 0.9f, 1f), 30, 8f);
                     int dmg = CombatService.Damage(
-                        Mathf.RoundToInt(HeroAtk(hero) * PiercingMult), 0,
+                        Mathf.RoundToInt(HeroAtk(hero) * SkillCatalog.PiercingMultByRank[rankIdx]), 0,
                         hero.Class, UnitClass.Mechanized, hero.Level, BossLevel);
                     dmg = ConsumeDeadeye(hero, dmg);
                     if (drone != null) ApplyDroneDamage(hero, drone, dmg, "PIERCING SHOT");
@@ -1335,14 +1339,14 @@ namespace LunarDominion.Boss
                     yield return BoltRoutine(FigureChest(hero.Figure.transform), bossPos + Vector3.up * 8.5f,
                         new Color(1f, 0.55f, 0.2f));
                     _bossAtkDebuffRounds = SuppressRounds;
-                    _bossAtkDebuffMag = (1f - SuppressAtkMult) * DebuffScale(BossRes, hero.Accuracy);
+                    _bossAtkDebuffMag = (1f - SkillCatalog.SuppressAtkMultByRank[rankIdx]) * DebuffScale(BossRes, hero.Accuracy);
                     AddLog($"{hero.Name} uses SUPPRESSING FIRE — boss ATK -{Mathf.RoundToInt(_bossAtkDebuffMag * 100f)}% for {SuppressRounds} rounds.");
                     StartCoroutine(FlashRoutine(_bossVisual, 1.04f));
                     break;
 
                 case HeroSkillId.AegisProtocol:
                 {
-                    int shield = Mathf.RoundToInt(hero.MaxHp * AegisShieldFrac);
+                    int shield = Mathf.RoundToInt(hero.MaxHp * SkillCatalog.AegisShieldFracByRank[rankIdx]);
                     foreach (var ally in Heroes)
                     {
                         if (!ally.Alive) continue;
@@ -1356,10 +1360,10 @@ namespace LunarDominion.Boss
                 }
 
                 case HeroSkillId.GuardianTaunt:
-                    _tauntRounds = TauntRounds;
+                    _tauntRounds = SkillCatalog.TauntRoundsByRank[rankIdx];
                     _tauntHero = hero;
                     SfxDirector.Play(SfxClip.Buff);
-                    AddLog($"{hero.Name} uses GUARDIAN TAUNT — the boss must attack her for {TauntRounds} rounds.");
+                    AddLog($"{hero.Name} uses GUARDIAN TAUNT — the boss must attack her for {_tauntRounds} rounds.");
                     yield return FlashRoutine(hero.Figure.transform, 1.12f);
                     break;
 
@@ -1382,7 +1386,7 @@ namespace LunarDominion.Boss
                         AddShake(0.08f);
                     }
                     int dmg = CombatService.Damage(
-                        Mathf.RoundToInt(HeroAtk(hero) * ArmorBreakMult),
+                        Mathf.RoundToInt(HeroAtk(hero) * SkillCatalog.ArmorBreakMultByRank[rankIdx]),
                         drone != null ? 0 : BossEffDef,
                         hero.Class, UnitClass.Mechanized, hero.Level, BossLevel);
                     dmg = ConsumeDeadeye(hero, dmg);
@@ -1394,7 +1398,7 @@ namespace LunarDominion.Boss
                     {
                         ApplyBossDamage(hero, dmg, "ARMOR BREAK");
                         _bossDefDebuffRounds = ArmorBreakRounds;
-                        _bossDefDebuffMag = (1f - ArmorBreakDefMult) * DebuffScale(BossRes, hero.Accuracy);
+                        _bossDefDebuffMag = (1f - SkillCatalog.ArmorBreakDefMultByRank[rankIdx]) * DebuffScale(BossRes, hero.Accuracy);
                         AddLog($"{EncounterCatalog.BossShortName}'s armor is cracked — DEF -{Mathf.RoundToInt(_bossDefDebuffMag * 100f)}% for {ArmorBreakRounds} rounds.");
                     }
                     break;
@@ -1405,7 +1409,7 @@ namespace LunarDominion.Boss
                     var target = MostWoundedAlly();
                     int before = target.Hp;
                     target.Hp = Mathf.Min(target.MaxHp,
-                        target.Hp + Mathf.RoundToInt(target.MaxHp * HealFrac));
+                        target.Hp + Mathf.RoundToInt(target.MaxHp * SkillCatalog.HealFracByRank[rankIdx]));
                     hero.HealingDone += target.Hp - before;
                     SfxDirector.Play(SfxClip.Buff);
                     AddLog($"{hero.Name} uses FIELD TREATMENT — {target.Name} recovers {target.Hp - before} HP.");
@@ -1418,10 +1422,12 @@ namespace LunarDominion.Boss
                 case HeroSkillId.NanoWeave:
                     foreach (var ally in Heroes)
                     {
-                        if (ally.Alive) ally.WardDefBuffRounds = NanoWeaveRounds;
+                        if (!ally.Alive) continue;
+                        ally.WardDefBuffRounds = NanoWeaveRounds;
+                        ally.WardDefBuffMult = SkillCatalog.NanoWeaveDefMultByRank[rankIdx];
                     }
                     SfxDirector.Play(SfxClip.Buff);
-                    AddLog($"{hero.Name} uses NANO-WEAVE — team DEF +20% for {NanoWeaveRounds} rounds!");
+                    AddLog($"{hero.Name} uses NANO-WEAVE — team DEF +{Mathf.RoundToInt((SkillCatalog.NanoWeaveDefMultByRank[rankIdx] - 1f) * 100f)}% for {NanoWeaveRounds} rounds!");
                     yield return PulseAllHeroes();
                     break;
 
@@ -1429,7 +1435,7 @@ namespace LunarDominion.Boss
                 {
                     var target = MostWoundedAllyWithoutSerum();
                     if (target == null) break;
-                    int boost = Mathf.RoundToInt(target.MaxHp * VitalityFrac);
+                    int boost = Mathf.RoundToInt(target.MaxHp * SkillCatalog.VitalityFracByRank[rankIdx]);
                     target.MaxHp += boost;
                     target.Hp += boost;
                     hero.HealingDone += boost;
@@ -1451,7 +1457,7 @@ namespace LunarDominion.Boss
         {
             if (hero.DeadeyeCharges <= 0) return dmg;
             hero.DeadeyeCharges--;
-            return Mathf.RoundToInt(dmg * DeadeyeMult);
+            return Mathf.RoundToInt(dmg * hero.DeadeyeMultActive);
         }
 
         // ================= Damage =================
