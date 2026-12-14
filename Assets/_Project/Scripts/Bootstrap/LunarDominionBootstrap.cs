@@ -178,6 +178,16 @@ namespace LunarDominion.Bootstrap
 
             _buildingPanel = new GameObject("BuildingPanelView").AddComponent<BuildingPanelView>();
             _buildingPanel.Build(canvas, _controller);
+            // Tour lock on upgrades (2026-12-13): same
+            // tour-running test the Suggestions Rail uses.
+            _buildingPanel.UpgradesLockedProvider = () =>
+            {
+                var st = _controller.State;
+                if (st == null) return false;
+                return (st.TutorialStep >= 0 && st.TutorialStep != 99)
+                    || (st.ResearchTourStep >= 20 && st.ResearchTourStep != 99)
+                    || (st.LairTourStep >= 30 && st.LairTourStep != 99);
+            };
             _baseView.OnEmptyBaseTapped += OnEmptyBaseTapped;
 
             _heroesView = new GameObject("HeroesView").AddComponent<HeroesView>();

@@ -298,6 +298,18 @@ namespace LunarDominion.UI
             _recruitRoot.SetActive(false);
         }
 
+        // Tour lock (2026-12-13, Patrick): while any tour is
+        // running, upgrades (level 1 and up) are paused — a
+        // mid-tour Nexus upgrade drained the resources Tour 1's
+        // recruit step needs, stranding the tour. First builds
+        // (level 0) stay live: Tour 2's Lab beat is one.
+        public System.Func<bool> UpgradesLockedProvider { get; set; }
+
+        private bool UpgradesLockedByTour(int level)
+        {
+            return level >= 1 && UpgradesLockedProvider != null && UpgradesLockedProvider();
+        }
+
         public void Show(BuildingDefinition def)
         {
             _current = def;
@@ -385,7 +397,12 @@ namespace LunarDominion.UI
                     _statusText.text = $"Construction in progress: {otherName} to level {construction.ActiveTargetLevel} ({construction.RemainingText(System.DateTime.UtcNow)} left). One build at a time.";
                 }
             }
-            bool canUpgrade = status == UpgradeStatus.CanUpgrade && !busy;
+            bool tourLocked = UpgradesLockedByTour(level);
+            if (tourLocked && !busy)
+            {
+                _statusText.text = "Upgrades are paused during the tour — they open up again when it ends.";
+            }
+            bool canUpgrade = status == UpgradeStatus.CanUpgrade && !busy && !tourLocked;
             UIHelpers.SetButtonEnabled(_upgradeButton, canUpgrade);
             var label = _upgradeButton.GetComponentInChildren<Text>();
             if (label != null) label.text = locked ? "Build" : "Upgrade";
@@ -743,6 +760,11 @@ namespace LunarDominion.UI
         private void OnUpgradeClicked()
         {
             if (_current == null) return;
+            if (UpgradesLockedByTour(_controller.State.GetLevel(_current.Id)))
+            {
+                _statusText.text = "Upgrades are paused during the tour — they open up again when it ends.";
+                return;
+            }
             // First builds stay instant (2026-12-12): Tour 2's
             // Lab beat completes on the Lab reaching level 1,
             // and a timer there would stall the tour. Upgrades
