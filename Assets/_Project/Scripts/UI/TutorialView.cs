@@ -739,6 +739,8 @@ namespace LunarDominion.UI
                             "And off they go. Don't wait on them, commander — that march finishes on its own, whether you're watching or not.",
                             "When the harvest's in, the report lands in your INBOX — the button up top, open to you from now on. Every march, every fight, every harvest: it all lands there.",
                             "That's the tour. Base, army, map, gear — you have the shape of it, and from here every screen is yours.",
+                            "One last thing before I go. The moment we finish here, a list appears on the left of your screen — my suggestions, commander. Whatever this base needs most, that's where you'll find it.",
+                            "Use it. Tap an item on that list and it takes you straight to the work — no hunting through menus. If it's on the list, it's worth doing.",
                             "Grow the Nexus and the rest of Vesper opens up: the Research Lab at Nexus 5, more armies, bigger game. I'll check in when the Lab's ready for you.",
                             "And when your Nexus reaches level 10, come back to me — we'll talk about the rumours under the lava tubes. Questions will keep. The moon won't. Good hunting.",
                         },
