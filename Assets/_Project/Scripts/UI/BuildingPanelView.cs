@@ -682,19 +682,19 @@ namespace LunarDominion.UI
             _injuredRoot.transform.SetParent(_root.transform, false);
             var rootRt = _injuredRoot.AddComponent<RectTransform>();
             rootRt.anchorMin = new Vector2(0.04f, 0.196f);
-            rootRt.anchorMax = new Vector2(0.96f, 0.34f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
             _injuredTitle = UIHelpers.LabelInRect(_injuredRoot, "InjuredTitle",
                 "INJURED — tap Heal to restore to the army", 18, UIHelpers.Hex("#FF6B6B"),
-                new Rect(0f, 0.80f, 1f, 1f), TextAnchor.MiddleLeft);
+                new Rect(0f, 0.86f, 1f, 1f), TextAnchor.MiddleLeft);
 
             var scrollGo = new GameObject("InjuredScroll");
             scrollGo.transform.SetParent(_injuredRoot.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0f, 0f);
-            scrollRt.anchorMax = new Vector2(1f, 0.80f);
+            scrollRt.anchorMax = new Vector2(1f, 0.84f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -751,19 +751,19 @@ namespace LunarDominion.UI
             _recruitRoot.transform.SetParent(_root.transform, false);
             var rootRt = _recruitRoot.AddComponent<RectTransform>();
             rootRt.anchorMin = new Vector2(0.04f, 0.196f);
-            rootRt.anchorMax = new Vector2(0.96f, 0.34f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
             _recruitTitle = UIHelpers.LabelInRect(_recruitRoot, "RecruitTitle",
                 "RECRUIT", 18, UIHelpers.Hex("#FFD166"),
-                new Rect(0f, 0.80f, 1f, 1f), TextAnchor.MiddleLeft);
+                new Rect(0f, 0.86f, 1f, 1f), TextAnchor.MiddleLeft);
 
             var scrollGo = new GameObject("RecruitScroll");
             scrollGo.transform.SetParent(_recruitRoot.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0f, 0f);
-            scrollRt.anchorMax = new Vector2(1f, 0.80f);
+            scrollRt.anchorMax = new Vector2(1f, 0.84f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -1012,6 +1012,16 @@ namespace LunarDominion.UI
             bool sectionShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
                 || (_recruitRoot != null && _recruitRoot.activeSelf)
                 || (_constructionRoot != null && _constructionRoot.activeSelf);
+            // While a list shows, its zone reaches up to
+            // the level track so full rows fit (cost line
+            // and Owned count included) — the cost band
+            // hides underneath it; the upgrade cost still
+            // shows in the status banner. (2026-12-14:
+            // the slim zone had cut the rows' bottoms
+            // off, hiding the cost and Owned lines.)
+            bool listShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
+                || (_recruitRoot != null && _recruitRoot.activeSelf);
+            if (listShowing && _chipsRoot != null) _chipsRoot.SetActive(false);
             // The banner is 0.080 tall (room for the
             // larger status font) and the pill floats
             // 0.020 above it (Patrick: clear spacing
