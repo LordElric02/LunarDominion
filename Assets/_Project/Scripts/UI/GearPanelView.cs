@@ -912,6 +912,7 @@ namespace LunarDominion.UI
                 && _levelBtn != null && _levelBtn.gameObject.activeInHierarchy)
                 return _levelBtn.GetComponent<RectTransform>();
             if (TourGuideMode == 8 && _tourGuideLine == 3 && selected.Id == _demoKeeperId
+                && !selected.Locked
                 && _lockBtn != null && _lockBtn.gameObject.activeInHierarchy)
                 return _lockBtn.GetComponent<RectTransform>();
             return null;
