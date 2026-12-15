@@ -74,7 +74,11 @@ namespace LunarDominion.UI
         // the remaining time and the speedup chip buttons.
         // Occupies the info/status area like the two lists.
         private GameObject _constructionRoot;
-        private Text _constructionText;
+        private Image _gaugeFill;
+        private Text _gaugeNumber;
+        private Text _gaugeTime;
+        private float _gaugeTick;
+        private static Sprite _gaugeRingSprite;
         private Button _chip5Button;
         private Button _chip15Button;
 
@@ -165,8 +169,13 @@ namespace LunarDominion.UI
             _root.SetActive(false);
         }
 
-        // Construction section: a status line plus the two
-        // speedup chip buttons, in the info/status area.
+        // Construction section (2026-12-14, Patrick —
+        // mockup B, ring gauge): a ring that fills as the
+        // upgrade runs, the target level big in its
+        // centre, the remaining time under it, and the
+        // two speedup chip buttons stacked at the right
+        // with clock icons. Replaces the old yellow
+        // status text.
         private void BuildConstructionSection()
         {
             _constructionRoot = new GameObject("ConstructionSection");
@@ -177,29 +186,149 @@ namespace LunarDominion.UI
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
-            _constructionText = UIHelpers.LabelInRect(_constructionRoot, "ConstructionText",
-                "", 26, UIHelpers.Hex("#FFD166"),
-                new Rect(0f, 0.55f, 1f, 1f), TextAnchor.MiddleLeft);
+            // Gauge: kept square by an AspectRatioFitter
+            // inside its box, so the ring stays round at
+            // any panel size.
+            var gaugeGo = new GameObject("UpgradeGauge");
+            gaugeGo.transform.SetParent(_constructionRoot.transform, false);
+            var gRt = gaugeGo.AddComponent<RectTransform>();
+            gRt.anchorMin = new Vector2(0f, 0.20f);
+            gRt.anchorMax = new Vector2(0.34f, 1f);
+            gRt.offsetMin = Vector2.zero;
+            gRt.offsetMax = Vector2.zero;
+            var fitter = gaugeGo.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fitter.aspectRatio = 1f;
+
+            var trackGo = new GameObject("GaugeTrack");
+            trackGo.transform.SetParent(gaugeGo.transform, false);
+            var tRt = trackGo.AddComponent<RectTransform>();
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = Vector2.zero;
+            tRt.offsetMax = Vector2.zero;
+            var track = trackGo.AddComponent<Image>();
+            track.sprite = GaugeRingSprite();
+            track.color = UIHelpers.Hex("#14405A");
+            track.raycastTarget = false;
+
+            var fillGo = new GameObject("GaugeFill");
+            fillGo.transform.SetParent(gaugeGo.transform, false);
+            var fRt = fillGo.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+            _gaugeFill = fillGo.AddComponent<Image>();
+            _gaugeFill.sprite = GaugeRingSprite();
+            _gaugeFill.color = UIHelpers.Hex("#37C8F0");
+            _gaugeFill.type = Image.Type.Filled;
+            _gaugeFill.fillMethod = Image.FillMethod.Radial360;
+            _gaugeFill.fillOrigin = 2; // start at the top
+            _gaugeFill.fillClockwise = true;
+            _gaugeFill.fillAmount = 0f;
+            _gaugeFill.raycastTarget = false;
+
+            var caption = UIHelpers.LabelInRect(gaugeGo, "GaugeCaption", "UPGRADING", 13,
+                UIHelpers.Hex("#37C8F0"), new Rect(0.10f, 0.62f, 0.90f, 0.76f),
+                TextAnchor.MiddleCenter);
+            caption.fontStyle = FontStyle.Bold;
+            _gaugeNumber = UIHelpers.LabelInRect(gaugeGo, "GaugeNumber", "", 54,
+                Color.white, new Rect(0.08f, 0.14f, 0.92f, 0.64f),
+                TextAnchor.MiddleCenter);
+            _gaugeNumber.fontStyle = FontStyle.Bold;
+
+            _gaugeTime = UIHelpers.LabelInRect(_constructionRoot, "GaugeTime", "", 20,
+                Color.white, new Rect(0f, 0.01f, 0.34f, 0.16f),
+                TextAnchor.MiddleCenter);
+            _gaugeTime.fontStyle = FontStyle.Bold;
 
             _chip5Button = UIHelpers.Button(_constructionRoot, "Chip5Btn", "-5 MIN", 24,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var c5Rt = _chip5Button.GetComponent<RectTransform>();
-            c5Rt.anchorMin = new Vector2(0f, 0.08f);
-            c5Rt.anchorMax = new Vector2(0.48f, 0.48f);
+            c5Rt.anchorMin = new Vector2(0.38f, 0.53f);
+            c5Rt.anchorMax = new Vector2(0.99f, 0.92f);
             c5Rt.offsetMin = Vector2.zero;
             c5Rt.offsetMax = Vector2.zero;
             _chip5Button.onClick.AddListener(() => OnChipClicked(5));
+            AddClockIcon(_chip5Button);
 
             _chip15Button = UIHelpers.Button(_constructionRoot, "Chip15Btn", "-15 MIN", 24,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var c15Rt = _chip15Button.GetComponent<RectTransform>();
-            c15Rt.anchorMin = new Vector2(0.52f, 0.08f);
-            c15Rt.anchorMax = new Vector2(1f, 0.48f);
+            c15Rt.anchorMin = new Vector2(0.38f, 0.08f);
+            c15Rt.anchorMax = new Vector2(0.99f, 0.47f);
             c15Rt.offsetMin = Vector2.zero;
             c15Rt.offsetMax = Vector2.zero;
             _chip15Button.onClick.AddListener(() => OnChipClicked(15));
+            AddClockIcon(_chip15Button);
 
             _constructionRoot.SetActive(false);
+        }
+
+        // Clock icon at a chip button's left, when the
+        // art is installed (Textures/ClockIcon); the
+        // label shifts right to clear it. Without the
+        // art the buttons keep their centred labels.
+        private static void AddClockIcon(Button button)
+        {
+            var tex = Resources.Load<Texture2D>("Textures/ClockIcon");
+            if (tex == null) return;
+            var go = new GameObject("ClockIcon");
+            go.transform.SetParent(button.transform, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.sizeDelta = new Vector2(36f, 36f);
+            rt.anchoredPosition = new Vector2(32f, 0f);
+            var raw = go.AddComponent<RawImage>();
+            raw.texture = tex;
+            raw.raycastTarget = false;
+            var label = button.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                var lrt = label.GetComponent<RectTransform>();
+                lrt.offsetMin = new Vector2(56f, 0f);
+            }
+        }
+
+        // Thicker ring for the construction gauge (the
+        // level track's ring is thinner): alpha peaks on
+        // a circle inset from the edge, fading both ways.
+        private static Sprite GaugeRingSprite()
+        {
+            if (_gaugeRingSprite != null) return _gaugeRingSprite;
+            int size = 96;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            float c = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c));
+                    float a = Mathf.Clamp(1f - Mathf.Abs(d - (c - 8f)) / 7f, 0f, 1f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            _gaugeRingSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _gaugeRingSprite;
+        }
+
+        // While the construction section is on screen,
+        // refresh it once a second so the gauge ring and
+        // the remaining time count down live (a plain
+        // Refresh only paints them when the panel opens
+        // or the state changes).
+        private void Update()
+        {
+            if (_constructionRoot == null || !_constructionRoot.activeInHierarchy) return;
+            _gaugeTick += Time.deltaTime;
+            if (_gaugeTick < 1f) return;
+            _gaugeTick = 0f;
+            RefreshConstructionSection(true);
         }
 
         // Rounded pill sprite for the Upgrade button: a
@@ -821,7 +950,20 @@ namespace LunarDominion.UI
             if (_recruitRoot != null) _recruitRoot.SetActive(false);
             if (_injuredRoot != null) _injuredRoot.SetActive(false);
             var construction = _controller.Construction;
-            _constructionText.text = $"UPGRADING TO LEVEL {construction.ActiveTargetLevel} — {construction.RemainingText(System.DateTime.UtcNow)} LEFT\nSpeedup chips cut the remaining time:";
+            var nowUtc = System.DateTime.UtcNow;
+            if (_gaugeNumber != null) _gaugeNumber.text = $"{construction.ActiveTargetLevel}";
+            if (_gaugeTime != null) _gaugeTime.text = $"{construction.RemainingText(nowUtc)} LEFT";
+            if (_gaugeFill != null)
+            {
+                // Progress = elapsed share of the full
+                // timer (1 minute x target level). A
+                // speedup chip moves the finish earlier,
+                // so the ring jumps forward with it.
+                double total = ConstructionService.TimerMinutesForLevel(construction.ActiveTargetLevel) * 60.0;
+                double remaining = construction.RemainingSeconds(nowUtc);
+                float progress = total > 0 ? (float)(1.0 - remaining / total) : 1f;
+                _gaugeFill.fillAmount = Mathf.Clamp01(progress);
+            }
             var speedup = _controller.Speedup;
             int chips5 = speedup != null ? speedup.Chips5 : 0;
             int chips15 = speedup != null ? speedup.Chips15 : 0;
