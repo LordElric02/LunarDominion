@@ -100,6 +100,14 @@ namespace LunarDominion.UI
         private readonly Image[] _chipBorders = new Image[3];
         private Text _subtitleText;
         private GameObject _statusBanner;
+        private GameObject _overviewRoot;
+        private readonly Text[] _overviewLevelTexts = new Text[8];
+        private static readonly BuildingId[] OverviewIds =
+        {
+            BuildingId.MarineFoundry, BuildingId.NovaArsenal, BuildingId.AegisMotorPool,
+            BuildingId.HydroponicsDome, BuildingId.AlloyExtractor, BuildingId.HeliumHarvester,
+            BuildingId.ResearchLab, BuildingId.Hospital
+        };
         private GameObject _trackRoot;
         private Text _trackCurrentNum;
         private Text _trackNextNum;
@@ -184,6 +192,7 @@ namespace LunarDominion.UI
             BuildInjuredSection();
             BuildRecruitSection();
             BuildConstructionSection();
+            BuildOverviewSection();
             BuildCostChips();
             BuildLevelTrack();
             _root.SetActive(false);
@@ -997,6 +1006,7 @@ namespace LunarDominion.UI
             RefreshInjuredSection();
             RefreshRecruitSection();
             RefreshConstructionSection(thisBuilding);
+            RefreshOverviewSection();
             // Redesign: the description (medallion band)
             // and the status banner (bottom) have their
             // own areas now, so both stay visible while a
@@ -1011,7 +1021,8 @@ namespace LunarDominion.UI
             // group stays low, clear of the rows.
             bool sectionShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
                 || (_recruitRoot != null && _recruitRoot.activeSelf)
-                || (_constructionRoot != null && _constructionRoot.activeSelf);
+                || (_constructionRoot != null && _constructionRoot.activeSelf)
+                || (_overviewRoot != null && _overviewRoot.activeSelf);
             // While a list shows, its zone reaches up to
             // the level track so full rows fit (cost line
             // and Owned count included) — the cost band
@@ -1020,7 +1031,8 @@ namespace LunarDominion.UI
             // the slim zone had cut the rows' bottoms
             // off, hiding the cost and Owned lines.)
             bool listShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
-                || (_recruitRoot != null && _recruitRoot.activeSelf);
+                || (_recruitRoot != null && _recruitRoot.activeSelf)
+                || (_overviewRoot != null && _overviewRoot.activeSelf);
             if (listShowing && _chipsRoot != null) _chipsRoot.SetActive(false);
             // The banner is 0.080 tall (room for the
             // larger status font) and the pill floats
@@ -1274,6 +1286,62 @@ namespace LunarDominion.UI
         // waiting. The info/status texts are hidden while EITHER the
         // injured list or the recruit list is shown (handled in
         // Refresh, after both sections are refreshed).
+        // Base overview (2026-12-15, Patrick): on the
+        // Command Nexus panel, the other eight buildings
+        // with their levels — the Nexus gates them all,
+        // so their levels belong on its panel. It takes
+        // the same tall zone the lists use and yields to
+        // the construction gauge.
+        private void BuildOverviewSection()
+        {
+            _overviewRoot = new GameObject("OverviewSection");
+            _overviewRoot.transform.SetParent(_root.transform, false);
+            var rootRt = _overviewRoot.AddComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.04f, 0.196f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+            var bg = _overviewRoot.AddComponent<Image>();
+            bg.color = UIHelpers.Hex("#0F1724");
+            bg.raycastTarget = false;
+
+            UIHelpers.LabelInRect(_overviewRoot, "OverviewTitle",
+                "BASE BUILDINGS", 18, UIHelpers.Hex("#FFD166"),
+                new Rect(0.02f, 0.86f, 0.98f, 1f), TextAnchor.MiddleLeft);
+
+            for (int i = 0; i < OverviewIds.Length; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                float x0 = col == 0 ? 0.02f : 0.51f;
+                float x1 = col == 0 ? 0.49f : 0.98f;
+                float y1 = 0.845f - row * 0.20f;
+                float y0 = y1 - 0.20f;
+                var def = _controller.BuildingDefinitions.Find(d => d.Id == OverviewIds[i]);
+                string displayName = def != null ? def.DisplayName : OverviewIds[i].ToString();
+                UIHelpers.LabelInRect(_overviewRoot, "OverviewName" + i,
+                    displayName, 15, UIHelpers.Hex("#C0C8D0"),
+                    new Rect(x0, y0, x0 + (x1 - x0) * 0.70f, y1), TextAnchor.MiddleLeft);
+                _overviewLevelTexts[i] = UIHelpers.LabelInRect(_overviewRoot, "OverviewLevel" + i,
+                    "", 14, UIHelpers.Hex("#37C8F0"),
+                    new Rect(x0 + (x1 - x0) * 0.70f, y0, x1, y1), TextAnchor.MiddleRight);
+            }
+            _overviewRoot.SetActive(false);
+        }
+
+        private void RefreshOverviewSection()
+        {
+            bool show = _current != null && _current.Id == BuildingId.CommandNexus
+                && !(_constructionRoot != null && _constructionRoot.activeSelf);
+            _overviewRoot.SetActive(show);
+            if (!show) return;
+            for (int i = 0; i < OverviewIds.Length; i++)
+            {
+                int lvl = _controller.State.GetLevel(OverviewIds[i]);
+                _overviewLevelTexts[i].text = lvl > 0 ? $"Lv {lvl}" : "Not built";
+            }
+        }
+
         private void RefreshInjuredSection()
         {
             bool isHospital = _current != null && _current.Id == BuildingId.Hospital;
