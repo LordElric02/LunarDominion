@@ -162,19 +162,21 @@ namespace LunarDominion.UI
 
             // Building medallion (built hidden; Refresh
             // shows it for buildings whose portrait art is
-            // installed — see Refresh). An
-            // AspectRatioFitter keeps it round inside its
-            // box at any panel size.
+            // installed — see Refresh). Sized in plain
+            // units from a point anchor so it stays round:
+            // an AspectRatioFitter here fitted the whole
+            // PANEL instead of the anchor box and blew the
+            // medallion up over the panel (Patrick's
+            // screenshot, 2026-12-14).
             _medallionGo = new GameObject("BuildingMedallion");
             _medallionGo.transform.SetParent(_root.transform, false);
             var medRt = _medallionGo.AddComponent<RectTransform>();
-            medRt.anchorMin = new Vector2(0.04f, 0.60f);
-            medRt.anchorMax = new Vector2(0.38f, 0.87f);
+            medRt.anchorMin = new Vector2(0.045f, 0.598f);
+            medRt.anchorMax = new Vector2(0.045f, 0.598f);
+            medRt.pivot = new Vector2(0f, 0f);
+            medRt.sizeDelta = new Vector2(160f, 160f);
             medRt.offsetMin = Vector2.zero;
             medRt.offsetMax = Vector2.zero;
-            var medFitter = _medallionGo.AddComponent<AspectRatioFitter>();
-            medFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            medFitter.aspectRatio = 1f;
             _medallionImg = _medallionGo.AddComponent<RawImage>();
             _medallionImg.raycastTarget = false;
             _medallionGo.SetActive(false);
@@ -242,13 +244,12 @@ namespace LunarDominion.UI
             var gaugeGo = new GameObject("UpgradeGauge");
             gaugeGo.transform.SetParent(_constructionRoot.transform, false);
             var gRt = gaugeGo.AddComponent<RectTransform>();
-            gRt.anchorMin = new Vector2(0f, 0.20f);
-            gRt.anchorMax = new Vector2(0.34f, 1f);
+            gRt.anchorMin = new Vector2(0.02f, 0.5f);
+            gRt.anchorMax = new Vector2(0.02f, 0.5f);
+            gRt.pivot = new Vector2(0f, 0.5f);
+            gRt.sizeDelta = new Vector2(150f, 150f);
             gRt.offsetMin = Vector2.zero;
             gRt.offsetMax = Vector2.zero;
-            var fitter = gaugeGo.AddComponent<AspectRatioFitter>();
-            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            fitter.aspectRatio = 1f;
 
             var trackGo = new GameObject("GaugeTrack");
             trackGo.transform.SetParent(gaugeGo.transform, false);
