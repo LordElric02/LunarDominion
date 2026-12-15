@@ -11,6 +11,10 @@ namespace LunarDominion.Core
     {
         public BuildingId Id;
         public string DisplayName = "Building";
+        // Short caps tagline under the panel title
+        // (2026-12-14 redesign), e.g. "MAIN BASE •
+        // STRUCTURAL HUB". Set by BuildingCatalog.
+        public string Subtitle = "";
         [TextArea] public string Description = "";
         public int UnlockNexusLevel = 1;
 

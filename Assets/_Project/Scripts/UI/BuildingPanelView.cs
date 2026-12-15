@@ -97,13 +97,11 @@ namespace LunarDominion.UI
         // installed, and the level text shifts right for it.
         private GameObject _chipsRoot;
         private readonly Text[] _chipTexts = new Text[3];
-        private readonly bool[] _chipHasIcon = new bool[3];
-        private float _levelTextMinX = 0.04f;
-        private GameObject _chevronGo;
+        private readonly Image[] _chipBorders = new Image[3];
+        private Text _subtitleText;
         private GameObject _trackRoot;
         private Text _trackCurrentNum;
         private Text _trackNextNum;
-        private Text _costCaption;
         private static Sprite _discSprite;
         private static Sprite _ringSprite;
 
@@ -120,27 +118,42 @@ namespace LunarDominion.UI
             // instead of running under the Upgrade button.
             _root = UIHelpers.Panel(canvas.gameObject, "BuildingPanel", UIHelpers.Hex("#16202F"),
                 new Vector2(0.68f, 0), new Vector2(1, 0), new Vector2(20, 320 + safe.Bottom), new Vector2(-20 - safe.Right, 920 - safe.Top));
-            _nameText = UIHelpers.LabelInRect(_root, "Name", "Select a building", 36, Color.white,
-                new Rect(0.04f, 0.72f, 0.53f, 0.98f));
-            _levelText = UIHelpers.LabelInRect(_root, "Level", "", 30, Color.white,
-                new Rect(0.04f, 0.50f, 0.96f, 0.72f));
-            _infoText = UIHelpers.LabelInRect(_root, "Info", "", 26, UIHelpers.Hex("#C0C8D0"),
-                new Rect(0.04f, 0.28f, 0.96f, 0.50f));
-            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 24, UIHelpers.Hex("#FFD166"),
-                new Rect(0.04f, 0.08f, 0.96f, 0.28f));
+            BuildFrame();
+            // Header (2026-12-14 redesign, Patrick's
+            // reference card): the building name centred
+            // in caps at the top, its tagline under it,
+            // the description beside the medallion, and
+            // the status line in a gold banner at the
+            // bottom of the panel.
+            _nameText = UIHelpers.LabelInRect(_root, "Name", "Select a building", 30, Color.white,
+                new Rect(0.04f, 0.918f, 0.96f, 0.972f), TextAnchor.MiddleCenter);
+            _nameText.fontStyle = FontStyle.Bold;
+            _subtitleText = UIHelpers.LabelInRect(_root, "Subtitle", "", 13, UIHelpers.Hex("#7E97AD"),
+                new Rect(0.04f, 0.878f, 0.96f, 0.914f), TextAnchor.MiddleCenter);
+            _levelText = UIHelpers.LabelInRect(_root, "Level", "", 22, Color.white,
+                new Rect(0.04f, 0.512f, 0.96f, 0.598f), TextAnchor.MiddleCenter);
+            _infoText = UIHelpers.LabelInRect(_root, "Info", "", 20, UIHelpers.Hex("#C0C8D0"),
+                new Rect(0.415f, 0.605f, 0.96f, 0.87f));
+            var banner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#8A6D1F"),
+                new Vector2(0.04f, 0.008f), new Vector2(0.96f, 0.074f), Vector2.zero, Vector2.zero);
+            var bannerImg = banner.GetComponent<Image>();
+            if (bannerImg != null) bannerImg.raycastTarget = false;
+            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 15, UIHelpers.Hex("#241A02"),
+                new Rect(0.055f, 0.008f, 0.945f, 0.074f), TextAnchor.MiddleCenter);
+            _statusText.lineSpacing = 0.9f;
 
-            // Upgrade button (2026-12-14, Patrick — mockup
-            // C's shape): a compact rounded pill under the
-            // title instead of the old tall block. The pill
-            // shape is a generated white stadium sprite
-            // tinted by the button colour; SetButtonEnabled
-            // only fades alpha, so the shape holds in every
-            // state.
-            _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 28,
+            // Upgrade button (2026-12-14 redesign): a
+            // wide pill centred over the status banner,
+            // the reference card's big call to action. The
+            // pill shape is the generated white stadium
+            // sprite tinted by the button colour;
+            // SetButtonEnabled only fades alpha, so the
+            // shape holds in every state.
+            _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 26,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var rt = _upgradeButton.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.60f, 0.75f);
-            rt.anchorMax = new Vector2(0.96f, 0.855f);
+            rt.anchorMin = new Vector2(0.10f, 0.082f);
+            rt.anchorMax = new Vector2(0.90f, 0.148f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var upImg = _upgradeButton.GetComponent<Image>();
@@ -149,14 +162,19 @@ namespace LunarDominion.UI
 
             // Building medallion (built hidden; Refresh
             // shows it for buildings whose portrait art is
-            // installed — see Refresh).
+            // installed — see Refresh). An
+            // AspectRatioFitter keeps it round inside its
+            // box at any panel size.
             _medallionGo = new GameObject("BuildingMedallion");
             _medallionGo.transform.SetParent(_root.transform, false);
             var medRt = _medallionGo.AddComponent<RectTransform>();
-            medRt.anchorMin = new Vector2(0.03f, 0.71f);
-            medRt.anchorMax = new Vector2(0.292f, 0.978f);
+            medRt.anchorMin = new Vector2(0.04f, 0.60f);
+            medRt.anchorMax = new Vector2(0.38f, 0.87f);
             medRt.offsetMin = Vector2.zero;
             medRt.offsetMax = Vector2.zero;
+            var medFitter = _medallionGo.AddComponent<AspectRatioFitter>();
+            medFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            medFitter.aspectRatio = 1f;
             _medallionImg = _medallionGo.AddComponent<RawImage>();
             _medallionImg.raycastTarget = false;
             _medallionGo.SetActive(false);
@@ -167,6 +185,38 @@ namespace LunarDominion.UI
             BuildCostChips();
             BuildLevelTrack();
             _root.SetActive(false);
+        }
+
+        // HUD frame (2026-12-14 redesign): a thin inner
+        // border in deep cyan with brighter corner
+        // brackets — the reference card's sci-fi edging.
+        // Built first so every other element draws over
+        // it.
+        private void BuildFrame()
+        {
+            var border = UIHelpers.Hex("#2A6E8F");
+            var bright = UIHelpers.Hex("#37C8F0");
+            AddFrameBar("FrameTop", border, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(6f, -8f), new Vector2(-6f, -6f));
+            AddFrameBar("FrameBottom", border, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(6f, 6f), new Vector2(-6f, 8f));
+            AddFrameBar("FrameLeft", border, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(6f, 6f), new Vector2(8f, -6f));
+            AddFrameBar("FrameRight", border, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-8f, 6f), new Vector2(-6f, -6f));
+            // Corner brackets: an L at each corner, two
+            // 26-unit arms, 4 thick, inset 4.
+            AddFrameBar("CornerTLH", bright, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, -8f), new Vector2(30f, -4f));
+            AddFrameBar("CornerTLV", bright, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, -30f), new Vector2(8f, -4f));
+            AddFrameBar("CornerTRH", bright, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -8f), new Vector2(-4f, -4f));
+            AddFrameBar("CornerTRV", bright, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-8f, -30f), new Vector2(-4f, -4f));
+            AddFrameBar("CornerBLH", bright, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(4f, 4f), new Vector2(30f, 8f));
+            AddFrameBar("CornerBLV", bright, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(4f, 4f), new Vector2(8f, 30f));
+            AddFrameBar("CornerBRH", bright, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 4f), new Vector2(-4f, 8f));
+            AddFrameBar("CornerBRV", bright, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-8f, 4f), new Vector2(-4f, 30f));
+        }
+
+        private void AddFrameBar(string name, Color color, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        {
+            var bar = UIHelpers.Panel(_root, name, color, aMin, aMax, oMin, oMax);
+            var img = bar.GetComponent<Image>();
+            if (img != null) img.raycastTarget = false;
         }
 
         // Construction section (2026-12-14, Patrick —
@@ -181,8 +231,8 @@ namespace LunarDominion.UI
             _constructionRoot = new GameObject("ConstructionSection");
             _constructionRoot.transform.SetParent(_root.transform, false);
             var rootRt = _constructionRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.08f);
-            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.145f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.495f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
@@ -361,40 +411,38 @@ namespace LunarDominion.UI
             return _pillSprite;
         }
 
-        // Level track + cost caption (2026-12-14,
-        // Patrick — the reference header layout): the
-        // current level in a filled cyan disc, a big
-        // double chevron (the UpgradeChevron art, larger),
-        // the next level in an outlined cyan ring, and an
-        // "UPGRADE COST" caption over the chips. Built
-        // hidden; Refresh shows the track in place of the
-        // level text line whenever the cost chips show.
+        // Level track (2026-12-14 redesign, Patrick's
+        // reference card): centred in its band — a dim
+        // rail with a bright segment on each side, the
+        // current level in a filled cyan disc, a
+        // right-pointing double chevron, and the next
+        // level in a cyan ring; each disc carries a
+        // small LEVEL caption over its number. Built
+        // hidden; Refresh shows the track in place of
+        // the level text line whenever the cost band
+        // shows.
         private void BuildLevelTrack()
         {
             _trackRoot = new GameObject("LevelTrack");
             _trackRoot.transform.SetParent(_root.transform, false);
             var trt = _trackRoot.AddComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.04f, 0.622f);
-            trt.anchorMax = new Vector2(0.96f, 0.712f);
+            trt.anchorMin = new Vector2(0f, 0.512f);
+            trt.anchorMax = new Vector2(1f, 0.598f);
             trt.offsetMin = Vector2.zero;
             trt.offsetMax = Vector2.zero;
 
-            _trackCurrentNum = BuildDisc(new Vector2(29f, 0f), true);
-            _trackNextNum = BuildDisc(new Vector2(165f, 0f), false);
+            AddRail(-1);
+            AddRail(1);
+            _trackCurrentNum = BuildDisc(new Vector2(-89f, 0f), true);
+            _trackNextNum = BuildDisc(new Vector2(89f, 0f), false);
 
             var chevGo = new GameObject("TrackChevron");
             chevGo.transform.SetParent(_trackRoot.transform, false);
             var crt = chevGo.AddComponent<RectTransform>();
-            crt.anchorMin = new Vector2(0f, 0.5f);
-            crt.anchorMax = new Vector2(0f, 0.5f);
-            crt.sizeDelta = new Vector2(50f, 50f);
-            crt.anchoredPosition = new Vector2(97f, 0f);
-            // Patrick (2026-12-14): the chevron between
-            // the discs is rotated 90 degrees, so it
-            // points down toward the cost row instead of
-            // across. A square rect keeps the rotated
-            // footprint inside the track band.
-            crt.rotation = Quaternion.Euler(0f, 0f, -90f);
+            crt.anchorMin = new Vector2(0.5f, 0.5f);
+            crt.anchorMax = new Vector2(0.5f, 0.5f);
+            crt.sizeDelta = new Vector2(40f, 40f);
+            crt.anchoredPosition = Vector2.zero;
             var chevTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
             if (chevTex != null)
             {
@@ -407,17 +455,40 @@ namespace LunarDominion.UI
                 var t = chevGo.AddComponent<Text>();
                 t.font = UIHelpers.DefaultFont;
                 t.text = "»";
-                t.fontSize = 44;
+                t.fontSize = 36;
                 t.fontStyle = FontStyle.Bold;
                 t.color = UIHelpers.Hex("#37C8F0");
                 t.alignment = TextAnchor.MiddleCenter;
             }
             _trackRoot.SetActive(false);
+        }
 
-            _costCaption = UIHelpers.LabelInRect(_root, "CostCaption", "UPGRADE COST", 15,
-                UIHelpers.Hex("#7E97AD"), new Rect(0.04f, 0.595f, 0.96f, 0.632f),
-                TextAnchor.MiddleCenter);
-            _costCaption.gameObject.SetActive(false);
+        // One decorative rail: a dim line running out
+        // from the track with a bright segment next to
+        // the disc (the reference card's side rails).
+        private void AddRail(int dir)
+        {
+            var lineGo = new GameObject(dir < 0 ? "RailL" : "RailR");
+            lineGo.transform.SetParent(_trackRoot.transform, false);
+            var lrt = lineGo.AddComponent<RectTransform>();
+            lrt.anchorMin = new Vector2(0.5f, 0.5f);
+            lrt.anchorMax = new Vector2(0.5f, 0.5f);
+            lrt.sizeDelta = new Vector2(120f, 3f);
+            lrt.anchoredPosition = new Vector2(dir * 205f, 0f);
+            var line = lineGo.AddComponent<Image>();
+            line.color = UIHelpers.Hex("#2A6E8F");
+            line.raycastTarget = false;
+
+            var segGo = new GameObject(dir < 0 ? "RailSegL" : "RailSegR");
+            segGo.transform.SetParent(_trackRoot.transform, false);
+            var srt = segGo.AddComponent<RectTransform>();
+            srt.anchorMin = new Vector2(0.5f, 0.5f);
+            srt.anchorMax = new Vector2(0.5f, 0.5f);
+            srt.sizeDelta = new Vector2(30f, 5f);
+            srt.anchoredPosition = new Vector2(dir * 140f, 0f);
+            var seg = segGo.AddComponent<Image>();
+            seg.color = UIHelpers.Hex("#37C8F0");
+            seg.raycastTarget = false;
         }
 
         private Text BuildDisc(Vector2 center, bool filled)
@@ -425,17 +496,21 @@ namespace LunarDominion.UI
             var go = new GameObject(filled ? "DiscCurrent" : "DiscNext");
             go.transform.SetParent(_trackRoot.transform, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 0.5f);
-            rt.anchorMax = new Vector2(0f, 0.5f);
-            rt.sizeDelta = new Vector2(58f, 58f);
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(54f, 54f);
             rt.anchoredPosition = center;
             var img = go.AddComponent<Image>();
             img.sprite = filled ? DiscSprite() : RingSprite();
             img.color = UIHelpers.Hex("#37C8F0");
             img.raycastTarget = false;
-            var num = UIHelpers.LabelInRect(go, "Num", "", 27,
+            var cap = UIHelpers.LabelInRect(go, "Cap", "LEVEL", 10,
+                filled ? UIHelpers.Hex("#0B3D55") : UIHelpers.Hex("#7E97AD"),
+                new Rect(0.12f, 0.60f, 0.88f, 0.82f), TextAnchor.MiddleCenter);
+            cap.raycastTarget = false;
+            var num = UIHelpers.LabelInRect(go, "Num", "", 24,
                 filled ? UIHelpers.Hex("#06283D") : UIHelpers.Hex("#37C8F0"),
-                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+                new Rect(0.05f, 0.06f, 0.95f, 0.58f), TextAnchor.MiddleCenter);
             num.fontStyle = FontStyle.Bold;
             return num;
         }
@@ -491,53 +566,58 @@ namespace LunarDominion.UI
             return _ringSprite;
         }
 
-        // Cost chips band + level-line chevron (mockup A).
-        // The chips reuse the TopBar's resource icons; a
-        // missing texture just leaves the chip text-only,
-        // and a missing chevron leaves the level text at
-        // its original left edge — a code-only pull is safe.
+        // Upgrade cost band (2026-12-14 redesign,
+        // Patrick's reference card): a framed inset
+        // panel with an UPGRADE COST tab on its top
+        // edge, three cost tiles inside, and each
+        // resource's name under its tile. Tile borders
+        // carry the affordability signal (green when
+        // affordable, red when short — set in Refresh);
+        // the tiles reuse the TopBar's resource icons,
+        // and a missing texture just leaves a tile
+        // text-only, so a code-only pull is safe.
         private void BuildCostChips()
         {
-            var chevronTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
-            if (chevronTex != null)
-            {
-                var chevGo = new GameObject("UpgradeChevron");
-                _chevronGo = chevGo;
-                chevGo.transform.SetParent(_root.transform, false);
-                var chevRt = chevGo.AddComponent<RectTransform>();
-                chevRt.anchorMin = new Vector2(0.04f, 0.628f);
-                chevRt.anchorMax = new Vector2(0.115f, 0.708f);
-                chevRt.offsetMin = Vector2.zero;
-                chevRt.offsetMax = Vector2.zero;
-                var chevImg = chevGo.AddComponent<RawImage>();
-                chevImg.texture = chevronTex;
-                chevImg.raycastTarget = false;
-                _levelTextMinX = 0.125f;
-            }
-
-            _chipsRoot = new GameObject("CostChips");
+            _chipsRoot = new GameObject("CostBand");
             _chipsRoot.transform.SetParent(_root.transform, false);
             var chipsRt = _chipsRoot.AddComponent<RectTransform>();
-            chipsRt.anchorMin = new Vector2(0f, 0.505f);
-            chipsRt.anchorMax = new Vector2(1f, 0.60f);
+            chipsRt.anchorMin = new Vector2(0.04f, 0.35f);
+            chipsRt.anchorMax = new Vector2(0.96f, 0.50f);
             chipsRt.offsetMin = Vector2.zero;
             chipsRt.offsetMax = Vector2.zero;
 
+            // Band frame: the two-panel border trick at
+            // band scale (cyan-tinted outer, dark inner
+            // inset by 2 units).
+            var frame = UIHelpers.Panel(_chipsRoot, "BandFrame", UIHelpers.Hex("#2A6E8F"),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var frameImg = frame.GetComponent<Image>();
+            if (frameImg != null) frameImg.raycastTarget = false;
+            var bandInner = UIHelpers.Panel(frame, "BandInner", UIHelpers.Hex("#0B1524"),
+                Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
+            var bandInnerImg = bandInner.GetComponent<Image>();
+            if (bandInnerImg != null) bandInnerImg.raycastTarget = false;
+
+            // Tab centred on the band's top edge.
+            var tab = UIHelpers.Panel(_chipsRoot, "CostTab", UIHelpers.Hex("#12263F"),
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(-95f, -13f), new Vector2(95f, 13f));
+            var tabLabel = UIHelpers.LabelInRect(tab, "CostTabText", "UPGRADE COST", 13,
+                UIHelpers.Hex("#9FD8FF"), new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            tabLabel.raycastTarget = false;
+
             string[] icons = { "Textures/BiomassIcon", "Textures/AlloyIcon", "Textures/HeliumIcon" };
+            string[] names = { "BIOMASS", "ALLOY", "HELIUM-3" };
             for (int i = 0; i < 3; i++)
             {
-                float x0 = 0.04f + i * 0.3067f;
-                float x1 = x0 + 0.2933f;
-                // Two-panel border: a cyan-tinted outer
-                // panel with a dark inner panel inset by
-                // 2 units reads as the mockup's thin
-                // border without a border sprite.
+                float x0 = 0.03f + i * 0.3233f;
+                float x1 = x0 + 0.30f;
                 var outer = UIHelpers.Panel(_chipsRoot, "ChipBorder" + i,
-                    new Color(0.16f, 0.55f, 0.75f, 0.85f),
-                    new Vector2(x0, 0f), new Vector2(x1, 1f),
+                    UIHelpers.Hex("#2F9E57"),
+                    new Vector2(x0, 0.34f), new Vector2(x1, 0.90f),
                     Vector2.zero, Vector2.zero);
-                var outerImg = outer.GetComponent<Image>();
-                if (outerImg != null) outerImg.raycastTarget = false;
+                _chipBorders[i] = outer.GetComponent<Image>();
+                if (_chipBorders[i] != null) _chipBorders[i].raycastTarget = false;
                 var inner = UIHelpers.Panel(outer, "Chip" + i, UIHelpers.Hex("#0D1626"),
                     Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
                 var innerImg = inner.GetComponent<Image>();
@@ -547,7 +627,6 @@ namespace LunarDominion.UI
                 var tex = Resources.Load<Texture2D>(icons[i]);
                 if (tex != null)
                 {
-                    _chipHasIcon[i] = true;
                     var iconGo = new GameObject("Icon");
                     iconGo.transform.SetParent(inner.transform, false);
                     var irt = iconGo.AddComponent<RectTransform>();
@@ -564,10 +643,14 @@ namespace LunarDominion.UI
                     // "160 Alloy" read as "60 Alloy").
                     textLeft = 0.34f;
                 }
-                _chipTexts[i] = UIHelpers.LabelInRect(inner, "Amount", "", 22, Color.white,
+                _chipTexts[i] = UIHelpers.LabelInRect(inner, "Amount", "", 24, Color.white,
                     new Rect(textLeft, 0.05f, 0.97f, 0.95f), TextAnchor.MiddleLeft);
                 _chipTexts[i].raycastTarget = false;
                 _chipTexts[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+
+                var nameLabel = UIHelpers.LabelInRect(_chipsRoot, "ChipName" + i, names[i], 12,
+                    UIHelpers.Hex("#7E97AD"), new Rect(x0, 0.05f, x1, 0.30f), TextAnchor.MiddleCenter);
+                nameLabel.raycastTarget = false;
             }
             _chipsRoot.SetActive(false);
         }
@@ -591,20 +674,20 @@ namespace LunarDominion.UI
             _injuredRoot = new GameObject("InjuredSection");
             _injuredRoot.transform.SetParent(_root.transform, false);
             var rootRt = _injuredRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.08f);
-            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.145f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.34f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
             _injuredTitle = UIHelpers.LabelInRect(_injuredRoot, "InjuredTitle",
-                "INJURED — tap Heal to restore to the army", 24, UIHelpers.Hex("#FF6B6B"),
-                new Rect(0f, 0.82f, 1f, 1f), TextAnchor.MiddleLeft);
+                "INJURED — tap Heal to restore to the army", 18, UIHelpers.Hex("#FF6B6B"),
+                new Rect(0f, 0.80f, 1f, 1f), TextAnchor.MiddleLeft);
 
             var scrollGo = new GameObject("InjuredScroll");
             scrollGo.transform.SetParent(_injuredRoot.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0f, 0f);
-            scrollRt.anchorMax = new Vector2(1f, 0.82f);
+            scrollRt.anchorMax = new Vector2(1f, 0.80f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -660,20 +743,20 @@ namespace LunarDominion.UI
             _recruitRoot = new GameObject("RecruitSection");
             _recruitRoot.transform.SetParent(_root.transform, false);
             var rootRt = _recruitRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.08f);
-            rootRt.anchorMax = new Vector2(0.96f, 0.50f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.145f);
+            rootRt.anchorMax = new Vector2(0.96f, 0.34f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
             _recruitTitle = UIHelpers.LabelInRect(_recruitRoot, "RecruitTitle",
-                "RECRUIT", 24, UIHelpers.Hex("#FFD166"),
-                new Rect(0f, 0.82f, 1f, 1f), TextAnchor.MiddleLeft);
+                "RECRUIT", 18, UIHelpers.Hex("#FFD166"),
+                new Rect(0f, 0.80f, 1f, 1f), TextAnchor.MiddleLeft);
 
             var scrollGo = new GameObject("RecruitScroll");
             scrollGo.transform.SetParent(_recruitRoot.transform, false);
             var scrollRt = scrollGo.AddComponent<RectTransform>();
             scrollRt.anchorMin = new Vector2(0f, 0f);
-            scrollRt.anchorMax = new Vector2(1f, 0.82f);
+            scrollRt.anchorMax = new Vector2(1f, 0.80f);
             scrollRt.offsetMin = Vector2.zero;
             scrollRt.offsetMax = Vector2.zero;
             var scrollBg = scrollGo.AddComponent<Image>();
@@ -751,18 +834,20 @@ namespace LunarDominion.UI
             if (_current == null || _root == null || !_root.activeSelf) return;
             int level = _controller.State.GetLevel(_current.Id);
             bool locked = level == 0;
-            _nameText.text = _current.DisplayName;
+            // Redesign header: the name in caps and the
+            // building's tagline, both centred at Build.
+            // The description sits beside the medallion —
+            // or across the full band when this building
+            // has no medallion art yet, so the panel stays
+            // correct building by building as the art
+            // lands. Art path: Textures/Buildings/<Id>.
+            _nameText.text = _current.DisplayName.ToUpperInvariant();
+            if (_subtitleText != null)
+            {
+                _subtitleText.text = _current.Subtitle;
+                _subtitleText.gameObject.SetActive(!System.String.IsNullOrEmpty(_current.Subtitle));
+            }
             _infoText.text = _current.Description;
-
-            // Building medallion (2026-12-14, Patrick —
-            // mockup C's portrait): when this building's
-            // medallion art is installed, the header
-            // switches to the portrait layout — medallion
-            // at the left, name right of it, above the
-            // pill button. Buildings without art keep the
-            // original header, so the panel stays correct
-            // building by building as the art lands.
-            // Art path: Textures/Buildings/<BuildingId>.
             var medTex = Resources.Load<Texture2D>("Textures/Buildings/" + _current.Id);
             bool hasMedallion = medTex != null;
             if (_medallionGo != null)
@@ -770,31 +855,11 @@ namespace LunarDominion.UI
                 _medallionGo.SetActive(hasMedallion);
                 if (hasMedallion && _medallionImg != null) _medallionImg.texture = medTex;
             }
-            var nameRt = _nameText.GetComponent<RectTransform>();
-            if (hasMedallion)
-            {
-                // Reference layout (2026-12-14, Patrick):
-                // the name is right-aligned with the pill
-                // button (same right edge, x 0.96) and set
-                // in the button's own typography (28pt,
-                // regular weight) so the pair reads as one
-                // header unit.
-                nameRt.anchorMin = new Vector2(0.325f, 0.865f);
-                nameRt.anchorMax = new Vector2(0.96f, 0.98f);
-                _nameText.fontSize = 28;
-                _nameText.fontStyle = FontStyle.Normal;
-                _nameText.alignment = TextAnchor.MiddleRight;
-            }
-            else
-            {
-                nameRt.anchorMin = new Vector2(0.04f, 0.72f);
-                nameRt.anchorMax = new Vector2(0.53f, 0.98f);
-                _nameText.fontSize = 36;
-                _nameText.fontStyle = FontStyle.Normal;
-                _nameText.alignment = TextAnchor.MiddleLeft;
-            }
-            nameRt.offsetMin = Vector2.zero;
-            nameRt.offsetMax = Vector2.zero;
+            var infoRt = _infoText.GetComponent<RectTransform>();
+            infoRt.anchorMin = new Vector2(hasMedallion ? 0.415f : 0.04f, 0.605f);
+            infoRt.anchorMax = new Vector2(0.96f, 0.87f);
+            infoRt.offsetMin = Vector2.zero;
+            infoRt.offsetMax = Vector2.zero;
 
             var status = _controller.Progression.CheckUpgrade(_current, out var cost, out var reason);
             // Construction (2026-12-12): an upgrade on a timer
@@ -823,7 +888,7 @@ namespace LunarDominion.UI
             }
             else if (thisBuilding)
             {
-                _levelText.text = $"Level {level} — upgrading to {construction.ActiveTargetLevel}\n{construction.RemainingText(System.DateTime.UtcNow)} remaining";
+                _levelText.text = $"Level {level} → Level {construction.ActiveTargetLevel} • {construction.RemainingText(System.DateTime.UtcNow)} left";
             }
             else if (status == UpgradeStatus.MaxLevel)
             {
@@ -863,16 +928,15 @@ namespace LunarDominion.UI
                     _statusText.text = $"Construction in progress: {otherName} to level {construction.ActiveTargetLevel} ({construction.RemainingText(System.DateTime.UtcNow)} left). One build at a time.";
                 }
             }
-            // Cost chips + level band (2026-12-14): while
-            // the chips show, the level track (disc »
-            // ring, reference layout) takes the band with
-            // the UPGRADE COST caption over the chips, and
-            // the level text line hides. During this
-            // building's construction the countdown needs
-            // the text line, so the text takes the full
-            // band and the chips/track hide (the price is
-            // already paid). Max level has no next cost —
-            // the chips and track hide there too.
+            // Cost band + level track (2026-12-14
+            // redesign): while the band shows, the level
+            // track takes its band and the level text line
+            // hides. During this building's construction
+            // the countdown needs the text line, so the
+            // text shows and the band/track hide (the
+            // price is already paid). Max level has no
+            // next cost — the band and track hide there
+            // too.
             var levelRt = _levelText.GetComponent<RectTransform>();
             bool showChips = !thisBuilding && status != UpgradeStatus.MaxLevel;
             if (showChips)
@@ -880,45 +944,35 @@ namespace LunarDominion.UI
                 var chipCost = _controller.Economy.UpgradeCost(_current, level + 1);
                 int[] amounts = { chipCost.Biomass, chipCost.Alloy, chipCost.Helium3 };
                 int[] have = { _controller.State.Biomass, _controller.State.Alloy, _controller.State.Helium3 };
-                string[] names = { "Biomass", "Alloy", "Helium-3" };
                 for (int i = 0; i < 3; i++)
                 {
                     if (_chipTexts[i] == null) continue;
-                    // With the icon installed the chip
-                    // carries the amount only — the icon
-                    // is the name (the TopBar chips' rule),
-                    // and amount + name at this width hid
-                    // the amount's first digit behind the
-                    // icon. The status line below still
-                    // spells the full cost out in words.
-                    _chipTexts[i].text = _chipHasIcon[i]
-                        ? $"{amounts[i]}"
-                        : $"{amounts[i]} {names[i]}";
-                    _chipTexts[i].color = have[i] >= amounts[i] ? Color.white : UIHelpers.Hex("#FF6B6B");
+                    // The tile carries the amount only —
+                    // the icon and the name under the tile
+                    // say which resource it is. Border and
+                    // amount read green when affordable,
+                    // red when short (the reference card's
+                    // signal).
+                    bool afford = have[i] >= amounts[i];
+                    _chipTexts[i].text = $"{amounts[i]}";
+                    _chipTexts[i].color = afford ? UIHelpers.Hex("#4ADE80") : UIHelpers.Hex("#FF6B6B");
+                    if (_chipBorders[i] != null)
+                        _chipBorders[i].color = afford ? UIHelpers.Hex("#2F9E57") : UIHelpers.Hex("#B03A3A");
                 }
                 _levelText.gameObject.SetActive(false);
-                if (_chevronGo != null) _chevronGo.SetActive(false);
                 if (_trackRoot != null)
                 {
                     _trackRoot.SetActive(true);
-                    var trt = _trackRoot.GetComponent<RectTransform>();
-                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.622f);
-                    trt.anchorMax = new Vector2(0.96f, 0.712f);
-                    trt.offsetMin = Vector2.zero;
-                    trt.offsetMax = Vector2.zero;
                     if (_trackCurrentNum != null) _trackCurrentNum.text = $"{level}";
                     if (_trackNextNum != null) _trackNextNum.text = $"{level + 1}";
                 }
-                if (_costCaption != null) _costCaption.gameObject.SetActive(true);
             }
             else
             {
                 _levelText.gameObject.SetActive(true);
-                if (_chevronGo != null) _chevronGo.SetActive(true);
                 if (_trackRoot != null) _trackRoot.SetActive(false);
-                if (_costCaption != null) _costCaption.gameObject.SetActive(false);
-                levelRt.anchorMin = new Vector2(_levelTextMinX, 0.50f);
-                levelRt.anchorMax = new Vector2(0.96f, 0.72f);
+                levelRt.anchorMin = new Vector2(0.04f, 0.512f);
+                levelRt.anchorMax = new Vector2(0.96f, 0.598f);
             }
             levelRt.offsetMin = Vector2.zero;
             levelRt.offsetMax = Vector2.zero;
@@ -931,18 +985,16 @@ namespace LunarDominion.UI
             bool canUpgrade = status == UpgradeStatus.CanUpgrade && !busy && !tourLocked;
             UIHelpers.SetButtonEnabled(_upgradeButton, canUpgrade);
             var label = _upgradeButton.GetComponentInChildren<Text>();
-            if (label != null) label.text = locked ? "Build" : "Upgrade";
+            if (label != null) label.text = locked ? "Build »" : "Upgrade »";
 
             RefreshInjuredSection();
             RefreshRecruitSection();
             RefreshConstructionSection(thisBuilding);
-            // The info/status texts show only when neither the injured
-            // list nor the recruit list occupies their area.
-            bool listShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
-                || (_recruitRoot != null && _recruitRoot.activeSelf)
-                || (_constructionRoot != null && _constructionRoot.activeSelf);
-            _infoText.gameObject.SetActive(!listShowing);
-            _statusText.gameObject.SetActive(!listShowing);
+            // Redesign: the description (medallion band)
+            // and the status banner (bottom) have their
+            // own areas now, so both stay visible while a
+            // list or the construction gauge shows — the
+            // sections no longer share their space.
         }
 
         // Construction section (2026-12-12): visible only
