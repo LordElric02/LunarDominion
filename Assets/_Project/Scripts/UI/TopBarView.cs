@@ -33,6 +33,8 @@ namespace LunarDominion.UI
         private readonly List<Image> _rankPips = new List<Image>();
         private Button _inboxButton;
         private Button _shopButton;
+        private Button _quitButton;
+        private GameObject _quitRoot;
         private GameObject _inboxBadge;
         private Text _inboxBadgeText;
         private bool _inboxHasIcon;
@@ -284,6 +286,31 @@ namespace LunarDominion.UI
                 _inboxBadgeText.raycastTarget = false;
                 _inboxBadge.SetActive(false);
             }
+            // Quit button (Patrick 2026-12-14, mockup B):
+            // a square power button right of INBOX, same
+            // size as SHOP/INBOX. It asks first — the
+            // confirm card lives on the canvas (see
+            // BuildQuitConfirm) — because a stray tap
+            // beside SHOP shouldn't close the game.
+            // Unlike SHOP/INBOX it is not Base-only and
+            // not tour-locked: leaving is always allowed,
+            // and the bar itself is already hidden on the
+            // Map and during boss fights.
+            _quitButton = UIHelpers.Button(bar, "Quit", "QUIT", 20,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var quitRt = _quitButton.GetComponent<RectTransform>();
+            quitRt.anchorMin = new Vector2(0.8875f, 0.14f);
+            quitRt.anchorMax = new Vector2(0.94f, 0.86f);
+            quitRt.offsetMin = Vector2.zero;
+            quitRt.offsetMax = Vector2.zero;
+            _quitButton.onClick.AddListener(OpenQuitConfirm);
+            // Red power icon (Patrick's pick from the
+            // mockup) replaces the QUIT text when
+            // installed; without it the text stays.
+            AddButtonIcon(_quitButton, "Textures/QuitIcon");
+            var quitFwd = _quitButton.gameObject.AddComponent<HoverForwarder>();
+            quitFwd.OnEnter = () => ShowTip("Quit", quitRt);
+            quitFwd.OnExit = HideTip;
             // Hover name tag (Patrick 2026-12-04): built
             // last so it draws over the bar; Update moves
             // and shows it. Hidden until the first hover.
@@ -298,6 +325,7 @@ namespace LunarDominion.UI
             _tooltipText.raycastTarget = false;
             _tooltip.SetActive(false);
             BuildNameEditor(canvas);
+            BuildQuitConfirm(canvas);
             Refresh();
         }
 
@@ -586,6 +614,68 @@ namespace LunarDominion.UI
             saveBtn.onClick.AddListener(SaveNameEditor);
 
             _editorRoot.SetActive(false);
+        }
+
+        // The quit confirm: a centred card over a dim
+        // backdrop, built once and toggled, on the canvas
+        // like the name editor so it overlays every tab
+        // the bar shows on. Confirming saves first, then
+        // quits — in the Editor it stops Play instead
+        // (Application.Quit is a no-op there).
+        private void BuildQuitConfirm(Canvas canvas)
+        {
+            _quitRoot = UIHelpers.Panel(canvas.gameObject, "QuitConfirm",
+                new Color(0f, 0f, 0f, 0.55f), new Vector2(0, 0), new Vector2(1, 1),
+                Vector2.zero, Vector2.zero);
+            var card = UIHelpers.Panel(_quitRoot, "Card", UIHelpers.Hex("#1D2A3D"),
+                new Vector2(0.36f, 0.38f), new Vector2(0.64f, 0.62f),
+                Vector2.zero, Vector2.zero);
+            UIHelpers.LabelInRect(card, "Title", "QUIT GAME?", 30, Color.white,
+                new Rect(0.05f, 0.62f, 0.95f, 0.92f), TextAnchor.MiddleCenter);
+            var body = UIHelpers.LabelInRect(card, "Body", "Your progress is saved.", 20,
+                new Color(0.72f, 0.78f, 0.90f), new Rect(0.05f, 0.42f, 0.95f, 0.62f),
+                TextAnchor.MiddleCenter);
+            body.raycastTarget = false;
+
+            var cancelBtn = UIHelpers.Button(card, "CancelQuit", "CANCEL", 26,
+                UIHelpers.Hex("#2A3B52"), Color.white);
+            var cancelRt = cancelBtn.GetComponent<RectTransform>();
+            cancelRt.anchorMin = new Vector2(0.05f, 0.08f);
+            cancelRt.anchorMax = new Vector2(0.48f, 0.34f);
+            cancelRt.offsetMin = Vector2.zero;
+            cancelRt.offsetMax = Vector2.zero;
+            cancelBtn.onClick.AddListener(CloseQuitConfirm);
+
+            var quitBtn = UIHelpers.Button(card, "ConfirmQuit", "QUIT", 26,
+                UIHelpers.Hex("#D32F2F"), Color.white);
+            var quitRt2 = quitBtn.GetComponent<RectTransform>();
+            quitRt2.anchorMin = new Vector2(0.52f, 0.08f);
+            quitRt2.anchorMax = new Vector2(0.95f, 0.34f);
+            quitRt2.offsetMin = Vector2.zero;
+            quitRt2.offsetMax = Vector2.zero;
+            quitBtn.onClick.AddListener(QuitGame);
+
+            _quitRoot.SetActive(false);
+        }
+
+        private void OpenQuitConfirm()
+        {
+            if (_quitRoot != null) _quitRoot.SetActive(true);
+        }
+
+        private void CloseQuitConfirm()
+        {
+            if (_quitRoot != null) _quitRoot.SetActive(false);
+        }
+
+        private void QuitGame()
+        {
+            if (_controller != null) _controller.SaveGame();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         /// <summary>Tour lock (Patrick 2026-12-05): while
