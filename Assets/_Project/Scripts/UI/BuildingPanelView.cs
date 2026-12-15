@@ -93,6 +93,7 @@ namespace LunarDominion.UI
         // installed, and the level text shifts right for it.
         private GameObject _chipsRoot;
         private readonly Text[] _chipTexts = new Text[3];
+        private readonly bool[] _chipHasIcon = new bool[3];
         private float _levelTextMinX = 0.04f;
 
         public void Build(Canvas canvas, GameController controller)
@@ -278,6 +279,7 @@ namespace LunarDominion.UI
                 var tex = Resources.Load<Texture2D>(icons[i]);
                 if (tex != null)
                 {
+                    _chipHasIcon[i] = true;
                     var iconGo = new GameObject("Icon");
                     iconGo.transform.SetParent(inner.transform, false);
                     var irt = iconGo.AddComponent<RectTransform>();
@@ -288,7 +290,11 @@ namespace LunarDominion.UI
                     var raw = iconGo.AddComponent<RawImage>();
                     raw.texture = tex;
                     raw.raycastTarget = false;
-                    textLeft = 0.19f;
+                    // The icon spans x 8-48 units; the
+                    // amount starts past it (0.19 put the
+                    // first digit behind the wider icons —
+                    // "160 Alloy" read as "60 Alloy").
+                    textLeft = 0.34f;
                 }
                 _chipTexts[i] = UIHelpers.LabelInRect(inner, "Amount", "", 22, Color.white,
                     new Rect(textLeft, 0.05f, 0.97f, 0.95f), TextAnchor.MiddleLeft);
@@ -595,7 +601,16 @@ namespace LunarDominion.UI
                 for (int i = 0; i < 3; i++)
                 {
                     if (_chipTexts[i] == null) continue;
-                    _chipTexts[i].text = $"{amounts[i]} {names[i]}";
+                    // With the icon installed the chip
+                    // carries the amount only — the icon
+                    // is the name (the TopBar chips' rule),
+                    // and amount + name at this width hid
+                    // the amount's first digit behind the
+                    // icon. The status line below still
+                    // spells the full cost out in words.
+                    _chipTexts[i].text = _chipHasIcon[i]
+                        ? $"{amounts[i]}"
+                        : $"{amounts[i]} {names[i]}";
                     _chipTexts[i].color = have[i] >= amounts[i] ? Color.white : UIHelpers.Hex("#FF6B6B");
                 }
                 levelRt.anchorMin = new Vector2(_levelTextMinX, 0.615f);
