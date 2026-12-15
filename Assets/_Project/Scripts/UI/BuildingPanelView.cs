@@ -46,6 +46,8 @@ namespace LunarDominion.UI
         private Text _statusText;
         private Button _upgradeButton;
         private Text _upgradeLabel;
+        private GameObject _medallionGo;
+        private RawImage _medallionImg;
         private GameController _controller;
         private BuildingDefinition _current;
 
@@ -115,14 +117,37 @@ namespace LunarDominion.UI
             _statusText = UIHelpers.LabelInRect(_root, "Status", "", 24, UIHelpers.Hex("#FFD166"),
                 new Rect(0.04f, 0.08f, 0.96f, 0.28f));
 
-            _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 30,
+            // Upgrade button (2026-12-14, Patrick — mockup
+            // C's shape): a compact rounded pill under the
+            // title instead of the old tall block. The pill
+            // shape is a generated white stadium sprite
+            // tinted by the button colour; SetButtonEnabled
+            // only fades alpha, so the shape holds in every
+            // state.
+            _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 28,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var rt = _upgradeButton.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.55f, 0.72f);
-            rt.anchorMax = new Vector2(0.96f, 0.98f);
+            rt.anchorMin = new Vector2(0.60f, 0.735f);
+            rt.anchorMax = new Vector2(0.96f, 0.845f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
+            var upImg = _upgradeButton.GetComponent<Image>();
+            if (upImg != null) upImg.sprite = PillSprite();
             _upgradeButton.onClick.AddListener(OnUpgradeClicked);
+
+            // Building medallion (built hidden; Refresh
+            // shows it for buildings whose portrait art is
+            // installed — see Refresh).
+            _medallionGo = new GameObject("BuildingMedallion");
+            _medallionGo.transform.SetParent(_root.transform, false);
+            var medRt = _medallionGo.AddComponent<RectTransform>();
+            medRt.anchorMin = new Vector2(0.03f, 0.71f);
+            medRt.anchorMax = new Vector2(0.292f, 0.978f);
+            medRt.offsetMin = Vector2.zero;
+            medRt.offsetMax = Vector2.zero;
+            _medallionImg = _medallionGo.AddComponent<RawImage>();
+            _medallionImg.raycastTarget = false;
+            _medallionGo.SetActive(false);
 
             BuildInjuredSection();
             BuildRecruitSection();
@@ -166,6 +191,36 @@ namespace LunarDominion.UI
             _chip15Button.onClick.AddListener(() => OnChipClicked(15));
 
             _constructionRoot.SetActive(false);
+        }
+
+        // Rounded pill sprite for the Upgrade button: a
+        // white stadium shape generated once and tinted
+        // by the button's Image colour. Stretching it
+        // horizontally only lengthens the middle, which
+        // is exactly the pill look at any width.
+        private static Sprite _pillSprite;
+
+        private static Sprite PillSprite()
+        {
+            if (_pillSprite != null) return _pillSprite;
+            int w = 128, h = 64, r = 30;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float cx = Mathf.Clamp(x, r, w - 1 - r);
+                    float cy = Mathf.Clamp(y, r, h - 1 - r);
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
+                    byte a = (byte)Mathf.Clamp((r - d + 0.5f) * 255f, 0f, 255f);
+                    pixels[y * w + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            _pillSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+            return _pillSprite;
         }
 
         // Cost chips band + level-line chevron (mockup A).
@@ -424,6 +479,36 @@ namespace LunarDominion.UI
             bool locked = level == 0;
             _nameText.text = _current.DisplayName;
             _infoText.text = _current.Description;
+
+            // Building medallion (2026-12-14, Patrick —
+            // mockup C's portrait): when this building's
+            // medallion art is installed, the header
+            // switches to the portrait layout — medallion
+            // at the left, name right of it, above the
+            // pill button. Buildings without art keep the
+            // original header, so the panel stays correct
+            // building by building as the art lands.
+            // Art path: Textures/Buildings/<BuildingId>.
+            var medTex = Resources.Load<Texture2D>("Textures/Buildings/" + _current.Id);
+            bool hasMedallion = medTex != null;
+            if (_medallionGo != null)
+            {
+                _medallionGo.SetActive(hasMedallion);
+                if (hasMedallion && _medallionImg != null) _medallionImg.texture = medTex;
+            }
+            var nameRt = _nameText.GetComponent<RectTransform>();
+            if (hasMedallion)
+            {
+                nameRt.anchorMin = new Vector2(0.33f, 0.86f);
+                nameRt.anchorMax = new Vector2(0.96f, 0.98f);
+            }
+            else
+            {
+                nameRt.anchorMin = new Vector2(0.04f, 0.72f);
+                nameRt.anchorMax = new Vector2(0.53f, 0.98f);
+            }
+            nameRt.offsetMin = Vector2.zero;
+            nameRt.offsetMax = Vector2.zero;
 
             var status = _controller.Progression.CheckUpgrade(_current, out var cost, out var reason);
             // Construction (2026-12-12): an upgrade on a timer
