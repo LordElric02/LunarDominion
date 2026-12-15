@@ -374,8 +374,8 @@ namespace LunarDominion.UI
             _trackRoot = new GameObject("LevelTrack");
             _trackRoot.transform.SetParent(_root.transform, false);
             var trt = _trackRoot.AddComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.04f, 0.64f);
-            trt.anchorMax = new Vector2(0.96f, 0.735f);
+            trt.anchorMin = new Vector2(0.04f, 0.622f);
+            trt.anchorMax = new Vector2(0.96f, 0.712f);
             trt.offsetMin = Vector2.zero;
             trt.offsetMax = Vector2.zero;
 
@@ -387,8 +387,14 @@ namespace LunarDominion.UI
             var crt = chevGo.AddComponent<RectTransform>();
             crt.anchorMin = new Vector2(0f, 0.5f);
             crt.anchorMax = new Vector2(0f, 0.5f);
-            crt.sizeDelta = new Vector2(66f, 46f);
+            crt.sizeDelta = new Vector2(50f, 50f);
             crt.anchoredPosition = new Vector2(97f, 0f);
+            // Patrick (2026-12-14): the chevron between
+            // the discs is rotated 90 degrees, so it
+            // points down toward the cost row instead of
+            // across. A square rect keeps the rotated
+            // footprint inside the track band.
+            crt.rotation = Quaternion.Euler(0f, 0f, -90f);
             var chevTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
             if (chevTex != null)
             {
@@ -409,7 +415,7 @@ namespace LunarDominion.UI
             _trackRoot.SetActive(false);
 
             _costCaption = UIHelpers.LabelInRect(_root, "CostCaption", "UPGRADE COST", 15,
-                UIHelpers.Hex("#7E97AD"), new Rect(0.04f, 0.605f, 0.96f, 0.642f),
+                UIHelpers.Hex("#7E97AD"), new Rect(0.04f, 0.595f, 0.96f, 0.632f),
                 TextAnchor.MiddleCenter);
             _costCaption.gameObject.SetActive(false);
         }
@@ -896,8 +902,8 @@ namespace LunarDominion.UI
                 {
                     _trackRoot.SetActive(true);
                     var trt = _trackRoot.GetComponent<RectTransform>();
-                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.64f);
-                    trt.anchorMax = new Vector2(0.96f, 0.735f);
+                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.622f);
+                    trt.anchorMax = new Vector2(0.96f, 0.712f);
                     trt.offsetMin = Vector2.zero;
                     trt.offsetMax = Vector2.zero;
                     if (_trackCurrentNum != null) _trackCurrentNum.text = $"{level}";
