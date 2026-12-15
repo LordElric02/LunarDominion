@@ -99,6 +99,7 @@ namespace LunarDominion.UI
         private readonly Text[] _chipTexts = new Text[3];
         private readonly Image[] _chipBorders = new Image[3];
         private Text _subtitleText;
+        private GameObject _statusBanner;
         private GameObject _trackRoot;
         private Text _trackCurrentNum;
         private Text _trackNextNum;
@@ -134,9 +135,9 @@ namespace LunarDominion.UI
                 new Rect(0.04f, 0.512f, 0.96f, 0.598f), TextAnchor.MiddleCenter);
             _infoText = UIHelpers.LabelInRect(_root, "Info", "", 20, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.415f, 0.605f, 0.96f, 0.87f));
-            var banner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#8A6D1F"),
+            _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#8A6D1F"),
                 new Vector2(0.04f, 0.030f), new Vector2(0.96f, 0.096f), Vector2.zero, Vector2.zero);
-            var bannerImg = banner.GetComponent<Image>();
+            var bannerImg = _statusBanner.GetComponent<Image>();
             if (bannerImg != null) bannerImg.raycastTarget = false;
             _statusText = UIHelpers.LabelInRect(_root, "Status", "", 15, UIHelpers.Hex("#241A02"),
                 new Rect(0.055f, 0.030f, 0.945f, 0.096f), TextAnchor.MiddleCenter);
@@ -1000,6 +1001,35 @@ namespace LunarDominion.UI
             // own areas now, so both stay visible while a
             // list or the construction gauge shows — the
             // sections no longer share their space.
+            //
+            // Bottom group placement (2026-12-14,
+            // Patrick): with no section showing, the
+            // pill + banner group rides up — half the
+            // empty gap under the cost band. While a list
+            // or the gauge owns the middle zone, the
+            // group stays low, clear of the rows.
+            bool sectionShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
+                || (_recruitRoot != null && _recruitRoot.activeSelf)
+                || (_constructionRoot != null && _constructionRoot.activeSelf);
+            float groupBottom = sectionShowing ? 0.030f : 0.120f;
+            if (_statusBanner != null)
+            {
+                var bRt = _statusBanner.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(0.04f, groupBottom);
+                bRt.anchorMax = new Vector2(0.96f, groupBottom + 0.066f);
+                bRt.offsetMin = Vector2.zero;
+                bRt.offsetMax = Vector2.zero;
+            }
+            var sRt = _statusText.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.055f, groupBottom);
+            sRt.anchorMax = new Vector2(0.945f, groupBottom + 0.066f);
+            sRt.offsetMin = Vector2.zero;
+            sRt.offsetMax = Vector2.zero;
+            var pillRt = _upgradeButton.GetComponent<RectTransform>();
+            pillRt.anchorMin = new Vector2(0.10f, groupBottom + 0.074f);
+            pillRt.anchorMax = new Vector2(0.90f, groupBottom + 0.140f);
+            pillRt.offsetMin = Vector2.zero;
+            pillRt.offsetMax = Vector2.zero;
         }
 
         // Construction section (2026-12-12): visible only
