@@ -504,19 +504,24 @@ namespace LunarDominion.UI
             _editorRoot = UIHelpers.Panel(canvas.gameObject, "UsernameEditor",
                 new Color(0f, 0f, 0f, 0.55f), new Vector2(0, 0), new Vector2(1, 1),
                 Vector2.zero, Vector2.zero);
+            // The card reaches lower than the original
+            // editor (0.36 -> 0.31) since 2026-12-15: the
+            // extra room holds the QUIT GAME row, and the
+            // rows above were re-fractioned to keep their
+            // absolute layout.
             var card = UIHelpers.Panel(_editorRoot, "Card", UIHelpers.Hex("#1D2A3D"),
-                new Vector2(0.32f, 0.36f), new Vector2(0.68f, 0.64f),
+                new Vector2(0.32f, 0.31f), new Vector2(0.68f, 0.64f),
                 Vector2.zero, Vector2.zero);
             UIHelpers.LabelInRect(card, "Title", "USERNAME", 30, Color.white,
-                new Rect(0.05f, 0.70f, 0.95f, 0.96f), TextAnchor.MiddleCenter);
+                new Rect(0.05f, 0.745f, 0.95f, 0.966f), TextAnchor.MiddleCenter);
 
             var inputGo = new GameObject("NameInput");
             inputGo.transform.SetParent(card.transform, false);
             var inputImg = inputGo.AddComponent<Image>();
             inputImg.color = UIHelpers.Hex("#101A29");
             var inputRt = inputGo.GetComponent<RectTransform>();
-            inputRt.anchorMin = new Vector2(0.08f, 0.47f);
-            inputRt.anchorMax = new Vector2(0.92f, 0.67f);
+            inputRt.anchorMin = new Vector2(0.08f, 0.55f);
+            inputRt.anchorMax = new Vector2(0.92f, 0.72f);
             inputRt.offsetMin = Vector2.zero;
             inputRt.offsetMax = Vector2.zero;
 
@@ -554,15 +559,15 @@ namespace LunarDominion.UI
             _nameInput.characterLimit = 16;
 
             _editorHint = UIHelpers.LabelInRect(card, "Hint", "", 20,
-                new Color(1f, 0.62f, 0.62f), new Rect(0.05f, 0.35f, 0.95f, 0.45f),
+                new Color(1f, 0.62f, 0.62f), new Rect(0.05f, 0.448f, 0.95f, 0.533f),
                 TextAnchor.MiddleCenter);
             _editorHint.raycastTarget = false;
 
             var accountBtn = UIHelpers.Button(card, "Account", "ACCOUNT", 26,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var accountRt = accountBtn.GetComponent<RectTransform>();
-            accountRt.anchorMin = new Vector2(0.05f, 0.21f);
-            accountRt.anchorMax = new Vector2(0.95f, 0.33f);
+            accountRt.anchorMin = new Vector2(0.05f, 0.33f);
+            accountRt.anchorMax = new Vector2(0.95f, 0.432f);
             accountRt.offsetMin = Vector2.zero;
             accountRt.offsetMax = Vector2.zero;
             accountBtn.onClick.AddListener(OpenAccountPanel);
@@ -571,8 +576,8 @@ namespace LunarDominion.UI
             var cancelBtn = UIHelpers.Button(card, "CancelName", "CANCEL", 26,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var cancelRt = cancelBtn.GetComponent<RectTransform>();
-            cancelRt.anchorMin = new Vector2(0.05f, 0.04f);
-            cancelRt.anchorMax = new Vector2(0.48f, 0.19f);
+            cancelRt.anchorMin = new Vector2(0.05f, 0.185f);
+            cancelRt.anchorMax = new Vector2(0.48f, 0.313f);
             cancelRt.offsetMin = Vector2.zero;
             cancelRt.offsetMax = Vector2.zero;
             cancelBtn.onClick.AddListener(CloseNameEditor);
@@ -581,11 +586,27 @@ namespace LunarDominion.UI
             var saveBtn = UIHelpers.Button(card, "SaveName", "SAVE", 26,
                 UIHelpers.Hex("#2A3B52"), Color.white);
             var saveRt = saveBtn.GetComponent<RectTransform>();
-            saveRt.anchorMin = new Vector2(0.52f, 0.04f);
-            saveRt.anchorMax = new Vector2(0.95f, 0.19f);
+            saveRt.anchorMin = new Vector2(0.52f, 0.185f);
+            saveRt.anchorMax = new Vector2(0.95f, 0.313f);
             saveRt.offsetMin = Vector2.zero;
             saveRt.offsetMax = Vector2.zero;
             saveBtn.onClick.AddListener(SaveNameEditor);
+
+            // Quit game (Patrick 2026-12-15: off the
+            // TopBar, tried in the ACCOUNT panel, settled
+            // here): a full-width red QUIT GAME button
+            // under CANCEL / SAVE, raising the quit
+            // confirm. Not tour-locked — leaving is
+            // always allowed, and the confirm card
+            // guards a stray tap.
+            var quitBtn = UIHelpers.Button(card, "QuitGame", "QUIT GAME", 26,
+                UIHelpers.Hex("#D32F2F"), Color.white);
+            var quitRt = quitBtn.GetComponent<RectTransform>();
+            quitRt.anchorMin = new Vector2(0.05f, 0.03f);
+            quitRt.anchorMax = new Vector2(0.95f, 0.16f);
+            quitRt.offsetMin = Vector2.zero;
+            quitRt.offsetMax = Vector2.zero;
+            quitBtn.onClick.AddListener(OpenQuitConfirm);
 
             _editorRoot.SetActive(false);
         }
@@ -635,12 +656,10 @@ namespace LunarDominion.UI
         private void OpenQuitConfirm()
         {
             if (_quitRoot == null) return;
-            // The confirm now opens from the account
-            // panel (Patrick 2026-12-15: quit moved off
-            // the TopBar into ACCOUNT) — the panel is a
-            // later canvas sibling and would cover the
-            // card, so pull the confirm to the front
-            // before showing it.
+            // The confirm opens from the name editor's
+            // QUIT GAME button (Patrick 2026-12-15) —
+            // pull it to the front before showing it so
+            // no later-built canvas sibling can cover it.
             _quitRoot.transform.SetAsLastSibling();
             _quitRoot.SetActive(true);
         }
@@ -715,7 +734,6 @@ namespace LunarDominion.UI
                 var go = new GameObject("AccountPanelView");
                 _accountPanel = go.AddComponent<AccountPanelView>();
                 _accountPanel.Build(_canvas, AccountManager);
-                _accountPanel.OnQuitGame = OpenQuitConfirm;
             }
             CloseNameEditor();
             _accountPanel.Show();

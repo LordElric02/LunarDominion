@@ -46,13 +46,6 @@ namespace LunarDominion.UI
         private Button _forgotButton;
         private Button _signOutButton;
         private Button _useCloudButton;
-        private Button _quitButton;
-
-        /// <summary>Quit game (Patrick 2026-12-15): the
-        /// panel's QUIT GAME button raises the TopBar's
-        /// quit confirm through this delegate — TopBarView
-        /// owns the confirm card and the save + quit.</summary>
-        public System.Action OnQuitGame { get; set; }
         private bool _busy;
         private bool _stagedSaveSeen;
         private bool _deleteArmed;
@@ -106,24 +99,9 @@ namespace LunarDominion.UI
             _useCloudButton = AddButton(card, "UseAccountSave", "CONFIRM USER SWITCH",
                 new Vector2(0.05f, 0.135f), new Vector2(0.95f, 0.235f), OnUseCloudClicked);
             _forgotButton = AddButton(card, "Forgot", "FORGOT PASSWORD",
-                new Vector2(0.05f, 0.03f), new Vector2(0.35f, 0.115f), OnForgotClicked);
-            // Quit game (moved here from the TopBar,
-            // Patrick 2026-12-15): the red QUIT GAME
-            // button sits between FORGOT PASSWORD and
-            // CLOSE, always visible. It raises the
-            // TopBar's confirm card through the delegate
-            // — the save + quit stays with the
-            // controller's owner.
-            _quitButton = UIHelpers.Button(card, "QuitGame", "QUIT GAME", 24,
-                UIHelpers.Hex("#D32F2F"), Color.white);
-            var quitRt = _quitButton.GetComponent<RectTransform>();
-            quitRt.anchorMin = new Vector2(0.365f, 0.03f);
-            quitRt.anchorMax = new Vector2(0.635f, 0.115f);
-            quitRt.offsetMin = Vector2.zero;
-            quitRt.offsetMax = Vector2.zero;
-            _quitButton.onClick.AddListener(() => { if (OnQuitGame != null) OnQuitGame(); });
+                new Vector2(0.05f, 0.03f), new Vector2(0.485f, 0.115f), OnForgotClicked);
             AddButton(card, "Close", "CLOSE",
-                new Vector2(0.65f, 0.03f), new Vector2(0.95f, 0.115f), Hide);
+                new Vector2(0.515f, 0.03f), new Vector2(0.95f, 0.115f), Hide);
 
             if (_manager != null && _manager.Accounts != null)
                 _manager.Accounts.OnStatusChanged += RefreshPanel;
@@ -323,7 +301,6 @@ namespace LunarDominion.UI
             if (_forgotButton != null) _forgotButton.interactable = enabled;
             if (_signOutButton != null) _signOutButton.interactable = enabled;
             if (_useCloudButton != null) _useCloudButton.interactable = enabled;
-            if (_quitButton != null) _quitButton.interactable = enabled;
         }
 
         private bool ValidateCredentials(out string email, out string password, bool requirePasswordLength)
