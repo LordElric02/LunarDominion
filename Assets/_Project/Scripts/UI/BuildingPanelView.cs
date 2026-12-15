@@ -413,8 +413,8 @@ namespace LunarDominion.UI
         // Level track (2026-12-14 redesign, Patrick's
         // reference card): centred in its band — a dim
         // rail with a bright segment on each side, the
-        // current level in a filled cyan disc, a
-        // right-pointing double chevron, and the next
+        // current level in a filled cyan disc, a double
+        // chevron rotated to point down, and the next
         // level in a cyan ring; each disc carries a
         // small LEVEL caption over its number. Built
         // hidden; Refresh shows the track in place of
@@ -442,6 +442,12 @@ namespace LunarDominion.UI
             crt.anchorMax = new Vector2(0.5f, 0.5f);
             crt.sizeDelta = new Vector2(40f, 40f);
             crt.anchoredPosition = Vector2.zero;
+            // Patrick (2026-12-14): the chevron between
+            // the discs is rotated 90 degrees, pointing
+            // down toward the cost band. The rect is
+            // square, so the rotated footprint is the
+            // same size.
+            crt.rotation = Quaternion.Euler(0f, 0f, -90f);
             var chevTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
             if (chevTex != null)
             {
