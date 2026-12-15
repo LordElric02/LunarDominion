@@ -43,6 +43,7 @@ namespace LunarDominion.UI
         private Text _nameText;
         private Text _levelText;
         private Text _infoText;
+        private Text _levelLineText;
         private Text _statusText;
         private Button _upgradeButton;
         private Text _upgradeLabel;
@@ -143,6 +144,12 @@ namespace LunarDominion.UI
                 new Rect(0.04f, 0.512f, 0.96f, 0.598f), TextAnchor.MiddleCenter);
             _infoText = UIHelpers.LabelInRect(_root, "Info", "", 20, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.415f, 0.605f, 0.96f, 0.87f));
+            // Explicit level line (2026-12-15, Patrick):
+            // the track's discs imply the level, but the
+            // panel should also STATE it — "Level n of 30"
+            // under the description, in every state.
+            _levelLineText = UIHelpers.LabelInRect(_root, "LevelLine", "", 16, UIHelpers.Hex("#9FD8FF"),
+                new Rect(0.415f, 0.612f, 0.96f, 0.655f), TextAnchor.MiddleLeft);
             _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#D9A62E"),
                 new Vector2(0.04f, 0.024f), new Vector2(0.96f, 0.104f), Vector2.zero, Vector2.zero);
             var bannerImg = _statusBanner.GetComponent<Image>();
@@ -876,6 +883,16 @@ namespace LunarDominion.UI
             infoRt.anchorMax = new Vector2(0.96f, 0.87f);
             infoRt.offsetMin = Vector2.zero;
             infoRt.offsetMax = Vector2.zero;
+            if (_levelLineText != null)
+            {
+                var llRt = _levelLineText.GetComponent<RectTransform>();
+                llRt.anchorMin = new Vector2(hasMedallion ? 0.415f : 0.04f, 0.612f);
+                llRt.anchorMax = new Vector2(0.96f, 0.655f);
+                llRt.offsetMin = Vector2.zero;
+                llRt.offsetMax = Vector2.zero;
+                _levelLineText.gameObject.SetActive(level >= 1);
+                _levelLineText.text = $"Level {level} of {_controller.Balance.MaxBuildingLevel}";
+            }
 
             var status = _controller.Progression.CheckUpgrade(_current, out var cost, out var reason);
             // Construction (2026-12-12): an upgrade on a timer
