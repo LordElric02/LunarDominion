@@ -175,8 +175,6 @@ namespace LunarDominion.UI
             medRt.anchorMax = new Vector2(0.045f, 0.598f);
             medRt.pivot = new Vector2(0f, 0f);
             medRt.sizeDelta = new Vector2(160f, 160f);
-            medRt.offsetMin = Vector2.zero;
-            medRt.offsetMax = Vector2.zero;
             _medallionImg = _medallionGo.AddComponent<RawImage>();
             _medallionImg.raycastTarget = false;
             _medallionGo.SetActive(false);
@@ -250,8 +248,6 @@ namespace LunarDominion.UI
             gRt.anchorMax = new Vector2(0.02f, 0.5f);
             gRt.pivot = new Vector2(0f, 0.5f);
             gRt.sizeDelta = new Vector2(150f, 150f);
-            gRt.offsetMin = Vector2.zero;
-            gRt.offsetMax = Vector2.zero;
 
             var trackGo = new GameObject("GaugeTrack");
             trackGo.transform.SetParent(gaugeGo.transform, false);
