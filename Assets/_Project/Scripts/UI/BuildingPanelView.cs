@@ -76,6 +76,23 @@ namespace LunarDominion.UI
         private Button _chip5Button;
         private Button _chip15Button;
 
+        // Cost chips (2026-12-14, Patrick — building panel
+        // spruce, mockup A): the upgrade cost as three icon
+        // chips in their own band under the level line
+        // (y 0.505-0.60), replacing the cost text that rode
+        // the level line's second row. The band sits above
+        // the info/status area, so the chips stay visible
+        // while the recruit / injured / construction
+        // sections own the space below — the same reason
+        // the cost moved onto the level line in 2026-11.
+        // A chip's amount turns red when the player is
+        // short of that resource. The chevron beside the
+        // level line shows only when its texture is
+        // installed, and the level text shifts right for it.
+        private GameObject _chipsRoot;
+        private readonly Text[] _chipTexts = new Text[3];
+        private float _levelTextMinX = 0.04f;
+
         public void Build(Canvas canvas, GameController controller)
         {
             _controller = controller;
@@ -110,6 +127,7 @@ namespace LunarDominion.UI
             BuildInjuredSection();
             BuildRecruitSection();
             BuildConstructionSection();
+            BuildCostChips();
             _root.SetActive(false);
         }
 
@@ -148,6 +166,81 @@ namespace LunarDominion.UI
             _chip15Button.onClick.AddListener(() => OnChipClicked(15));
 
             _constructionRoot.SetActive(false);
+        }
+
+        // Cost chips band + level-line chevron (mockup A).
+        // The chips reuse the TopBar's resource icons; a
+        // missing texture just leaves the chip text-only,
+        // and a missing chevron leaves the level text at
+        // its original left edge — a code-only pull is safe.
+        private void BuildCostChips()
+        {
+            var chevronTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
+            if (chevronTex != null)
+            {
+                var chevGo = new GameObject("UpgradeChevron");
+                chevGo.transform.SetParent(_root.transform, false);
+                var chevRt = chevGo.AddComponent<RectTransform>();
+                chevRt.anchorMin = new Vector2(0.04f, 0.628f);
+                chevRt.anchorMax = new Vector2(0.115f, 0.708f);
+                chevRt.offsetMin = Vector2.zero;
+                chevRt.offsetMax = Vector2.zero;
+                var chevImg = chevGo.AddComponent<RawImage>();
+                chevImg.texture = chevronTex;
+                chevImg.raycastTarget = false;
+                _levelTextMinX = 0.125f;
+            }
+
+            _chipsRoot = new GameObject("CostChips");
+            _chipsRoot.transform.SetParent(_root.transform, false);
+            var chipsRt = _chipsRoot.AddComponent<RectTransform>();
+            chipsRt.anchorMin = new Vector2(0f, 0.505f);
+            chipsRt.anchorMax = new Vector2(1f, 0.60f);
+            chipsRt.offsetMin = Vector2.zero;
+            chipsRt.offsetMax = Vector2.zero;
+
+            string[] icons = { "Textures/BiomassIcon", "Textures/AlloyIcon", "Textures/HeliumIcon" };
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = 0.04f + i * 0.3067f;
+                float x1 = x0 + 0.2933f;
+                // Two-panel border: a cyan-tinted outer
+                // panel with a dark inner panel inset by
+                // 2 units reads as the mockup's thin
+                // border without a border sprite.
+                var outer = UIHelpers.Panel(_chipsRoot, "ChipBorder" + i,
+                    new Color(0.16f, 0.55f, 0.75f, 0.85f),
+                    new Vector2(x0, 0f), new Vector2(x1, 1f),
+                    Vector2.zero, Vector2.zero);
+                var outerImg = outer.GetComponent<Image>();
+                if (outerImg != null) outerImg.raycastTarget = false;
+                var inner = UIHelpers.Panel(outer, "Chip" + i, UIHelpers.Hex("#0D1626"),
+                    Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
+                var innerImg = inner.GetComponent<Image>();
+                if (innerImg != null) innerImg.raycastTarget = false;
+
+                float textLeft = 0.06f;
+                var tex = Resources.Load<Texture2D>(icons[i]);
+                if (tex != null)
+                {
+                    var iconGo = new GameObject("Icon");
+                    iconGo.transform.SetParent(inner.transform, false);
+                    var irt = iconGo.AddComponent<RectTransform>();
+                    irt.anchorMin = new Vector2(0f, 0.5f);
+                    irt.anchorMax = new Vector2(0f, 0.5f);
+                    irt.sizeDelta = new Vector2(40f, 40f);
+                    irt.anchoredPosition = new Vector2(28f, 0f);
+                    var raw = iconGo.AddComponent<RawImage>();
+                    raw.texture = tex;
+                    raw.raycastTarget = false;
+                    textLeft = 0.19f;
+                }
+                _chipTexts[i] = UIHelpers.LabelInRect(inner, "Amount", "", 22, Color.white,
+                    new Rect(textLeft, 0.05f, 0.97f, 0.95f), TextAnchor.MiddleLeft);
+                _chipTexts[i].raycastTarget = false;
+                _chipTexts[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
+            _chipsRoot.SetActive(false);
         }
 
         private void OnChipClicked(int minutes)
@@ -341,15 +434,18 @@ namespace LunarDominion.UI
             var construction = _controller.Construction;
             bool busy = construction != null && construction.IsConstructing;
             bool thisBuilding = busy && construction.ActiveBuilding == _current.Id;
-            // Upgrade cost on the level line (2026-11-16, Patrick):
-            // the status text below also carries the cost, but it
-            // is hidden whenever the recruit or injured list is
+            // Upgrade cost (2026-11-16, Patrick): the status
+            // text below also carries the cost, but it is
+            // hidden whenever the recruit or injured list is
             // showing — which is exactly the barracks and the
             // Hospital — so the cost was invisible for the
-            // buildings he upgrades most. The level line is always
-            // visible, for every building. The cost is read
-            // straight from Economy (not CheckUpgrade's out cost,
+            // buildings he upgrades most. It therefore rides
+            // the always-visible level area, read straight
+            // from Economy (not CheckUpgrade's out cost,
             // which is unset on the Nexus-gate branch).
+            // Since 2026-12-14 it renders as the icon chips
+            // in the band under the level line (mockup A);
+            // the chips block below fills them in.
             if (locked)
             {
                 _levelText.text = "Locked";
@@ -364,8 +460,7 @@ namespace LunarDominion.UI
             }
             else
             {
-                var nextCost = _controller.Economy.UpgradeCost(_current, level + 1);
-                _levelText.text = $"Level {level}  →  Level {level + 1}\nCost: {nextCost.Biomass} Biomass, {nextCost.Alloy} Alloy, {nextCost.Helium3} Helium-3";
+                _levelText.text = $"Level {level}  →  Level {level + 1}";
             }
             if (locked)
             {
@@ -397,6 +492,38 @@ namespace LunarDominion.UI
                     _statusText.text = $"Construction in progress: {otherName} to level {construction.ActiveTargetLevel} ({construction.RemainingText(System.DateTime.UtcNow)} left). One build at a time.";
                 }
             }
+            // Cost chips + level band (2026-12-14): while
+            // the chips show, the level text rides the
+            // band's upper half; during this building's
+            // construction the countdown needs both lines,
+            // so the text takes the full band and the chips
+            // hide (the price is already paid). Max level
+            // has no next cost — the chips hide there too.
+            var levelRt = _levelText.GetComponent<RectTransform>();
+            bool showChips = !thisBuilding && status != UpgradeStatus.MaxLevel;
+            if (showChips)
+            {
+                var chipCost = _controller.Economy.UpgradeCost(_current, level + 1);
+                int[] amounts = { chipCost.Biomass, chipCost.Alloy, chipCost.Helium3 };
+                int[] have = { _controller.State.Biomass, _controller.State.Alloy, _controller.State.Helium3 };
+                string[] names = { "Biomass", "Alloy", "Helium-3" };
+                for (int i = 0; i < 3; i++)
+                {
+                    if (_chipTexts[i] == null) continue;
+                    _chipTexts[i].text = $"{amounts[i]} {names[i]}";
+                    _chipTexts[i].color = have[i] >= amounts[i] ? Color.white : UIHelpers.Hex("#FF6B6B");
+                }
+                levelRt.anchorMin = new Vector2(_levelTextMinX, 0.615f);
+                levelRt.anchorMax = new Vector2(0.96f, 0.72f);
+            }
+            else
+            {
+                levelRt.anchorMin = new Vector2(_levelTextMinX, 0.50f);
+                levelRt.anchorMax = new Vector2(0.96f, 0.72f);
+            }
+            levelRt.offsetMin = Vector2.zero;
+            levelRt.offsetMax = Vector2.zero;
+            if (_chipsRoot != null) _chipsRoot.SetActive(showChips);
             bool tourLocked = UpgradesLockedByTour(level);
             if (tourLocked && !busy)
             {
