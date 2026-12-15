@@ -33,7 +33,6 @@ namespace LunarDominion.UI
         private readonly List<Image> _rankPips = new List<Image>();
         private Button _inboxButton;
         private Button _shopButton;
-        private Button _quitButton;
         private GameObject _quitRoot;
         private GameObject _inboxBadge;
         private Text _inboxBadgeText;
@@ -286,31 +285,6 @@ namespace LunarDominion.UI
                 _inboxBadgeText.raycastTarget = false;
                 _inboxBadge.SetActive(false);
             }
-            // Quit button (Patrick 2026-12-14, mockup B):
-            // a square power button right of INBOX, same
-            // size as SHOP/INBOX. It asks first — the
-            // confirm card lives on the canvas (see
-            // BuildQuitConfirm) — because a stray tap
-            // beside SHOP shouldn't close the game.
-            // Unlike SHOP/INBOX it is not Base-only and
-            // not tour-locked: leaving is always allowed,
-            // and the bar itself is already hidden on the
-            // Map and during boss fights.
-            _quitButton = UIHelpers.Button(bar, "Quit", "QUIT", 20,
-                UIHelpers.Hex("#2A3B52"), Color.white);
-            var quitRt = _quitButton.GetComponent<RectTransform>();
-            quitRt.anchorMin = new Vector2(0.8875f, 0.14f);
-            quitRt.anchorMax = new Vector2(0.94f, 0.86f);
-            quitRt.offsetMin = Vector2.zero;
-            quitRt.offsetMax = Vector2.zero;
-            _quitButton.onClick.AddListener(OpenQuitConfirm);
-            // Red power icon (Patrick's pick from the
-            // mockup) replaces the QUIT text when
-            // installed; without it the text stays.
-            AddButtonIcon(_quitButton, "Textures/QuitIcon");
-            var quitFwd = _quitButton.gameObject.AddComponent<HoverForwarder>();
-            quitFwd.OnEnter = () => ShowTip("Quit", quitRt);
-            quitFwd.OnExit = HideTip;
             // Hover name tag (Patrick 2026-12-04): built
             // last so it draws over the bar; Update moves
             // and shows it. Hidden until the first hover.
@@ -660,7 +634,15 @@ namespace LunarDominion.UI
 
         private void OpenQuitConfirm()
         {
-            if (_quitRoot != null) _quitRoot.SetActive(true);
+            if (_quitRoot == null) return;
+            // The confirm now opens from the account
+            // panel (Patrick 2026-12-15: quit moved off
+            // the TopBar into ACCOUNT) — the panel is a
+            // later canvas sibling and would cover the
+            // card, so pull the confirm to the front
+            // before showing it.
+            _quitRoot.transform.SetAsLastSibling();
+            _quitRoot.SetActive(true);
         }
 
         private void CloseQuitConfirm()
@@ -733,6 +715,7 @@ namespace LunarDominion.UI
                 var go = new GameObject("AccountPanelView");
                 _accountPanel = go.AddComponent<AccountPanelView>();
                 _accountPanel.Build(_canvas, AccountManager);
+                _accountPanel.OnQuitGame = OpenQuitConfirm;
             }
             CloseNameEditor();
             _accountPanel.Show();
