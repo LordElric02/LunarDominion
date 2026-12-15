@@ -95,6 +95,13 @@ namespace LunarDominion.UI
         private readonly Text[] _chipTexts = new Text[3];
         private readonly bool[] _chipHasIcon = new bool[3];
         private float _levelTextMinX = 0.04f;
+        private GameObject _chevronGo;
+        private GameObject _trackRoot;
+        private Text _trackCurrentNum;
+        private Text _trackNextNum;
+        private Text _costCaption;
+        private static Sprite _discSprite;
+        private static Sprite _ringSprite;
 
         public void Build(Canvas canvas, GameController controller)
         {
@@ -154,6 +161,7 @@ namespace LunarDominion.UI
             BuildRecruitSection();
             BuildConstructionSection();
             BuildCostChips();
+            BuildLevelTrack();
             _root.SetActive(false);
         }
 
@@ -224,6 +232,130 @@ namespace LunarDominion.UI
             return _pillSprite;
         }
 
+        // Level track + cost caption (2026-12-14,
+        // Patrick — the reference header layout): the
+        // current level in a filled cyan disc, a big
+        // double chevron (the UpgradeChevron art, larger),
+        // the next level in an outlined cyan ring, and an
+        // "UPGRADE COST" caption over the chips. Built
+        // hidden; Refresh shows the track in place of the
+        // level text line whenever the cost chips show.
+        private void BuildLevelTrack()
+        {
+            _trackRoot = new GameObject("LevelTrack");
+            _trackRoot.transform.SetParent(_root.transform, false);
+            var trt = _trackRoot.AddComponent<RectTransform>();
+            trt.anchorMin = new Vector2(0.04f, 0.645f);
+            trt.anchorMax = new Vector2(0.96f, 0.755f);
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            _trackCurrentNum = BuildDisc(new Vector2(33f, 0f), true);
+            _trackNextNum = BuildDisc(new Vector2(187f, 0f), false);
+
+            var chevGo = new GameObject("TrackChevron");
+            chevGo.transform.SetParent(_trackRoot.transform, false);
+            var crt = chevGo.AddComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0f, 0.5f);
+            crt.anchorMax = new Vector2(0f, 0.5f);
+            crt.sizeDelta = new Vector2(76f, 52f);
+            crt.anchoredPosition = new Vector2(115f, 0f);
+            var chevTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
+            if (chevTex != null)
+            {
+                var raw = chevGo.AddComponent<RawImage>();
+                raw.texture = chevTex;
+                raw.raycastTarget = false;
+            }
+            else
+            {
+                var t = chevGo.AddComponent<Text>();
+                t.font = UIHelpers.DefaultFont;
+                t.text = "»";
+                t.fontSize = 44;
+                t.fontStyle = FontStyle.Bold;
+                t.color = UIHelpers.Hex("#37C8F0");
+                t.alignment = TextAnchor.MiddleCenter;
+            }
+            _trackRoot.SetActive(false);
+
+            _costCaption = UIHelpers.LabelInRect(_root, "CostCaption", "UPGRADE COST", 15,
+                UIHelpers.Hex("#7E97AD"), new Rect(0.04f, 0.605f, 0.96f, 0.642f),
+                TextAnchor.MiddleCenter);
+            _costCaption.gameObject.SetActive(false);
+        }
+
+        private Text BuildDisc(Vector2 center, bool filled)
+        {
+            var go = new GameObject(filled ? "DiscCurrent" : "DiscNext");
+            go.transform.SetParent(_trackRoot.transform, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.sizeDelta = new Vector2(66f, 66f);
+            rt.anchoredPosition = center;
+            var img = go.AddComponent<Image>();
+            img.sprite = filled ? DiscSprite() : RingSprite();
+            img.color = UIHelpers.Hex("#37C8F0");
+            img.raycastTarget = false;
+            var num = UIHelpers.LabelInRect(go, "Num", "", 30,
+                filled ? UIHelpers.Hex("#06283D") : UIHelpers.Hex("#37C8F0"),
+                new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
+            num.fontStyle = FontStyle.Bold;
+            return num;
+        }
+
+        // Soft-edged white disc (tinted cyan for the
+        // current level), generated once — the TopBar
+        // badge pattern.
+        private static Sprite DiscSprite()
+        {
+            if (_discSprite != null) return _discSprite;
+            int size = 96;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            float r = size * 0.5f - 1f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(r, r));
+                    byte a = (byte)Mathf.Clamp((r - d) * 255f, 0f, 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            _discSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _discSprite;
+        }
+
+        // White ring (tinted cyan for the next level):
+        // alpha peaks on a circle a few units in from
+        // the edge and fades both ways, so the centre
+        // stays transparent.
+        private static Sprite RingSprite()
+        {
+            if (_ringSprite != null) return _ringSprite;
+            int size = 96;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            float c = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c));
+                    float a = Mathf.Clamp(1f - Mathf.Abs(d - (c - 4f)) / 3f, 0f, 1f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            _ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _ringSprite;
+        }
+
         // Cost chips band + level-line chevron (mockup A).
         // The chips reuse the TopBar's resource icons; a
         // missing texture just leaves the chip text-only,
@@ -235,6 +367,7 @@ namespace LunarDominion.UI
             if (chevronTex != null)
             {
                 var chevGo = new GameObject("UpgradeChevron");
+                _chevronGo = chevGo;
                 chevGo.transform.SetParent(_root.transform, false);
                 var chevRt = chevGo.AddComponent<RectTransform>();
                 chevRt.anchorMin = new Vector2(0.04f, 0.628f);
@@ -505,13 +638,20 @@ namespace LunarDominion.UI
             var nameRt = _nameText.GetComponent<RectTransform>();
             if (hasMedallion)
             {
-                nameRt.anchorMin = new Vector2(0.33f, 0.86f);
-                nameRt.anchorMax = new Vector2(0.96f, 0.98f);
+                // Reference layout: the name rides large
+                // and bold beside the medallion, with the
+                // pill button directly beneath it.
+                nameRt.anchorMin = new Vector2(0.325f, 0.855f);
+                nameRt.anchorMax = new Vector2(0.97f, 0.98f);
+                _nameText.fontSize = 40;
+                _nameText.fontStyle = FontStyle.Bold;
             }
             else
             {
                 nameRt.anchorMin = new Vector2(0.04f, 0.72f);
                 nameRt.anchorMax = new Vector2(0.53f, 0.98f);
+                _nameText.fontSize = 36;
+                _nameText.fontStyle = FontStyle.Normal;
             }
             nameRt.offsetMin = Vector2.zero;
             nameRt.offsetMax = Vector2.zero;
@@ -584,12 +724,15 @@ namespace LunarDominion.UI
                 }
             }
             // Cost chips + level band (2026-12-14): while
-            // the chips show, the level text rides the
-            // band's upper half; during this building's
-            // construction the countdown needs both lines,
-            // so the text takes the full band and the chips
-            // hide (the price is already paid). Max level
-            // has no next cost — the chips hide there too.
+            // the chips show, the level track (disc »
+            // ring, reference layout) takes the band with
+            // the UPGRADE COST caption over the chips, and
+            // the level text line hides. During this
+            // building's construction the countdown needs
+            // the text line, so the text takes the full
+            // band and the chips/track hide (the price is
+            // already paid). Max level has no next cost —
+            // the chips and track hide there too.
             var levelRt = _levelText.GetComponent<RectTransform>();
             bool showChips = !thisBuilding && status != UpgradeStatus.MaxLevel;
             if (showChips)
@@ -613,11 +756,27 @@ namespace LunarDominion.UI
                         : $"{amounts[i]} {names[i]}";
                     _chipTexts[i].color = have[i] >= amounts[i] ? Color.white : UIHelpers.Hex("#FF6B6B");
                 }
-                levelRt.anchorMin = new Vector2(_levelTextMinX, 0.615f);
-                levelRt.anchorMax = new Vector2(0.96f, 0.72f);
+                _levelText.gameObject.SetActive(false);
+                if (_chevronGo != null) _chevronGo.SetActive(false);
+                if (_trackRoot != null)
+                {
+                    _trackRoot.SetActive(true);
+                    var trt = _trackRoot.GetComponent<RectTransform>();
+                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.645f);
+                    trt.anchorMax = new Vector2(0.96f, 0.755f);
+                    trt.offsetMin = Vector2.zero;
+                    trt.offsetMax = Vector2.zero;
+                    if (_trackCurrentNum != null) _trackCurrentNum.text = $"{level}";
+                    if (_trackNextNum != null) _trackNextNum.text = $"{level + 1}";
+                }
+                if (_costCaption != null) _costCaption.gameObject.SetActive(true);
             }
             else
             {
+                _levelText.gameObject.SetActive(true);
+                if (_chevronGo != null) _chevronGo.SetActive(true);
+                if (_trackRoot != null) _trackRoot.SetActive(false);
+                if (_costCaption != null) _costCaption.gameObject.SetActive(false);
                 levelRt.anchorMin = new Vector2(_levelTextMinX, 0.50f);
                 levelRt.anchorMax = new Vector2(0.96f, 0.72f);
             }
