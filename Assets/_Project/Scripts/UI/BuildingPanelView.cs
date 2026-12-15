@@ -139,8 +139,8 @@ namespace LunarDominion.UI
             _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 28,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var rt = _upgradeButton.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.60f, 0.735f);
-            rt.anchorMax = new Vector2(0.96f, 0.845f);
+            rt.anchorMin = new Vector2(0.60f, 0.75f);
+            rt.anchorMax = new Vector2(0.96f, 0.855f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var upImg = _upgradeButton.GetComponent<Image>();
@@ -374,21 +374,21 @@ namespace LunarDominion.UI
             _trackRoot = new GameObject("LevelTrack");
             _trackRoot.transform.SetParent(_root.transform, false);
             var trt = _trackRoot.AddComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.04f, 0.645f);
-            trt.anchorMax = new Vector2(0.96f, 0.755f);
+            trt.anchorMin = new Vector2(0.04f, 0.64f);
+            trt.anchorMax = new Vector2(0.96f, 0.735f);
             trt.offsetMin = Vector2.zero;
             trt.offsetMax = Vector2.zero;
 
-            _trackCurrentNum = BuildDisc(new Vector2(33f, 0f), true);
-            _trackNextNum = BuildDisc(new Vector2(187f, 0f), false);
+            _trackCurrentNum = BuildDisc(new Vector2(29f, 0f), true);
+            _trackNextNum = BuildDisc(new Vector2(165f, 0f), false);
 
             var chevGo = new GameObject("TrackChevron");
             chevGo.transform.SetParent(_trackRoot.transform, false);
             var crt = chevGo.AddComponent<RectTransform>();
             crt.anchorMin = new Vector2(0f, 0.5f);
             crt.anchorMax = new Vector2(0f, 0.5f);
-            crt.sizeDelta = new Vector2(76f, 52f);
-            crt.anchoredPosition = new Vector2(115f, 0f);
+            crt.sizeDelta = new Vector2(66f, 46f);
+            crt.anchoredPosition = new Vector2(97f, 0f);
             var chevTex = Resources.Load<Texture2D>("Textures/UpgradeChevron");
             if (chevTex != null)
             {
@@ -421,13 +421,13 @@ namespace LunarDominion.UI
             var rt = go.AddComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 0.5f);
             rt.anchorMax = new Vector2(0f, 0.5f);
-            rt.sizeDelta = new Vector2(66f, 66f);
+            rt.sizeDelta = new Vector2(58f, 58f);
             rt.anchoredPosition = center;
             var img = go.AddComponent<Image>();
             img.sprite = filled ? DiscSprite() : RingSprite();
             img.color = UIHelpers.Hex("#37C8F0");
             img.raycastTarget = false;
-            var num = UIHelpers.LabelInRect(go, "Num", "", 30,
+            var num = UIHelpers.LabelInRect(go, "Num", "", 27,
                 filled ? UIHelpers.Hex("#06283D") : UIHelpers.Hex("#37C8F0"),
                 new Rect(0f, 0f, 1f, 1f), TextAnchor.MiddleCenter);
             num.fontStyle = FontStyle.Bold;
@@ -767,13 +767,17 @@ namespace LunarDominion.UI
             var nameRt = _nameText.GetComponent<RectTransform>();
             if (hasMedallion)
             {
-                // Reference layout: the name rides large
-                // and bold beside the medallion, with the
-                // pill button directly beneath it.
-                nameRt.anchorMin = new Vector2(0.325f, 0.855f);
-                nameRt.anchorMax = new Vector2(0.97f, 0.98f);
-                _nameText.fontSize = 40;
-                _nameText.fontStyle = FontStyle.Bold;
+                // Reference layout (2026-12-14, Patrick):
+                // the name is right-aligned with the pill
+                // button (same right edge, x 0.96) and set
+                // in the button's own typography (28pt,
+                // regular weight) so the pair reads as one
+                // header unit.
+                nameRt.anchorMin = new Vector2(0.325f, 0.865f);
+                nameRt.anchorMax = new Vector2(0.96f, 0.98f);
+                _nameText.fontSize = 28;
+                _nameText.fontStyle = FontStyle.Normal;
+                _nameText.alignment = TextAnchor.MiddleRight;
             }
             else
             {
@@ -781,6 +785,7 @@ namespace LunarDominion.UI
                 nameRt.anchorMax = new Vector2(0.53f, 0.98f);
                 _nameText.fontSize = 36;
                 _nameText.fontStyle = FontStyle.Normal;
+                _nameText.alignment = TextAnchor.MiddleLeft;
             }
             nameRt.offsetMin = Vector2.zero;
             nameRt.offsetMax = Vector2.zero;
@@ -891,8 +896,8 @@ namespace LunarDominion.UI
                 {
                     _trackRoot.SetActive(true);
                     var trt = _trackRoot.GetComponent<RectTransform>();
-                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.645f);
-                    trt.anchorMax = new Vector2(0.96f, 0.755f);
+                    trt.anchorMin = new Vector2(hasMedallion ? 0.33f : 0.04f, 0.64f);
+                    trt.anchorMax = new Vector2(0.96f, 0.735f);
                     trt.offsetMin = Vector2.zero;
                     trt.offsetMax = Vector2.zero;
                     if (_trackCurrentNum != null) _trackCurrentNum.text = $"{level}";
