@@ -136,13 +136,13 @@ namespace LunarDominion.UI
             _infoText = UIHelpers.LabelInRect(_root, "Info", "", 20, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.415f, 0.605f, 0.96f, 0.87f));
             _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#D9A62E"),
-                new Vector2(0.04f, 0.030f), new Vector2(0.96f, 0.096f), Vector2.zero, Vector2.zero);
+                new Vector2(0.04f, 0.024f), new Vector2(0.96f, 0.104f), Vector2.zero, Vector2.zero);
             var bannerImg = _statusBanner.GetComponent<Image>();
             if (bannerImg != null) bannerImg.raycastTarget = false;
-            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 16, UIHelpers.Hex("#1F1503"),
-                new Rect(0.055f, 0.030f, 0.945f, 0.096f), TextAnchor.MiddleCenter);
+            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 18, UIHelpers.Hex("#120D04"),
+                new Rect(0.055f, 0.024f, 0.945f, 0.104f), TextAnchor.MiddleCenter);
             _statusText.fontStyle = FontStyle.Bold;
-            _statusText.lineSpacing = 0.85f;
+            _statusText.lineSpacing = 0.82f;
 
             // Upgrade button (2026-12-14 redesign): a
             // wide pill centred over the status banner,
@@ -154,8 +154,8 @@ namespace LunarDominion.UI
             _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 26,
                 UIHelpers.Hex("#2E7D32"), Color.white);
             var rt = _upgradeButton.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.10f, 0.104f);
-            rt.anchorMax = new Vector2(0.90f, 0.170f);
+            rt.anchorMin = new Vector2(0.10f, 0.124f);
+            rt.anchorMax = new Vector2(0.90f, 0.190f);
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var upImg = _upgradeButton.GetComponent<Image>();
@@ -233,7 +233,7 @@ namespace LunarDominion.UI
             _constructionRoot = new GameObject("ConstructionSection");
             _constructionRoot.transform.SetParent(_root.transform, false);
             var rootRt = _constructionRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.175f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.196f);
             rootRt.anchorMax = new Vector2(0.96f, 0.495f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
@@ -681,7 +681,7 @@ namespace LunarDominion.UI
             _injuredRoot = new GameObject("InjuredSection");
             _injuredRoot.transform.SetParent(_root.transform, false);
             var rootRt = _injuredRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.175f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.196f);
             rootRt.anchorMax = new Vector2(0.96f, 0.34f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
@@ -750,7 +750,7 @@ namespace LunarDominion.UI
             _recruitRoot = new GameObject("RecruitSection");
             _recruitRoot.transform.SetParent(_root.transform, false);
             var rootRt = _recruitRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0.04f, 0.175f);
+            rootRt.anchorMin = new Vector2(0.04f, 0.196f);
             rootRt.anchorMax = new Vector2(0.96f, 0.34f);
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
@@ -1012,23 +1012,27 @@ namespace LunarDominion.UI
             bool sectionShowing = (_injuredRoot != null && _injuredRoot.activeSelf)
                 || (_recruitRoot != null && _recruitRoot.activeSelf)
                 || (_constructionRoot != null && _constructionRoot.activeSelf);
-            float groupBottom = sectionShowing ? 0.030f : 0.120f;
+            // The banner is 0.080 tall (room for the
+            // larger status font) and the pill floats
+            // 0.020 above it (Patrick: clear spacing
+            // between the pill and the banner).
+            float groupBottom = sectionShowing ? 0.024f : 0.120f;
             if (_statusBanner != null)
             {
                 var bRt = _statusBanner.GetComponent<RectTransform>();
                 bRt.anchorMin = new Vector2(0.04f, groupBottom);
-                bRt.anchorMax = new Vector2(0.96f, groupBottom + 0.066f);
+                bRt.anchorMax = new Vector2(0.96f, groupBottom + 0.080f);
                 bRt.offsetMin = Vector2.zero;
                 bRt.offsetMax = Vector2.zero;
             }
             var sRt = _statusText.GetComponent<RectTransform>();
             sRt.anchorMin = new Vector2(0.055f, groupBottom);
-            sRt.anchorMax = new Vector2(0.945f, groupBottom + 0.066f);
+            sRt.anchorMax = new Vector2(0.945f, groupBottom + 0.080f);
             sRt.offsetMin = Vector2.zero;
             sRt.offsetMax = Vector2.zero;
             var pillRt = _upgradeButton.GetComponent<RectTransform>();
-            pillRt.anchorMin = new Vector2(0.10f, groupBottom + 0.074f);
-            pillRt.anchorMax = new Vector2(0.90f, groupBottom + 0.140f);
+            pillRt.anchorMin = new Vector2(0.10f, groupBottom + 0.100f);
+            pillRt.anchorMax = new Vector2(0.90f, groupBottom + 0.166f);
             pillRt.offsetMin = Vector2.zero;
             pillRt.offsetMax = Vector2.zero;
         }
