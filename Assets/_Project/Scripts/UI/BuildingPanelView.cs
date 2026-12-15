@@ -1166,8 +1166,12 @@ namespace LunarDominion.UI
                 var btnRt = row.RecruitButton.GetComponent<RectTransform>();
                 if (promotable)
                 {
-                    btnRt.anchorMin = new Vector2(0.68f, 0.56f);
-                    btnRt.anchorMax = new Vector2(0.97f, 0.90f);
+                    // Taller buttons (2026-12-15, Patrick:
+                    // on the phone the Promote button was
+                    // too short to tap reliably at 36 units;
+                    // it gets 51 now, Recruit keeps 49).
+                    btnRt.anchorMin = new Vector2(0.68f, 0.62f);
+                    btnRt.anchorMax = new Vector2(0.97f, 0.95f);
                 }
                 else
                 {
@@ -1192,11 +1196,11 @@ namespace LunarDominion.UI
                 {
                     var fromDef = def;
                     var toDef = maxDef;
-                    row.PromoteButton = UIHelpers.Button(row.Root, "PromoteBtn", "Promote", 20,
+                    row.PromoteButton = UIHelpers.Button(row.Root, "PromoteBtn", "Promote", 18,
                         UIHelpers.Hex("#8D6E00"), Color.white);
                     var pRt = row.PromoteButton.GetComponent<RectTransform>();
-                    pRt.anchorMin = new Vector2(0.68f, 0.30f);
-                    pRt.anchorMax = new Vector2(0.97f, 0.54f);
+                    pRt.anchorMin = new Vector2(0.68f, 0.26f);
+                    pRt.anchorMax = new Vector2(0.97f, 0.60f);
                     pRt.offsetMin = Vector2.zero;
                     pRt.offsetMax = Vector2.zero;
                     var capturedFrom = fromDef;
