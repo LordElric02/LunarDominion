@@ -135,13 +135,14 @@ namespace LunarDominion.UI
                 new Rect(0.04f, 0.512f, 0.96f, 0.598f), TextAnchor.MiddleCenter);
             _infoText = UIHelpers.LabelInRect(_root, "Info", "", 20, UIHelpers.Hex("#C0C8D0"),
                 new Rect(0.415f, 0.605f, 0.96f, 0.87f));
-            _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#8A6D1F"),
+            _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#D9A62E"),
                 new Vector2(0.04f, 0.030f), new Vector2(0.96f, 0.096f), Vector2.zero, Vector2.zero);
             var bannerImg = _statusBanner.GetComponent<Image>();
             if (bannerImg != null) bannerImg.raycastTarget = false;
-            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 15, UIHelpers.Hex("#241A02"),
+            _statusText = UIHelpers.LabelInRect(_root, "Status", "", 16, UIHelpers.Hex("#1F1503"),
                 new Rect(0.055f, 0.030f, 0.945f, 0.096f), TextAnchor.MiddleCenter);
-            _statusText.lineSpacing = 0.9f;
+            _statusText.fontStyle = FontStyle.Bold;
+            _statusText.lineSpacing = 0.85f;
 
             // Upgrade button (2026-12-14 redesign): a
             // wide pill centred over the status banner,
