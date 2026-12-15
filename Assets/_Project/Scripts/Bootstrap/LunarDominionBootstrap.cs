@@ -157,7 +157,14 @@ namespace LunarDominion.Bootstrap
             _inboxView = new GameObject("InboxView").AddComponent<InboxView>();
             _inboxView.Build(canvas, _inbox);
             _topBar.UnreadCountProvider = () => _inbox != null ? _inbox.UnreadCount : 0;
-            _topBar.OnInboxClicked += () => _inboxView?.Show();
+            _topBar.OnInboxClicked += () =>
+            {
+                // A modal opening closes the building side
+                // panel (2026-12-14, Patrick: the Nexus
+                // panel stayed up over the Inbox).
+                _buildingPanel?.Hide();
+                _inboxView?.Show();
+            };
             _inbox.EnsureWelcome();
 
             // Shop (2026-11-30): the view builds its purchase
@@ -165,7 +172,11 @@ namespace LunarDominion.Bootstrap
             // is no service field here to go stale on a reset.
             _shopView = new GameObject("ShopView").AddComponent<ShopView>();
             _shopView.Build(canvas, _controller);
-            _topBar.OnShopClicked += () => _shopView?.Show();
+            _topBar.OnShopClicked += () =>
+            {
+                _buildingPanel?.Hide();
+                _shopView?.Show();
+            };
 
             // Daily Quests (2026-12-12): the panel reads the
             // controller's service, which reads the live
@@ -210,7 +221,11 @@ namespace LunarDominion.Bootstrap
                 ? _controller.Directives.ClaimableCount : 0;
             _bottomNav.QuestsRemainingProvider = () => _controller.Directives != null
                 ? _controller.Directives.RemainingCount : 0;
-            _bottomNav.OnQuestsClicked += () => _directivesView?.Show();
+            _bottomNav.OnQuestsClicked += () =>
+            {
+                _buildingPanel?.Hide();
+                _directivesView?.Show();
+            };
 
             // Suggestions rail (2026-12-09, Patrick): scored
             // action cards on the left edge of the Base and Map
@@ -245,7 +260,11 @@ namespace LunarDominion.Bootstrap
                 && _controller.Directives.AnyClaimed();
             _suggestionsRail.QuestsDayStamp = () => _controller.Directives != null
                 ? _controller.Directives.DayStamp : "";
-            _suggestionsRail.OpenQuests = () => _directivesView?.Show();
+            _suggestionsRail.OpenQuests = () =>
+            {
+                _buildingPanel?.Hide();
+                _directivesView?.Show();
+            };
             _suggestionsRail.SkillUpAvailable = () => _controller.SkillProgress != null
                 && _controller.SkillProgress.AnyUpgradeAvailable();
             _suggestionsRail.CanShow = () =>
