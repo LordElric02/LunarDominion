@@ -829,16 +829,16 @@ namespace LunarDominion.UI
                 case 31:
                     // Tour 3, L2 — scrap what doesn't serve
                     // (Tap, TOP layout over the Heroes
-                    // screen). SCRIPTED DEMONSTRATION
-                    // (2026-12-08, Patrick's second rework):
-                    // two practice blades are granted at
-                    // entry; the first selects itself in
-                    // the gear panel, and the tap past
-                    // "Watch the blade" scraps it for real
-                    // (see OnAdvance). The player only
-                    // watches — a crowded locker cannot
-                    // hide the demo, because the piece's
-                    // own card is what is on screen.
+                    // screen). HANDS-ON (2026-12-15,
+                    // Patrick: the scripted auto-scrap
+                    // wasn't teaching — the player never
+                    // pressed anything): two practice
+                    // blades are granted at entry; the
+                    // first selects itself in the gear
+                    // panel, and at the directive line the
+                    // tour waits for the player's own tap
+                    // on SCRAP (Update polls for it). The
+                    // chevron points at the button.
                     return new StepDef
                     {
                         Kind = StepKind.Tap,
@@ -848,18 +848,19 @@ namespace LunarDominion.UI
                             "Heroes menu. Pick an officer — any officer — and open their GEAR.",
                             "First, a gift from the fabricators: two practice blades, run up for this lesson. Watch what they're really for.",
                             "See the pieces nobody's wearing? Every spare in that list is two things at once: a tool you might use, or Salvage waiting to happen.",
-                            "And scrapping is the only way Salvage comes. Watch the blade.",
+                            "And scrapping is the only way Salvage comes. This one's dust — tap SCRAP on its card, Commander.",
                             "There. Ten Salvage, out of a piece that was gathering dust."
                         }
                     };
                 case 32:
                     // Tour 3, L3 — Salvage makes steel
-                    // stronger (Tap, TOP). The second blade
-                    // selects itself; the tap past "+1.
-                    // Watch" levels it for real with the
-                    // scrap's proceeds. The tour's only
-                    // arrow in either beat waits at the
-                    // LOCK line, over that blade's card.
+                    // stronger (Tap, TOP). HANDS-ON like
+                    // step 31: the second blade selects
+                    // itself, and at the directive line
+                    // the tour waits for the player's own
+                    // tap on LEVEL UP, paid from the
+                    // scrap's proceeds. The LOCK beat
+                    // keeps its chevron at line 3.
                     return new StepDef
                     {
                         Kind = StepKind.Tap,
@@ -867,7 +868,7 @@ namespace LunarDominion.UI
                         Lines = new[]
                         {
                             "Now spend it. The other blade — watch its card.",
-                            "Four Salvage takes a one-star piece to +1. Watch.",
+                            "Four Salvage takes a one-star piece to +1. Tap LEVEL UP on its card.",
                             "Every level makes its main strength stronger. Pieces climb to +12, no further — and at +4, +8, and +12, one of its smaller strengths grows too.",
                             "That blade's a keeper now. So: LOCK. A locked piece can't be scrapped — lock the keepers, Commander, and the clutter can go without fear.",
                             "And when the locker fills with one-star clutter, SCRAP ALL 1★ clears it in one go. It asks twice — the first tap arms it. Even I don't scrap in bulk by accident.",
@@ -1410,6 +1411,39 @@ namespace LunarDominion.UI
             {
                 _chooser.SetActive(_controller.State.StarterHeroId == 0);
             }
+
+            // Tour 3's hands-on beats (2026-12-15): while
+            // a directive line is up, the tour waits for
+            // the player's own tap on the gear card. The
+            // beat completes when the gear state says the
+            // thing happened — or when the player took
+            // the piece another way (equipped the scrap
+            // blade, scrapped the keeper): engaged either
+            // way, the tour moves on rather than stall.
+            if (_phase == Phase.Lines && _controller.Gear != null)
+            {
+                if (_shownStep == 31 && _lineIndex == 3 && _demoScrapId > 0)
+                {
+                    var p = _controller.Gear.Find(_demoScrapId);
+                    if (p == null || p.EquippedHero != 0) AdvancePastHandsOnLine();
+                }
+                else if (_shownStep == 32 && _lineIndex == 1 && _demoKeeperId > 0)
+                {
+                    var p = _controller.Gear.Find(_demoKeeperId);
+                    if (p == null || p.Level >= 1) AdvancePastHandsOnLine();
+                }
+            }
+        }
+
+        // A hands-on beat just landed: move to the
+        // reaction line the same way a box tap would.
+        private void AdvancePastHandsOnLine()
+        {
+            var def = CurrentStep();
+            if (def == null) return;
+            _lineIndex++;
+            if (_lineIndex < LinesOf(def).Length) { ShowLine(); return; }
+            if (def.Kind == StepKind.Tap) NextStep();
         }
 
         private void EnterStep(int step)
@@ -1786,10 +1820,14 @@ namespace LunarDominion.UI
             if (def == null) return;
             if (_phase == Phase.Lines)
             {
-                // Tour 3's scripted demonstration: the
-                // tap past a "watch" line performs it.
-                if (_shownStep == 31 && _lineIndex == 3) DemoScrap();
-                else if (_shownStep == 32 && _lineIndex == 1) DemoLevel();
+                // Tour 3's hands-on beats (2026-12-15):
+                // at the two directive lines the box tap
+                // does nothing — the tour is waiting for
+                // the player's own tap on the gear card,
+                // and Update advances the line when the
+                // gear state says it happened.
+                if ((_shownStep == 31 && _lineIndex == 3)
+                    || (_shownStep == 32 && _lineIndex == 1)) return;
                 _lineIndex++;
                 if (_lineIndex < LinesOf(def).Length) { ShowLine(); return; }
                 if (def.Kind == StepKind.Tap) { NextStep(); return; }
@@ -1881,35 +1919,6 @@ namespace LunarDominion.UI
             _phase = Phase.After;
             _lineIndex = 0;
             ShowLine();
-        }
-
-        // The tour performs the demonstration itself:
-        // both pieces are its own grants, so the scrap
-        // always pays 10 and the level always costs 4.
-        // If the player beat the tour to a piece (used
-        // or scrapped it first), the action finds
-        // nothing to do and the lines still read true.
-        private void DemoScrap()
-        {
-            if (_controller == null || _controller.Gear == null || _demoScrapId <= 0) return;
-            var piece = _controller.Gear.Find(_demoScrapId);
-            if (piece == null || piece.EquippedHero != 0) return;
-            if (_controller.Gear.Scrap(_demoScrapId) >= 0)
-            {
-                _controller.SaveGame();
-                if (RefreshGearPanel != null) RefreshGearPanel();
-            }
-        }
-
-        private void DemoLevel()
-        {
-            if (_controller == null || _controller.Gear == null || _demoKeeperId <= 0) return;
-            if (_controller.Gear.Find(_demoKeeperId) == null) return;
-            if (_controller.Gear.TryLevelUp(_demoKeeperId))
-            {
-                _controller.SaveGame();
-                if (RefreshGearPanel != null) RefreshGearPanel();
-            }
         }
 
         private void NextStep()

@@ -836,16 +836,17 @@ namespace LunarDominion.UI
             set { _tourGuideMode = value; UpdateGuideTarget(); TryAutoSelectDemo(); }
         }
         // Tour 3's demonstration walk (2026-12-08
-        // rework): the tour's current line, and the
-        // practice blade it granted as the arrows'
-        // prop. Modes 7 (scrap lesson) and 8 (level
-        // lesson) aim the chevron by line; nothing is
-        // required of the player.
+        // rework; hands-on 2026-12-15): the tour's
+        // current line, and the practice blade it
+        // granted as the arrows' prop. Modes 7 (scrap
+        // lesson) and 8 (level lesson) aim the chevron
+        // by line, and the tour waits for the player's
+        // own tap at the scrap and level lines.
         private int _tourGuideLine;
         public int TourGuideLine
         {
             get { return _tourGuideLine; }
-            set { _tourGuideLine = value; UpdateGuideTarget(); }
+            set { _tourGuideLine = value; TryAutoSelectDemo(); UpdateGuideTarget(); }
         }
         private int _demoScrapId;
         public int DemoScrapId
@@ -892,16 +893,25 @@ namespace LunarDominion.UI
                 _guideChevron.gameObject.SetActive(_guideAnchor != null);
         }
 
-        // The demonstration's only arrow (Patrick
-        // 2026-12-08): LOCK, on the keeper blade's
-        // card, while Mbenga explains it. The scrap
-        // and the level-up are performed by the tour
-        // itself and need no pointing — and a crowded
-        // locker cannot hide a card that selects
-        // itself.
+        // The demonstration's arrows (2026-12-15
+        // hands-on rework, Patrick): the chevron aims
+        // at the button each directive line names —
+        // SCRAP in the scrap lesson (mode 7, line 3),
+        // LEVEL UP in the level lesson (mode 8,
+        // line 1), LOCK on the keeper's card (mode 8,
+        // line 3) — and only while the demo piece
+        // itself is the selected one. The tour waits
+        // for the player's own tap at the first two.
         private RectTransform DemoGuideTarget(GearPiece selected)
         {
-            if (TourGuideMode == 8 && _tourGuideLine == 3 && selected != null
+            if (selected == null) return null;
+            if (TourGuideMode == 7 && _tourGuideLine == 3 && selected.Id == _demoScrapId
+                && _scrapBtn != null && _scrapBtn.gameObject.activeInHierarchy)
+                return _scrapBtn.GetComponent<RectTransform>();
+            if (TourGuideMode == 8 && _tourGuideLine == 1 && selected.Id == _demoKeeperId
+                && _levelBtn != null && _levelBtn.gameObject.activeInHierarchy)
+                return _levelBtn.GetComponent<RectTransform>();
+            if (TourGuideMode == 8 && _tourGuideLine == 3 && selected.Id == _demoKeeperId
                 && _lockBtn != null && _lockBtn.gameObject.activeInHierarchy)
                 return _lockBtn.GetComponent<RectTransform>();
             return null;
