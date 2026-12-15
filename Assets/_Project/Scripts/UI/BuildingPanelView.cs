@@ -238,9 +238,11 @@ namespace LunarDominion.UI
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
-            // Gauge: kept square by an AspectRatioFitter
-            // inside its box, so the ring stays round at
-            // any panel size.
+            // Gauge: a fixed 150-unit square on a point
+            // anchor, so the ring stays round at any
+            // panel size (an AspectRatioFitter fitted
+            // the whole section instead — see the
+            // medallion note in Build).
             var gaugeGo = new GameObject("UpgradeGauge");
             gaugeGo.transform.SetParent(_constructionRoot.transform, false);
             var gRt = gaugeGo.AddComponent<RectTransform>();
