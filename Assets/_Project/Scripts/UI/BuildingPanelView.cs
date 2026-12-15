@@ -153,7 +153,16 @@ namespace LunarDominion.UI
             _statusBanner = UIHelpers.Panel(_root, "StatusBanner", UIHelpers.Hex("#D9A62E"),
                 new Vector2(0.04f, 0.024f), new Vector2(0.96f, 0.104f), Vector2.zero, Vector2.zero);
             var bannerImg = _statusBanner.GetComponent<Image>();
-            if (bannerImg != null) bannerImg.raycastTarget = false;
+            if (bannerImg != null)
+            {
+                bannerImg.raycastTarget = false;
+                // Chamfered frame like the reference
+                // card's bottom bar (Patrick 2026-12-15):
+                // clipped corners and a rim, 9-sliced so
+                // the corners keep their shape.
+                bannerImg.sprite = BannerSprite();
+                bannerImg.type = Image.Type.Sliced;
+            }
             _statusText = UIHelpers.LabelInRect(_root, "Status", "", 18, UIHelpers.Hex("#120D04"),
                 new Rect(0.055f, 0.024f, 0.945f, 0.104f), TextAnchor.MiddleCenter);
             _statusText.fontStyle = FontStyle.Bold;
@@ -161,9 +170,12 @@ namespace LunarDominion.UI
 
             // Upgrade button (2026-12-14 redesign): a
             // wide pill centred over the status banner,
-            // the reference card's big call to action. The
-            // pill shape is the generated white stadium
-            // sprite tinted by the button colour;
+            // the reference card's big call to action.
+            // The shape is a generated white chamfered
+            // frame sprite (Patrick 2026-12-15: the
+            // stadium oval read wrong against the
+            // reference — clipped corners and a rim
+            // instead), tinted by the button colour;
             // SetButtonEnabled only fades alpha, so the
             // shape holds in every state.
             _upgradeButton = UIHelpers.Button(_root, "UpgradeBtn", "Upgrade", 26,
@@ -174,7 +186,11 @@ namespace LunarDominion.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var upImg = _upgradeButton.GetComponent<Image>();
-            if (upImg != null) upImg.sprite = PillSprite();
+            if (upImg != null)
+            {
+                upImg.sprite = PillSprite();
+                upImg.type = Image.Type.Sliced;
+            }
             _upgradeButton.onClick.AddListener(OnUpgradeClicked);
 
             // Building medallion (built hidden; Refresh
@@ -398,34 +414,65 @@ namespace LunarDominion.UI
             RefreshConstructionSection(true);
         }
 
-        // Rounded pill sprite for the Upgrade button: a
-        // white stadium shape generated once and tinted
-        // by the button's Image colour. Stretching it
-        // horizontally only lengthens the middle, which
-        // is exactly the pill look at any width.
+        // Chamfered frame sprites for the panel's two
+        // bottom bars (Patrick 2026-12-15, against his
+        // reference card): a rectangle with the four
+        // corners cut diagonally and a bright rim —
+        // generated white and tinted by each Image's
+        // colour, 9-sliced so the corners keep their
+        // shape at any width. The fill is baked dimmer
+        // than the rim with a slight top-light gradient,
+        // which is what makes the frame read under a
+        // single tint.
         private static Sprite _pillSprite;
+        private static Sprite _bannerSprite;
 
         private static Sprite PillSprite()
         {
-            if (_pillSprite != null) return _pillSprite;
-            int w = 128, h = 64, r = 30;
+            if (_pillSprite == null)
+                _pillSprite = MakeChamferSprite(256, 80, 24f, 5f, 0.80f, new Vector4(30, 30, 30, 30));
+            return _pillSprite;
+        }
+
+        private static Sprite BannerSprite()
+        {
+            if (_bannerSprite == null)
+                _bannerSprite = MakeChamferSprite(256, 48, 12f, 3f, 0.90f, new Vector4(16, 16, 16, 16));
+            return _bannerSprite;
+        }
+
+        private static Sprite MakeChamferSprite(int w, int h, float cut, float rim, float fillShade, Vector4 sliceBorder)
+        {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             var pixels = new Color32[w * h];
+            float bx = w / 2f, by = h / 2f;
+            float diagK = bx + by - cut;
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    float cx = Mathf.Clamp(x, r, w - 1 - r);
-                    float cy = Mathf.Clamp(y, r, h - 1 - r);
-                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
-                    byte a = (byte)Mathf.Clamp((r - d + 0.5f) * 255f, 0f, 255f);
-                    pixels[y * w + x] = new Color32(255, 255, 255, a);
+                    float px = Mathf.Abs(x + 0.5f - bx);
+                    float py = Mathf.Abs(y + 0.5f - by);
+                    // Rect SDF (negative inside).
+                    float qx = px - bx, qy = py - by;
+                    float boxD = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude
+                        + Mathf.Min(Mathf.Max(qx, qy), 0f);
+                    // Corner-cut half-plane (same in every
+                    // quadrant under abs).
+                    float diagD = (px + py - diagK) * 0.7071f;
+                    float d = Mathf.Max(boxD, diagD);
+                    byte a = (byte)Mathf.Clamp((0.5f - d) * 255f, 0f, 255f);
+                    float shade = 1f;
+                    if (d < -rim)
+                        shade = fillShade * (0.92f + 0.13f * (y / (float)h));
+                    byte v = (byte)Mathf.Clamp(shade * 255f, 0f, 255f);
+                    pixels[y * w + x] = new Color32(v, v, v, a);
                 }
             }
             tex.SetPixels32(pixels);
             tex.Apply();
-            _pillSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
-            return _pillSprite;
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect, sliceBorder);
         }
 
         // Level track (2026-12-14 redesign, Patrick's
