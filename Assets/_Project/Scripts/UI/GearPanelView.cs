@@ -334,6 +334,20 @@ namespace LunarDominion.UI
             ggrt.sizeDelta = new Vector2(70f, 50f);
             _guideChevron.gameObject.SetActive(false);
 
+            // Second chevron (Patrick 2026-12-15): the
+            // demo discussion lines point at BOTH
+            // practice blades at once, one arrow each.
+            _guideChevron2 = UIHelpers.LabelInRect(_root, "TourGuideChevron2", "▼", 44,
+                UIHelpers.Hex("#FFD54A"), new Rect(0.5f, 0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
+            _guideChevron2.raycastTarget = false;
+            _guideChevron2.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _guideChevron2.verticalOverflow = VerticalWrapMode.Overflow;
+            var ggrt2 = _guideChevron2.GetComponent<RectTransform>();
+            ggrt2.anchorMin = new Vector2(0.5f, 0.5f);
+            ggrt2.anchorMax = new Vector2(0.5f, 0.5f);
+            ggrt2.sizeDelta = new Vector2(70f, 50f);
+            _guideChevron2.gameObject.SetActive(false);
+
             _root.SetActive(false);
         }
 
@@ -577,6 +591,8 @@ namespace LunarDominion.UI
                 UnityEngine.Object.Destroy(_listContent.transform.GetChild(i).gameObject);
             int heroId = (int)_hero.Id;
             _firstFreeRowRect = null;
+            _demoScrapRowRect = null;
+            _demoKeeperRowRect = null;
             var pieces = new List<GearPiece>();
             foreach (var p in Gear.Inventory)
             {
@@ -632,6 +648,8 @@ namespace LunarDominion.UI
                     UIHelpers.Hex("#E8F4FF"));
                 var rt = rowBtn.GetComponent<RectTransform>();
                 if (_firstFreeRowRect == null && piece.EquippedHero == 0) _firstFreeRowRect = rt;
+                if (piece.Id == _demoScrapId) _demoScrapRowRect = rt;
+                else if (piece.Id == _demoKeeperId) _demoKeeperRowRect = rt;
                 rt.anchorMin = new Vector2(col == 0 ? 0f : 0.505f, 1f);
                 rt.anchorMax = new Vector2(col == 0 ? 0.495f : 1f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
@@ -861,7 +879,11 @@ namespace LunarDominion.UI
             set { _demoKeeperId = value; }
         }
         private Text _guideChevron;
+        private Text _guideChevron2;
         private RectTransform _guideAnchor;
+        private RectTransform _guideAnchor2;
+        private RectTransform _demoScrapRowRect;
+        private RectTransform _demoKeeperRowRect;
         private RectTransform _firstFreeRowRect;
         private RectTransform _closeBtnRect;
         private bool _guideFlipped;
@@ -869,11 +891,15 @@ namespace LunarDominion.UI
         private void UpdateGuideTarget()
         {
             _guideAnchor = null;
+            _guideAnchor2 = null;
             if (TourGuidanceActive && _root != null && _root.activeSelf && _hero != null && Gear != null)
             {
                 var piece = _selectedPieceId > 0 ? Gear.Find(_selectedPieceId) : null;
                 if (TourGuideMode == 7 || TourGuideMode == 8)
+                {
                     _guideAnchor = DemoGuideTarget(piece);
+                    if (_guideAnchor == null) DemoPieceArrows();
+                }
                 else if (TourGuideMode == 6 && _closeBtnRect != null)
                     _guideAnchor = _closeBtnRect;
                 else if (TourGuideMode == 4 && piece != null && piece.EquippedHero == 0
@@ -891,6 +917,32 @@ namespace LunarDominion.UI
             }
             if (_guideChevron != null)
                 _guideChevron.gameObject.SetActive(_guideAnchor != null);
+            if (_guideChevron2 != null)
+                _guideChevron2.gameObject.SetActive(_guideAnchor2 != null);
+        }
+
+        // Arrows on the demo pieces themselves
+        // (Patrick 2026-12-15): while a line discusses
+        // the practice blades, a chevron bobs over each
+        // blade's inventory row — both blades on the
+        // scrap lesson's pair lines (mode 7, lines
+        // 1-2), the keeper alone under the level
+        // lesson's opening line (mode 8, line 0: "the
+        // other blade"). The button chevrons keep the
+        // directive lines (SCRAP / LEVEL UP / LOCK).
+        private void DemoPieceArrows()
+        {
+            bool scrapThere = _demoScrapId > 0 && Gear.Find(_demoScrapId) != null && _demoScrapRowRect != null;
+            bool keeperThere = _demoKeeperId > 0 && Gear.Find(_demoKeeperId) != null && _demoKeeperRowRect != null;
+            if (TourGuideMode == 7 && (_tourGuideLine == 1 || _tourGuideLine == 2))
+            {
+                if (scrapThere) _guideAnchor = _demoScrapRowRect;
+                if (keeperThere) _guideAnchor2 = _demoKeeperRowRect;
+            }
+            else if (TourGuideMode == 8 && _tourGuideLine == 0 && keeperThere)
+            {
+                _guideAnchor = _demoKeeperRowRect;
+            }
         }
 
         // The demonstration's arrows (2026-12-15
@@ -951,25 +1003,31 @@ namespace LunarDominion.UI
 
         public void TickGuide()
         {
-            if (_guideChevron == null || !_guideChevron.gameObject.activeSelf || _guideAnchor == null) return;
-            var parent = _guideChevron.rectTransform.parent as RectTransform;
+            PlaceGuideChevron(_guideChevron, _guideAnchor, true);
+            PlaceGuideChevron(_guideChevron2, _guideAnchor2, false);
+        }
+
+        private void PlaceGuideChevron(Text chevron, RectTransform anchor, bool allowFlip)
+        {
+            if (chevron == null || !chevron.gameObject.activeSelf || anchor == null) return;
+            var parent = chevron.rectTransform.parent as RectTransform;
             if (parent == null) return;
-            _guideChevron.transform.SetAsLastSibling();
-            var lp = parent.InverseTransformPoint(_guideAnchor.position);
-            float halfH = _guideAnchor.rect.height * 0.5f
-                * (_guideAnchor.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
+            chevron.transform.SetAsLastSibling();
+            var lp = parent.InverseTransformPoint(anchor.position);
+            float halfH = anchor.rect.height * 0.5f
+                * (anchor.lossyScale.y / Mathf.Max(0.0001f, parent.lossyScale.y));
             float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 5f;
             // CLOSE sits in the panel's top strip, hard
             // under the tour's top bar — the cue hangs
             // below it and points up.
-            bool flip = _guideAnchor == _closeBtnRect;
-            if (flip != _guideFlipped)
+            bool flip = allowFlip && anchor == _closeBtnRect;
+            if (allowFlip && flip != _guideFlipped)
             {
                 _guideFlipped = flip;
-                _guideChevron.text = flip ? "▲" : "▼";
+                chevron.text = flip ? "▲" : "▼";
             }
             float yOff = flip ? -(halfH + 26f + bob) : (halfH + 30f + bob);
-            _guideChevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
+            chevron.rectTransform.anchoredPosition = new Vector2(lp.x, lp.y + yOff);
         }
 
         private void OnEquipClicked()
