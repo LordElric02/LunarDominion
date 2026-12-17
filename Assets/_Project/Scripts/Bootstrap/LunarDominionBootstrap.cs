@@ -628,6 +628,14 @@ namespace LunarDominion.Bootstrap
             if (_exteriorView == null || _excursions == null) return;
             _excursions.SyncCamps();
             _excursions.SyncBoss();
+            // FIND targeting (Patrick 2026-12-17): camps and nodes an
+            // army is already marching to are left out of FIND's
+            // matches and menu counts, so a second army lands on the
+            // next available one instead of the same point.
+            for (int slot = 0; slot < ExteriorView.CampSlotCount; slot++)
+                _exteriorView.SetCampTargeted(slot, _excursions.IsPointTargeted(ExteriorView.CampSlotIndexBase + slot));
+            for (int i = 0; i < 18; i++)
+                _exteriorView.SetNodeTargeted(i, _excursions.IsPointTargeted(i));
             for (int i = 0; i < 9; i++)
             {
                 if (_excursions.IsNodeOccupied(i))

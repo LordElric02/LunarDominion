@@ -1401,6 +1401,24 @@ namespace LunarDominion.Expeditions
             return false;
         }
 
+        /// <summary>True while any army is marching toward the point
+        /// with this index — camp slots ride at
+        /// ExteriorView.CampSlotIndexBase + slot, nodes use their own
+        /// index, and the two ranges never overlap. Mirrors the
+        /// double-booking guard in CanSendToPoint so the map's FIND
+        /// search can skip a point already spoken for and land on
+        /// the next available one instead of warning about it
+        /// (Patrick 2026-12-17).</summary>
+        public bool IsPointTargeted(int index)
+        {
+            for (int slot = 0; slot < ArmySlotCount; slot++)
+            {
+                var s = _slots[slot];
+                if (s.Marching && s.Point != null && s.Point.Index == index) return true;
+            }
+            return false;
+        }
+
         /// <summary>Occupation detail for the panel: which army is
         /// farming the node, with how many troops, and the time left.
         /// False when the node is not occupied.</summary>

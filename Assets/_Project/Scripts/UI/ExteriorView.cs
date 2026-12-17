@@ -4127,6 +4127,20 @@ namespace LunarDominion.UI
             HideRouteDots(slot);
         }
 
+        // Mark a camp slot / resource node as already targeted by a
+        // marching army (Patrick 2026-12-17): FIND's match list and
+        // the FIND menu counts leave targeted points out, so a
+        // second army is offered the next available one.
+        public void SetCampTargeted(int slot, bool targeted)
+        {
+            if (slot >= 0 && slot < _campTargeted.Length) _campTargeted[slot] = targeted;
+        }
+
+        public void SetNodeTargeted(int nodeIndex, bool targeted)
+        {
+            if (nodeIndex >= 0 && nodeIndex < _nodeTargeted.Length) _nodeTargeted[nodeIndex] = targeted;
+        }
+
         // Mark a resource node as occupied (being farmed): its renderers
         // turn amber. Restoring clears the amber back to the original
         // colours. Camps and the boss lair never occupy, and creature
@@ -4344,6 +4358,13 @@ namespace LunarDominion.UI
         }
         private readonly bool[] _nodeOccupied = new bool[18];
         private readonly bool[] _nodeHidden = new bool[18];
+        // Points an army is already marching to (Patrick 2026-12-17):
+        // FIND skips them and lands on the next available camp or
+        // node at the requested tier/level instead of double-booking
+        // the first one and warning. Fed by Bootstrap's map refresh
+        // from MapExcursionService.IsPointTargeted.
+        private readonly bool[] _campTargeted = new bool[CampSlotCount];
+        private readonly bool[] _nodeTargeted = new bool[18];
 
         private static Color SearchColor(SearchCategory cat)
         {
@@ -4659,7 +4680,7 @@ namespace LunarDominion.UI
             {
                 int count = 0;
                 for (int slot = 0; slot < CampSlotCount; slot++)
-                    if (_campSlotTier[slot] == t) count++;
+                    if (_campSlotTier[slot] == t && !_campTargeted[slot]) count++;
                 int tier = t;
                 var row = UIHelpers.Button(_campMenu, "CampTier" + t,
                     SearchSingular(TierCategory(t)) + (count > 0 ? $" ({count})" : ""), 24,
@@ -4718,7 +4739,7 @@ namespace LunarDominion.UI
                 for (int i = 0; i < NodeDefs.Length && i < _nodeLevel.Length; i++)
                 {
                     if (NodeDefs[i].Kind != kind) continue;
-                    if (_nodeHidden[i] || _nodeOccupied[i]) continue;
+                    if (_nodeHidden[i] || _nodeOccupied[i] || _nodeTargeted[i]) continue;
                     if (_nodeLevel[i] == l) count++;
                 }
                 int level = l;
@@ -4798,7 +4819,7 @@ namespace LunarDominion.UI
                     for (int i = 0; i < NodeDefs.Length; i++)
                     {
                         if (NodeDefs[i].Kind != kind) continue;
-                        if (_nodeHidden[i] || _nodeOccupied[i]) continue;
+                        if (_nodeHidden[i] || _nodeOccupied[i] || _nodeTargeted[i]) continue;
                         if (_searchNodeLevel > 0 && _nodeLevel[i] != _searchNodeLevel) continue;
                         _searchMatches.Add(NodeDefs[i].Position);
                     }
@@ -4816,7 +4837,7 @@ namespace LunarDominion.UI
                         : _searchCategory == SearchCategory.Tier5 ? 5 : 6;
                     for (int slot = 0; slot < CampSlotCount; slot++)
                     {
-                        if (_campSlotTier[slot] == tier) _searchMatches.Add(CampSlotPositions[slot]);
+                        if (_campSlotTier[slot] == tier && !_campTargeted[slot]) _searchMatches.Add(CampSlotPositions[slot]);
                     }
                     break;
                 case SearchCategory.Lair:
