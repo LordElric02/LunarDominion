@@ -1164,14 +1164,22 @@ namespace LunarDominion.UI
             if (_namePlate != null) _namePlate.SetActive(true);
             if (slim || top)
             {
-                PlacePlate(0.006f, 0.10f, 0.120f, 0.90f);
-                Place(_nameText, 0.013f, 0.10f, 0.120f, 0.90f);
+                // SKIP rides the LEFT end of the strip
+                // (Patrick 2026-12-23): at the right end
+                // it sat a finger above the Heroes
+                // screen's BACK on the phone and the two
+                // were one tap apart. The name plate and
+                // the line shift right to clear it, and
+                // the line now runs to the strip's right
+                // edge.
+                Place(_skipButton, 0.006f, 0.12f, 0.100f, 0.88f);
+                PlacePlate(0.106f, 0.10f, 0.220f, 0.90f);
+                Place(_nameText, 0.113f, 0.10f, 0.220f, 0.90f);
                 _nameText.fontSize = 19;
                 _nameText.alignment = TextAnchor.MiddleLeft;
-                Place(_lineText, 0.132f, 0.05f, 0.86f, 0.95f);
+                Place(_lineText, 0.232f, 0.05f, 0.99f, 0.95f);
                 _lineText.fontSize = 22;
                 _lineText.alignment = TextAnchor.MiddleLeft;
-                Place(_skipButton, 0.87f, 0.12f, 0.99f, 0.88f);
             }
             else
             {
