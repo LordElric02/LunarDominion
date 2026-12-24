@@ -100,6 +100,7 @@ namespace LunarDominion.UI
         private RectTransform _scoutPlusRect;
         private RectTransform _starterAssignRect;
         private RectTransform _backRect;
+        private RectTransform _army1TabRect;
         private bool _guideFlipped;
 
         public bool TourGuidanceActive
@@ -148,6 +149,7 @@ namespace LunarDominion.UI
                 rt.offsetMax = Vector2.zero;
                 btn.onClick.AddListener(() => { ClearStaging(); _selectedArmy = army; ClosePicker(); Refresh(); });
                 _armyTabs[i] = btn;
+                if (i == 0) _army1TabRect = rt;
                 _armyTabLabels[i] = btn.GetComponentInChildren<Text>();
             }
             _statusText = UIHelpers.LabelInRect(_root, "Status", "", 24, UIHelpers.Hex("#7CE6A3"),
@@ -338,6 +340,19 @@ namespace LunarDominion.UI
         {
             _root.SetActive(true);
             if (Nav != null) Nav.SetSuppressed(true);
+            // Tour 1's army step teaches Army 1 only: while
+            // the guidance is on, the screen opens on
+            // Army 1 even if a later army was the last tab
+            // viewed (Patrick 2026-12-24 — a fresh player
+            // landed on the locked Army 3 tab, where
+            // CHOOSE and CONFIRM are dead and the tour
+            // could not advance).
+            if (_tourGuidance && _selectedArmy != 0)
+            {
+                ClearStaging();
+                _selectedArmy = 0;
+                ClosePicker();
+            }
             Refresh();
         }
 
@@ -658,7 +673,18 @@ namespace LunarDominion.UI
             _guideTarget = null;
             if (_tourGuidance && _controller != null && State != null)
             {
-                if (_pickerRoot != null && _pickerRoot.activeSelf)
+                if (_selectedArmy != 0)
+                {
+                    // The tour builds Army 1. On any other
+                    // tab the banner's controls are the
+                    // wrong army's — or dead entirely on a
+                    // locked tab — so the cue sends the
+                    // player back to the Army 1 tab instead
+                    // of pointing at CHOOSE (Patrick
+                    // 2026-12-24).
+                    _guideTarget = _army1TabRect;
+                }
+                else if (_pickerRoot != null && _pickerRoot.activeSelf)
                 {
                     _guideTarget = _starterAssignRect;
                 }
@@ -733,8 +759,10 @@ namespace LunarDominion.UI
             // there lands behind the bar and is never seen
             // (Patrick 2026-11-30 — no cue on BACK after the
             // army was set up). For BACK the cue hangs BELOW
-            // the button and points up instead.
-            bool flip = _guideTarget == _backRect;
+            // the button and points up instead. The Army 1
+            // tab lives in the same strip, so it gets the
+            // same treatment (2026-12-24).
+            bool flip = _guideTarget == _backRect || _guideTarget == _army1TabRect;
             if (flip != _guideFlipped)
             {
                 _guideFlipped = flip;
