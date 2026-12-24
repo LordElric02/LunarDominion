@@ -1563,9 +1563,13 @@ namespace LunarDominion.UI
                 SetMapGuidance(step == 8 ? 1 : step == 10 ? 2 : step == 33 ? 3 : 0);
             if (SetLairGuidance != null) SetLairGuidance(step == 34 ? 1 : 0);
             if (SetMapReturnCue != null) SetMapReturnCue(step == 9);
-            // The pick cannot be skipped — the grant is the
-            // one step every new player must land on.
-            _skipButton.gameObject.SetActive(step != PickStep);
+            // No skipping Tour 1 (Patrick 2026-12-23): it
+            // teaches the whole core loop in a few minutes,
+            // so every new player walks it. SKIP returns
+            // for Tours 2 and 3. The pick keeps its own
+            // ban on top of that — the grant is the one
+            // step every new player must land on.
+            _skipButton.gameObject.SetActive(step != PickStep && step > LastBuiltStep);
             ApplyBoxLayout();
             FocusForStep(step);
             ApplyNavLocks();
